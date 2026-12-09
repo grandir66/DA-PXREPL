@@ -5,6 +5,14 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunte
+- **Il job di replica è della VM, non dell'host** (Riccardo, 09/12: «dovrebbero basarsi sull'id della vm e non sull'host in cui si trova, anche a costo di rigenerare la replica da zero»). Se dopo uno spostamento il disco sta sotto un pool con un altro nome, il job lo ritrova per nome del volume e aggiorna il suo dataset invece di rifiutare la corsa; ricorda da quale nodo è arrivata la VM e quando (`backend/services/vm_locator.py`, quattro colonne nuove su `sync_jobs`).
+- **Replica completa automatica dopo uno spostamento**: quando la destinazione non ha più snapshot in comune con la sorgente, la replica completa parte da sola alla corsa successiva (di norma la riprova di un'ora dopo), una VM alla volta. Si spegne con `DAPX_COMPLETA_AUTOMATICA=0` (`backend/services/replica_completa.py`).
+- **Avviso prima che la corsa fallisca**: ogni sei ore si controlla se la VM di un job è finita su un nodo non censito o sul nodo di destinazione della sua replica (`backend/services/posizione_vm.py`, `_check_posizione_vm` nello scheduler). L'elenco dei job mostra «ora su <nodo>», «nodo non censito», «spostata il … da …» e «in coda per replica completa» (`GET /api/sync-jobs/posizioni/vm`, `frontend/src/components/jobs/JobsList.vue`).
+
+### Modifiche
+- **Durante una replica completa la destinazione di prima non si cancella subito**: viene messa da parte come `<dataset>-dapx-vecchio-<data>`, si toglie solo a copia riuscita e torna al suo posto se la copia fallisce. Vale anche per «Esegui con replica completa». Se sulla destinazione non c'è spazio per tenerla, si rifà sul posto come prima e la corsa lo scrive nel registro (`backend/services/sync_job_execution.py`).
+
 ## [3.35.0] - 2026-12-09
 
 ### Aggiunte

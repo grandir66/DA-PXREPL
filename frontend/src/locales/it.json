@@ -364,7 +364,13 @@
     "copieNonSo": "non letto",
     "copieZero": "solo ultimo stato",
     "copieDi": "{n} di {tot}",
-    "copieDal": "dal {data}"
+    "copieDal": "dal {data}",
+    "oraSu": "ora su {nodo}: la prossima corsa parte da lì",
+    "nodoNonCensito": "ora su {nodo}: nodo non censito, la replica non può partire",
+    "sullaDestinazione": "ora su {nodo}: è il nodo di destinazione, la replica non può partire",
+    "spostataIl": "spostata il {data} da {nodo}",
+    "completaInCoda": "in coda per replica completa",
+    "completaInCodaAiuto": "VM spostata senza snapshot in comune con la destinazione: la replica completa parte da sola alla prossima corsa, una VM alla volta"
   },
   "logJob": {
     "titolo": "Registro del job",

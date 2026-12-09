@@ -364,7 +364,13 @@
     "copieNonSo": "not read",
     "copieZero": "latest state only",
     "copieDi": "{n} of {tot}",
-    "copieDal": "since {data}"
+    "copieDal": "since {data}",
+    "oraSu": "now on {nodo}: the next run starts from there",
+    "nodoNonCensito": "now on {nodo}: node not registered, replication cannot start",
+    "sullaDestinazione": "now on {nodo}: it is the destination node, replication cannot start",
+    "spostataIl": "moved on {data} from {nodo}",
+    "completaInCoda": "queued for full replication",
+    "completaInCodaAiuto": "VM moved with no snapshot in common with the destination: full replication starts by itself at the next run, one VM at a time"
   },
   "logJob": {
     "titolo": "Job log",

@@ -542,6 +542,16 @@ class SyncJob(Base):
     # complete contemporanee sul link.
     resync_dopo_migrazione = Column(Boolean, default=False)
     richiede_replica_completa = Column(Boolean, default=False)
+    # Job per id VM (3.36.0, Riccardo 09/12/2026): da dove è arrivata la VM e
+    # quando; `da_riallineare` resta acceso dallo spostamento alla prima corsa
+    # riuscita (è ciò che autorizza la replica completa automatica);
+    # `dest_vecchia` è il nome con cui la destinazione di prima è stata messa
+    # da parte durante una replica completa (sta qui e non in memoria: il
+    # servizio può riavviarsi a metà).
+    nodo_precedente = Column(String(100), nullable=True)
+    spostata_il = Column(DateTime, nullable=True)
+    da_riallineare = Column(Boolean, default=False)
+    dest_vecchia = Column(String(500), nullable=True)
 
     # Parametri specifici per sync_method = "pve_native"
     # (vzdump --mode snapshot + scp + qmrestore, qualunque storage).

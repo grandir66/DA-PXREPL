@@ -343,6 +343,7 @@ class SchedulerService:
         ("in_ritardo", "_check_replication_overdue", 120),
         ("uuid_duplicati", "_check_uuid_duplicati", 300),
         ("repliche_onboot", "_check_repliche_onboot", 300),
+        ("posizione_vm", "_check_posizione_vm", 300),
         ("host_info", "_check_host_info_updates", 600),
         ("cache_vm", "_refresh_vm_cache", 600),
         ("pbs_raccolta", "_check_pbs_raccolta", 600),
@@ -733,6 +734,65 @@ class SchedulerService:
             db.commit()
         except Exception as e:
             logger.error(f"Errore check onboot repliche: {e}")
+        finally:
+            db.close()
+
+    async def _check_posizione_vm(self):
+        """Alert se la VM di un job è finita dove la replica non può partire (ogni 6 h).
+
+        Riccardo, 09/12/2026: il job è della VM, non dell'host. Su un nodo
+        censito la corsa la segue da sola; su un nodo NON censito, o sul nodo
+        di destinazione, fallirebbe: lo si dice prima. Una volta al giorno per
+        le stesse VM, subito per una nuova. Non corregge: avvisa.
+        """
+        now = datetime.utcnow()
+        ultimo = getattr(self, "_last_posizione_check", None)
+        if ultimo and (now - ultimo).total_seconds() < 6 * 3600:
+            return
+        self._last_posizione_check = now
+
+        db = SessionLocal()
+        try:
+            from services.ssh_service import ssh_service
+            from services.posizione_vm import DA_AVVISARE, frase, posizioni
+
+            jobs = db.query(SyncJob).filter(SyncJob.is_active == True, SyncJob.vm_id.isnot(None)).all()  # noqa: E712
+            viste = {}
+            for r in await posizioni(db, ssh_service, jobs):
+                if r["esito"] in DA_AVVISARE:
+                    viste[int(r["vm_id"])] = r
+            if not viste:
+                return
+
+            chiave = ",".join(f"{v}:{r['nodo']}" for v, r in sorted(viste.items()))
+            cfg = db.query(SystemConfig).filter(SystemConfig.key == "posizione_vm_last_alert").first()
+            if cfg and cfg.value:
+                quando, _, vecchia = cfg.value.partition("|")
+                try:
+                    if vecchia == chiave and (now - datetime.fromisoformat(quando)).total_seconds() < 24 * 3600:
+                        return
+                except ValueError:
+                    pass
+            logger.warning("VM spostate dove la replica non può partire: %s — invio alert", chiave)
+            result = await notification_service.send_job_notification(
+                job_name=f"VM spostate dove la replica non può partire — {len(viste)} VM",
+                status="warning", source="Scheduler DAPX", destination="—",
+                details="\n".join(
+                    frase(v, r["vm_name"], r["esito"], r["nodo"], r["nodo_registrato"])
+                    for v, r in sorted(viste.items())
+                ),
+                is_scheduled=True, notify_mode="always", job_type="sync",
+            )
+            if not result.get("sent"):
+                return
+            valore = f"{now.isoformat()}|{chiave}"
+            if cfg:
+                cfg.value = valore
+            else:
+                db.add(SystemConfig(key="posizione_vm_last_alert", value=valore))
+            db.commit()
+        except Exception as e:
+            logger.error(f"Errore check posizione VM: {e}")
         finally:
             db.close()
 

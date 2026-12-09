@@ -143,6 +143,12 @@ def update_schema():
             _ensure_column(conn, "sync_jobs", "resync_dopo_migrazione", "BOOLEAN")
             _ensure_column(conn, "sync_jobs", "richiede_replica_completa", "BOOLEAN")
 
+            # Job per id VM (3.36.0).
+            _ensure_column(conn, "sync_jobs", "nodo_precedente", "VARCHAR(100)")
+            _ensure_column(conn, "sync_jobs", "spostata_il", "DATETIME")
+            _ensure_column(conn, "sync_jobs", "da_riallineare", "BOOLEAN")
+            _ensure_column(conn, "sync_jobs", "dest_vecchia", "VARCHAR(500)")
+
             # Parametri sync_method=pve_native (3.17.0): vzdump+scp+qmrestore
             # senza dipendenza da ZFS/BTRFS/PBS.
             _ensure_column(conn, "sync_jobs", "dump_dir", "VARCHAR(255)")

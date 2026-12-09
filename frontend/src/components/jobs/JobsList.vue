@@ -74,6 +74,18 @@
                 <span class="jl-arrow">→</span>
                 <span class="jl-node">{{ routeDst(g.primary) }}</span>
               </div>
+              <div v-if="posizioneDi(g) && posizioneDi(g)!.esito === 'spostata'" class="jl-posizione">
+                {{ t('elencoJob.oraSu', { nodo: posizioneDi(g)!.nodo }) }}
+              </div>
+              <div v-else-if="posizioneDi(g) && posizioneDi(g)!.esito === 'non_censito'" class="jl-posizione jl-posizione-guasta">
+                ▲ {{ t('elencoJob.nodoNonCensito', { nodo: posizioneDi(g)!.nodo }) }}
+              </div>
+              <div v-else-if="posizioneDi(g) && posizioneDi(g)!.esito === 'sulla_destinazione'" class="jl-posizione jl-posizione-guasta">
+                ▲ {{ t('elencoJob.sullaDestinazione', { nodo: posizioneDi(g)!.nodo }) }}
+              </div>
+              <div v-else-if="g.primary.raw?.nodo_precedente && g.primary.raw?.spostata_il" class="jl-posizione">
+                {{ t('elencoJob.spostataIl', { data: soloData(g.primary.raw.spostata_il), nodo: g.primary.raw.nodo_precedente }) }}
+              </div>
             </td>
             <td>
               <span class="jl-schedule">{{ humanSchedule(g.primary) }}</span>
@@ -122,7 +134,8 @@
                   <span class="status-dot" /> {{ statusLabel(groupStatus(g)) }}
                 </span>
                 <span v-if="g.jobs.some(j => !j.is_active)" class="badge badge-outline">{{ t('elencoJob.disattivato') }}</span>
-                <span v-if="g.jobs.some(j => j.raw?.richiede_replica_completa)" class="badge badge-warning" :title="t('elencoJob.completaRichiestaAiuto')">{{ t('elencoJob.completaRichiesta') }}</span>
+                <span v-if="g.jobs.some(j => j.raw?.richiede_replica_completa && j.raw?.da_riallineare)" class="badge badge-warning" :title="t('elencoJob.completaInCodaAiuto')">{{ t('elencoJob.completaInCoda') }}</span>
+                <span v-else-if="g.jobs.some(j => j.raw?.richiede_replica_completa)" class="badge badge-warning" :title="t('elencoJob.completaRichiestaAiuto')">{{ t('elencoJob.completaRichiesta') }}</span>
               </template>
             </td>
             <td class="jl-actions" @click.stop>
@@ -215,7 +228,7 @@ import { computed, ref } from 'vue'
 import type { UnifiedJob, JobKind } from '../../stores/replication'
 import { useI18n } from 'vue-i18n'
 import { dataOra, data as soloData } from '../../utils/formato'
-import type { RiepilogoCopie } from '../../services/syncJobs'
+import type { PosizioneVm, RiepilogoCopie } from '../../services/syncJobs'
 
 interface JobGroup {
   key: string
@@ -234,12 +247,20 @@ const props = withDefaults(
     loading?: boolean
     /** copie sulla destinazione, per id del job (solo repliche ZFS) */
     copie?: Record<number, RiepilogoCopie>
+    /** dove sta adesso la VM di ogni job di replica, per id del job */
+    posizioni?: Record<number, PosizioneVm>
   }>(),
   {
     loading: false,
     copie: () => ({}),
+    posizioni: () => ({}),
   }
 )
+
+function posizioneDi(g: JobGroup): PosizioneVm | undefined {
+  if (g.primary.kind !== 'syncoid' && g.primary.kind !== 'pve_native') return undefined
+  return props.posizioni[Number(g.primary.id)]
+}
 
 function copieDi(g: JobGroup): RiepilogoCopie | undefined {
   if (g.primary.kind !== 'syncoid') return undefined
@@ -607,6 +628,15 @@ function kindShort(k: JobKind) {
 }
 .jl-schedule.subtle {
   color: var(--color-text-secondary);
+}
+.jl-posizione {
+  font-size: 0.72rem;
+  color: var(--color-text-secondary);
+  margin-top: 0.15rem;
+}
+.jl-posizione-guasta {
+  font-weight: 700;
+  color: inherit;
 }
 .jl-copie {
   background: none;

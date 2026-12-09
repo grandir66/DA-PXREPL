@@ -146,6 +146,9 @@ class SyncJobResponse(BaseModel):
     force_delete: bool
     resync_dopo_migrazione: Optional[bool] = False
     richiede_replica_completa: Optional[bool] = False
+    nodo_precedente: Optional[str] = None
+    spostata_il: Optional[datetime] = None
+    da_riallineare: Optional[bool] = False
     extra_args: Optional[str]
     
     # BTRFS options

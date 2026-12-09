@@ -102,6 +102,7 @@
         :jobs="filteredJobs"
         :loading="store.loadingJobs"
         :copie="copie"
+        :posizioni="posizioni"
         @show-copie="onShowCopie"
         @refresh="reload"
         @edit="onEdit"
@@ -140,7 +141,7 @@ import JobsList from '../components/jobs/JobsList.vue'
 import JobModal from '../components/jobs/JobModal.vue'
 import JobLogViewer from '../components/jobs/JobLogViewer.vue'
 import CopieDestinazione from '../components/jobs/CopieDestinazione.vue'
-import type { RiepilogoCopie } from '../services/syncJobs'
+import type { PosizioneVm, RiepilogoCopie } from '../services/syncJobs'
 import PVELegacy from './replication/PVEReplicationJobs.vue'
 import syncJobsService from '../services/syncJobs'
 import recoveryJobsService from '../services/recoveryJobs'
@@ -216,6 +217,7 @@ function onImportPvesr(job: PVEReplicationJob) {
 
 onMounted(() => {
   caricaCopie()
+  caricaPosizioni()
   const qtab = route.query.tab as string
   if (['all', 'syncoid', 'pve_native', 'recovery_pbs', 'pve'].includes(qtab)) {
     activeTab.value = qtab as typeof activeTab.value
@@ -260,6 +262,17 @@ function onEdit(j: UnifiedJob) {
 const copie = ref<Record<number, RiepilogoCopie>>({})
 const copieVisibile = ref(false)
 const copieJobId = ref<number | string | null>(null)
+
+const posizioni = ref<Record<number, PosizioneVm>>({})
+
+async function caricaPosizioni() {
+  try {
+    const r = await syncJobsService.posizioniVm()
+    posizioni.value = Object.fromEntries(r.data.map(p => [p.job_id, p]))
+  } catch {
+    /* senza posizioni l'elenco mostra il nodo registrato, come prima */
+  }
+}
 
 async function caricaCopie() {
   try {

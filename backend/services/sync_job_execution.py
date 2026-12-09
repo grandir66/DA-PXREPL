@@ -754,10 +754,43 @@ async def execute_sync_job_task(
             )
             return False
         if posizione.spostata:
-            persisti_spostamento(db_session, job, posizione.nodo)
+            persisti_spostamento(
+                db_session, job, posizione.nodo,
+                dataset_vm=getattr(posizione, "dataset_vm", None),
+                nodo_di_prima=source_node.name,
+            )
             db_session.commit()
             source_node = posizione.nodo
             logger.info("Job %s: %s", job_id, posizione.messaggio)
+
+        # Job per id VM (3.36.0). Una replica completa rimasta a metà (servizio
+        # riavviato, trasferimento finito in sottofondo) ha lasciato da parte
+        # la destinazione di prima: la si chiude adesso, sull'esito scritto.
+        from services import replica_completa as _rc
+        if (
+            sync_method == SyncMethod.SYNCOID.value
+            and getattr(job, "dest_vecchia", None)
+            and (job.last_status or "") in ("success", "failed")
+        ):
+            _ok, _nota = await _rc.chiudi(
+                ssh_service, dest_node, job.dest_dataset, job.dest_vecchia,
+                riuscita=(job.last_status == "success"),
+            )
+            logger.info("Job %s: %s", job_id, _nota)
+            job.dest_vecchia = None
+            db_session.commit()
+
+        # Dopo uno spostamento senza snapshot in comune la replica completa
+        # parte da sola (decisione di Riccardo del 09/12/2026): alla corsa
+        # successiva a quella che l'ha scoperto, di norma la riprova di un'ora dopo.
+        completa_automatica = bool(
+            not replica_completa
+            and _rc.automatica_accesa()
+            and getattr(job, "da_riallineare", False)
+            and getattr(job, "richiede_replica_completa", False)
+        )
+        if completa_automatica:
+            replica_completa = True
         
         # Crea log entry. Inizializziamo `output` con un header
         # informativo cosi' il viewer di /progress vede subito qualcosa
@@ -773,6 +806,8 @@ async def execute_sync_job_task(
         )
         if posizione.messaggio:
             _initial_output += f"[{_t0}] Posizione VM: {posizione.messaggio}\n"
+        if completa_automatica:
+            _initial_output += f"[{_t0}] VM spostata senza snapshot in comune: parte da sola la replica completa\n"
         if replica_completa:
             _initial_output += f"[{_t0}] Replica COMPLETA richiesta: la destinazione viene ricreata se non ha snapshot in comune\n"
         log_entry = JobLog(
@@ -924,50 +959,84 @@ async def execute_sync_job_task(
                     else:
                         log_entry.message = f"Attenzione: impossibile creare {dest_parent}: {create_result.stderr}"
             
-            # Esegui sync ZFS (con polling avanzamento ogni 30s)
-            stop_progress = asyncio.Event()
-            progress_task = asyncio.create_task(
-                _poll_sync_progress(
-                    stop_progress,
-                    job_id,
-                    log_entry.id,
-                    source_node,
-                    dest_node,
-                    job.source_dataset,
-                    job.dest_dataset,
-                )
-            )
+            # Replica completa (3.36.0): una alla volta, e con la destinazione
+            # di prima messa da parte finché la nuova non è finita.
+            _resync = bool(posizione.spostata and getattr(job, "resync_dopo_migrazione", False))
+            _forza = bool(job.force_delete or replica_completa or _resync)
+            _completa_ora = bool((replica_completa or _resync) and not job.recursive)
+            _da_parte = None
+            _blocco = None
+            _preso = False
             try:
-                result = await syncoid_service.run_sync(
-                    executor_host=source_node.hostname,
-                    source_host=None,
-                    source_dataset=job.source_dataset,
-                    dest_host=dest_node.hostname,
-                    dest_dataset=job.dest_dataset,
-                    dest_user=dest_node.ssh_user,
-                    dest_port=dest_node.ssh_port,
-                    dest_key=dest_node.ssh_key_path,
-                    executor_port=source_node.ssh_port,
-                    executor_user=source_node.ssh_user,
-                    executor_key=source_node.ssh_key_path,
-                    recursive=job.recursive,
-                    compress=job.compress or "lz4",
-                    mbuffer_size=job.mbuffer_size or "128M",
-                    no_sync_snap=job.no_sync_snap,
-                    force_delete=bool(
-                        job.force_delete
-                        or replica_completa
-                        or (posizione.spostata and getattr(job, "resync_dopo_migrazione", False))
-                    ),
-                    extra_args=job.extra_args or ""
-                )
-            finally:
-                stop_progress.set()
-                try:
-                    await asyncio.wait_for(progress_task, timeout=5)
-                except Exception:
-                    progress_task.cancel()
+                if _completa_ora:
+                    await _rc.SEMAFORO_COMPLETE.acquire()
+                    _preso = True
+                    _prima = await _rc.metti_da_parte(
+                        ssh_service, dest_node, source_node, job.source_dataset, job.dest_dataset
+                    )
+                    if _prima["motivo"]:
+                        log_entry.output = (log_entry.output or "") + f"[replica completa] {_prima['motivo']}\n"
+                    if _prima["esito"] == "da_parte":
+                        _da_parte = _prima["vecchia"]
+                        job_record.dest_vecchia = _da_parte
+                        _forza = bool(job.force_delete)
+                    elif _prima["esito"] == "non_so":
+                        _blocco = _prima["motivo"]
+                    db_session.commit()
+                if _blocco:
+                    result = {"success": False, "error": _blocco, "output": "", "duration": 0, "command": "replica completa non avviata"}
+                else:
+                    # Esegui sync ZFS (con polling avanzamento ogni 30s)
+                    stop_progress = asyncio.Event()
+                    progress_task = asyncio.create_task(
+                        _poll_sync_progress(
+                            stop_progress,
+                            job_id,
+                            log_entry.id,
+                            source_node,
+                            dest_node,
+                            job.source_dataset,
+                            job.dest_dataset,
+                        )
+                    )
+                    try:
+                        result = await syncoid_service.run_sync(
+                            executor_host=source_node.hostname,
+                            source_host=None,
+                            source_dataset=job.source_dataset,
+                            dest_host=dest_node.hostname,
+                            dest_dataset=job.dest_dataset,
+                            dest_user=dest_node.ssh_user,
+                            dest_port=dest_node.ssh_port,
+                            dest_key=dest_node.ssh_key_path,
+                            executor_port=source_node.ssh_port,
+                            executor_user=source_node.ssh_user,
+                            executor_key=source_node.ssh_key_path,
+                            recursive=job.recursive,
+                            compress=job.compress or "lz4",
+                            mbuffer_size=job.mbuffer_size or "128M",
+                            no_sync_snap=job.no_sync_snap,
+                            force_delete=_forza,
+                            extra_args=job.extra_args or ""
+                        )
+                    finally:
+                        stop_progress.set()
+                        try:
+                            await asyncio.wait_for(progress_task, timeout=5)
+                        except Exception:
+                            progress_task.cancel()
             
+            finally:
+                if _preso:
+                    _rc.SEMAFORO_COMPLETE.release()
+            if _da_parte and not result.get("still_running"):
+                _ok, _nota = await _rc.chiudi(
+                    ssh_service, dest_node, job.dest_dataset, _da_parte,
+                    riuscita=bool(result.get("success")),
+                )
+                job_record.dest_vecchia = None
+                result["nota_completa"] = _nota
+
             # Se retention configurata, crea snapshot backup_* sulla destinazione DOPO il sync
             use_retention = job.keep_snapshots and job.keep_snapshots > 0
             
@@ -1086,8 +1155,12 @@ async def execute_sync_job_task(
             job_record.consecutive_failures = 0
             if getattr(job_record, "richiede_replica_completa", False):
                 job_record.richiede_replica_completa = False
+            if getattr(job_record, "da_riallineare", False):
+                job_record.da_riallineare = False
             log_entry.status = "success"
             log_entry.message = (log_entry.message or "") + " Sincronizzazione completata"
+            if result.get("nota_completa"):
+                log_entry.message += f" | Replica completa: {result['nota_completa']}"
             if posizione.spostata:
                 log_entry.message += f" | {posizione.messaggio}"
             if sync_method == SyncMethod.SYNCOID.value:

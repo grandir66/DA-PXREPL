@@ -55,6 +55,9 @@ class Posizione:
     nodo: Any                  # Node da cui eseguire (None se rifiutata)
     nodo_pve: Optional[str]    # dove il cluster dice che sta la VM
     messaggio: str
+    # 3.36.0: i dataset che la VM ha sul nodo nuovo, quando quello registrato
+    # sul job lì non c'è (pool con un altro nome). Serve a `persisti_spostamento`.
+    dataset_vm: Optional[List[str]] = None
 
     @property
     def spostata(self) -> bool:
@@ -196,6 +199,18 @@ async def risolvi_nodo_sorgente(db, job, source_node, dest_node, *, ssh_service)
             f"censire il nodo (con lo stesso nome Proxmox) o riportare la VM su {source_node.name}.",
         )
     presente, motivo = await _dataset_presente(ssh_service, nuovo, job.source_dataset)
+    if not presente and "non esiste" in motivo:
+        # 3.36.0: sul nodo nuovo il pool può chiamarsi in un altro modo. Si
+        # chiede alla VM quali dischi ha ADESSO e si cerca lo stesso volume.
+        dataset_vm = await _dataset_della_vm(nuovo, job)
+        nuovo_ds = ricolloca_dataset(job.source_dataset, dataset_vm)
+        if nuovo_ds:
+            return Posizione(
+                "spostata", nuovo, nome,
+                f"VM {job.vm_id} trovata su {nome} (era registrata su {source_node.name}); "
+                f"il disco ora è {nuovo_ds} (era {job.source_dataset}): eseguo da {nome}",
+                dataset_vm=dataset_vm,
+            )
     if not presente:
         return Posizione(
             "rifiutata", None, nome,
@@ -207,8 +222,31 @@ async def risolvi_nodo_sorgente(db, job, source_node, dest_node, *, ssh_service)
     )
 
 
-def persisti_spostamento(db, job, nuovo) -> int:
-    """Il job (e i dischi gemelli del gruppo) ricordano il nodo nuovo. Ritorna quanti."""
+async def _dataset_della_vm(nodo, job) -> List[str]:
+    """I dataset ZFS dei dischi della VM sul nodo `nodo`; [] se non si leggono."""
+    try:
+        from services.proxmox_service import proxmox_service
+        return await proxmox_service.find_vm_dataset(
+            hostname=nodo.hostname,
+            vmid=int(job.vm_id),
+            vm_type=getattr(job, "vm_type", None) or "qemu",
+            port=nodo.ssh_port or 22,
+            username=nodo.ssh_user or "root",
+            key_path=nodo.ssh_key_path or "/root/.ssh/id_rsa",
+        ) or []
+    except Exception as e:  # pragma: no cover - difensivo
+        logger.warning("dischi della VM %s su %s: %s", getattr(job, "vm_id", "?"), getattr(nodo, "name", "?"), e)
+        return []
+
+
+def persisti_spostamento(db, job, nuovo, dataset_vm: Optional[List[str]] = None, nodo_di_prima: Optional[str] = None) -> int:
+    """Il job (e i dischi gemelli del gruppo) ricordano il nodo nuovo. Ritorna quanti.
+
+    3.36.0: ricordano anche da dove vengono e quando, restano «da
+    riallineare» fino alla prima corsa riuscita, e se sul nodo nuovo i dischi
+    stanno sotto un altro pool (`dataset_vm`) aggiornano il loro dataset.
+    """
+    from datetime import datetime
     from database import SyncJob
 
     gemelli = [job]
@@ -218,8 +256,34 @@ def persisti_spostamento(db, job, nuovo) -> int:
     for g in gemelli:
         if g.source_node_id != nuovo.id:
             g.source_node_id = nuovo.id
+            g.nodo_precedente = nodo_di_prima
+            g.spostata_il = datetime.utcnow()
+            g.da_riallineare = True
             n += 1
+        if dataset_vm and g.source_dataset not in dataset_vm:
+            trovato = ricolloca_dataset(g.source_dataset, dataset_vm)
+            if trovato:
+                g.source_dataset = trovato
     return n
+
+
+def ricolloca_dataset(vecchio: str, dataset_della_vm: List[str]) -> Optional[str]:
+    """Lo stesso disco su un nodo dove il pool ha un altro nome (3.36.0).
+
+    Dopo una migrazione il volume conserva il nome (`vm-103-disk-1`) ma può
+    stare sotto un altro pool. Si cerca per nome del volume fra i dataset che
+    la VM ha ADESSO; se ce n'è più d'uno con quel nome non si sceglie a caso.
+    """
+    foglia = (vecchio or "").rpartition("/")[2]
+    trovati = [d for d in dataset_della_vm if d.rpartition("/")[2] == foglia]
+    return trovati[0] if len(trovati) == 1 else None
+
+
+def confronta_dischi(dataset_dei_job: List[str], dataset_della_vm: List[str]) -> Tuple[List[str], List[str]]:
+    """(dischi della VM che nessun job copia, dischi dei job che la VM non ha più)."""
+    dei_job = {d.rpartition("/")[2] for d in dataset_dei_job}
+    della_vm = {d.rpartition("/")[2] for d in dataset_della_vm}
+    return sorted(della_vm - dei_job), sorted(dei_job - della_vm)
 
 
 def senza_snapshot_in_comune(output: Optional[str]) -> bool:

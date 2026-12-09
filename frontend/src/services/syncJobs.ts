@@ -18,6 +18,9 @@ export interface SyncJob {
   register_vm?: boolean
   resync_dopo_migrazione?: boolean
   richiede_replica_completa?: boolean
+  nodo_precedente?: string
+  spostata_il?: string
+  da_riallineare?: boolean
   vm_id?: number
   dest_vm_id?: number
   vm_type?: string
@@ -35,6 +38,15 @@ export interface SyncJob {
   error_count?: number
   source_node_name?: string
   dest_node_name?: string
+}
+
+export interface PosizioneVm {
+  job_id: number
+  vm_id: number
+  vm_name?: string
+  nodo_registrato: string
+  esito: 'a_posto' | 'spostata' | 'non_censito' | 'sulla_destinazione' | 'non_so'
+  nodo: string | null
 }
 
 export interface RiepilogoCopie {
@@ -68,6 +80,10 @@ export interface CopieVm {
 }
 
 export default {
+  posizioniVm() {
+    return apiClient.get<PosizioneVm[]>('/sync-jobs/posizioni/vm')
+  },
+
   copieRiepilogo() {
     return apiClient.get<RiepilogoCopie[]>('/sync-jobs/copie/riepilogo')
   },

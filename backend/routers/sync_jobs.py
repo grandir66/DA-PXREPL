@@ -1838,3 +1838,19 @@ async def riporta_replica_a_copia(
                    "i job restano spenti, i dischi sono a momenti diversi. Ripetere dopo aver letto il registro.",
         )
     return {"prova": False, "riportati": len(fatti), "copia": nome, "job_spenti": [g.id for g in gemelli]}
+
+
+# ============== Dove sta la VM di ogni job (3.36.0) ==============
+
+@router.get("/posizioni/vm")
+async def posizioni_delle_vm(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Per ogni job di replica con una VM: su quale nodo sta adesso la VM e se
+    la replica può partire da lì. `non_so` = il cluster non ha risposto."""
+    from services.ssh_service import ssh_service
+    from services.posizione_vm import posizioni
+
+    jobs = [j for j in db.query(SyncJob).filter(SyncJob.vm_id.isnot(None)).all() if check_job_access(user, j, db)]
+    return await posizioni(db, ssh_service, jobs)
