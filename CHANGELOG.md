@@ -5,6 +5,8 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.37.0] - 2026-12-09
+
 ### Aggiunte
 - **Replica di più VM in un colpo solo: il lotto** (Riccardo, 09/12: «un job di replica con più vm/id contemporaneamente fornendo la possibilità di assegnare nomi, e id specifici per ogni vm … senza dover fare 1000 job in config grandi»). Dal menu «Nuovo job» → «Replica di più VM»: destinazione, pianificazione e copie una volta sola; le VM si scelgono dall'elenco, anche di nodi diversi; id e nome di ogni replica nascono da una regola (id della VM + un numero, nome + suffisso) e si correggono riga per riga. L'anteprima blocca id doppi, id già usati sulla destinazione, VM già replicate verso quella destinazione e VM senza dischi replicabili. Sotto il lotto nascono i job di sempre, uno per disco: copie, VM di prova e «il job segue la VM» restano gli stessi. Ogni VM parte per conto suo e se una fallisce le altre proseguono; il lotto mostra «riuscito», «riuscito in parte», «fallito». Sciogliere il lotto lascia i job (`backend/routers/replica_lotti.py`, `backend/services/replica_lotti.py`, tabella `replica_lotti`, colonna `sync_jobs.lotto_id`, `frontend/src/components/jobs/LottoReplicaModal.vue`, `LottiReplica.vue`).
 
