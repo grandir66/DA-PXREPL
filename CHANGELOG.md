@@ -5,6 +5,8 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.34.0] - 2026-12-09
+
 ### Aggiunte
 - **Repliche, copie tenute sulla destinazione** (Riccardo, 09/12: «mostrare sulla destinazione quante repliche vengono mantenute, perché dovrebbe essere possibile recuperare ad una replica specifica»): nell'elenco dei job la colonna «Copie» dice quante copie `backup_*` restano sulla destinazione e da quando, con «solo ultimo stato» dove il job non ne tiene; dalla colonna si apre il pannello «Copie sulla destinazione» della VM, una riga per corsa con data, spazio e «completa» o «parziale» (`backend/services/copie_replica.py`, rotte `/api/sync-jobs/copie/riepilogo` e `/api/sync-jobs/{id}/copie`, `frontend/src/components/jobs/CopieDestinazione.vue`).
 - **«Avvia VM di prova da qui»**: da una copia completa si crea sulla destinazione una VM clonata (`zfs clone`), con id e nome scelti, uuid nuovo, rete staccata e senza avvio automatico; la replica e le corse successive non vengono toccate e la VM non viene avviata (`POST /api/sync-jobs/{id}/copie/vm-di-prova`, ruolo operatore).
