@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.37.1] - 2026-12-09
+
+### Correzioni
+- **Finestra «Replica di più VM»**: la colonna «Nome replica» dell'anteprima tagliava il nome, ora è più larga; la riga di somma dice anche su quale nodo e percorso si copia. Visto guardando la finestra a Domarc (`frontend/src/components/jobs/LottoReplicaModal.vue`).
+
 ## [3.37.0] - 2026-12-09
 
 ### Aggiunte
