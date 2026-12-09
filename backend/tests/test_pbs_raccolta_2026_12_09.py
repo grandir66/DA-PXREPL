@@ -263,3 +263,55 @@ def test_il_nome_della_vm_accompagna_sempre_l_id(client, db, admin_user, monkeyp
     r = client.post("/api/auth/login", json={"username": "admin", "password": "Admin123!"})
     righe = client.get("/api/pbs/tasks?esito=failed", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
     assert righe["items"][0]["vm_name"] == "DA-GRAYLOG" and righe["items"][0]["vm_id"] == 666
+
+
+def test_job_degli_host_con_i_nomi_e_senza_doppioni(client, db, admin_user, monkeypatch):
+    """Riccardo, 09/12: «la pagina job di backup dovrebbe avere i job configurati sugli host».
+    Forma vera di `pvesh get /cluster/backup` e `/cluster/tasks` (DA-PX-04, 09/12)."""
+    from database import VirtualMachine
+    from services import pve_job_backup
+    for nome in ("DA-PX-03", "DA-PX-04"):
+        db.add(Node(name=nome, hostname=f"{nome}.test", node_type="pve", is_active=True, is_online=True))
+    db.commit()
+    db.add(VirtualMachine(node_id=1, vmid=422, name="DA-AUTH"))
+    db.commit()
+    job = [{"all": 1, "enabled": 1, "exclude": "341,422", "id": "backup-430bc919-eb24", "mode": "snapshot",
+            "next-run": 1796839200, "prune-backups": {"keep-all": 1}, "schedule": "19:00", "storage": "PBS-BACK", "type": "vzdump"},
+           {"enabled": 0, "id": "backup-499b6244-a024", "schedule": "*/4:00", "storage": "PBS-BACK", "vmid": "422,423",
+            "prune-backups": {"keep-daily": "12", "keep-last": "48"}}]
+    task = [{"upid": "UPID:DA-PX-04:1:2:3:vzdump:422:root@pam:", "type": "vzdump", "id": "422", "node": "DA-PX-04",
+             "user": "root@pam", "starttime": 1796814000, "endtime": 1796814090, "status": "OK"},
+            {"upid": "UPID:DA-PX-04:1:2:4:qmstart:422:root@pam:", "type": "qmstart", "id": "422", "starttime": 1796814100}]
+
+    class R:
+        success = True
+        stdout = json.dumps(job) + "\n@@@\n" + json.dumps(task)
+
+    async def esegui(**k):
+        assert k["command"] == pve_job_backup.COMANDO
+        return R()
+    from services.ssh_service import ssh_service
+    monkeypatch.setattr(ssh_service, "execute", esegui)
+    pve_job_backup._cache.update(quando=0.0, dati=None)
+    r = client.post("/api/auth/login", json={"username": "admin", "password": "Admin123!"})
+    d = client.get("/api/pbs/job-host", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
+    assert [j["id"] for j in d["jobs"]] == ["backup-430bc919-eb24", "backup-499b6244-a024"]   # due nodi, un job solo ciascuno
+    assert d["jobs"][0]["all"] and {"id": 422, "name": "DA-AUTH"} in d["jobs"][0]["exclude"]
+    assert d["jobs"][1]["enabled"] is False and d["jobs"][1]["vms"] == [{"id": 422, "name": "DA-AUTH"}, {"id": 423, "name": None}]
+    assert len(d["runs"]) == 1 and d["runs"][0]["vm_name"] == "DA-AUTH" and d["runs"][0]["esito"] == "success"
+    assert pve_job_backup.leggi_risposta("non json @@@ null") == (None, None)
+
+
+def test_stato_per_vm_e_filtro_dei_task_per_vm(client, db, admin_user):
+    nodo = _nodo(db)
+    adesso = datetime.utcnow()
+    for i, (tipo, wid, esito) in enumerate([("backup", "Synology:vm/422", "failed"), ("verify", "Synology:vm/422/6B19", "success"),
+                                            ("backup", "Synology:vm/4220", "success"), ("prune", "Synology::vm/422", "success")]):
+        db.add(PBSTask(node_id=nodo.id, upid=f"UPID:{i}", worker_type=tipo, worker_id=wid, started_at=adesso, esito=esito))
+    db.commit()
+    r = client.post("/api/auth/login", json={"username": "admin", "password": "Admin123!"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    s = client.get(f"/api/pbs/vm-stato?node_id={nodo.id}", headers=h).json()
+    assert s["422"]["backup"]["esito"] == "failed" and s["422"]["verify"]["esito"] == "success" and "4220" in s
+    righe = client.get("/api/pbs/tasks?vm_id=422", headers=h).json()
+    assert righe["total"] == 3                                       # non prende la 4220

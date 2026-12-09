@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from database import (get_db, Node, User, PBSTask, PBSDatastoreStato, PBSDatastoreStorico,
@@ -87,6 +88,7 @@ async def tasks(
     worker_types: Optional[str] = Query(None, max_length=300),  # più tipi, separati da virgola
     esito: Optional[str] = Query(None, pattern="^(running|success|warning|failed)$"),
     datastore: Optional[str] = Query(None, max_length=100),
+    vm_id: Optional[int] = Query(None, ge=1, le=999_999_999),
     giorni: int = Query(7, ge=1, le=pbs_raccolta.TASK_GIORNI),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -104,6 +106,9 @@ async def tasks(
         q = q.filter(PBSTask.esito == esito)
     if datastore:
         q = q.filter(PBSTask.datastore == datastore)
+    if vm_id is not None:
+        q = q.filter(or_(*[PBSTask.worker_id.like(m) for tipo in ("vm", "ct")
+                           for m in (f"%{tipo}/{vm_id}", f"%{tipo}/{vm_id}/%")]))
     totale = q.count()
     righe = q.order_by(PBSTask.started_at.desc(), PBSTask.id.desc()).offset(offset).limit(limit).all()
     nomi = pbs_raccolta.nomi_vm(db)
@@ -133,6 +138,32 @@ async def storico(
         PBSDatastoreStorico.giorno >= da).order_by(PBSDatastoreStorico.giorno).all()
     return [{"day": r.giorno, "total": r.total, "used": r.used, "avail": r.avail,
              "dedup": float(r.dedup) if r.dedup else None, "snapshots": r.snapshot} for r in righe]
+
+
+@router.get("/vm-stato")
+async def vm_stato(node_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Per ogni VM: ultimo backup e ultimo verify visti sul PBS negli ultimi 14 giorni."""
+    if node_id not in _nodi(db, user):
+        raise HTTPException(status_code=404, detail="Nodo non trovato")
+    fuori: Dict[int, Dict[str, Any]] = {}
+    righe = db.query(PBSTask).filter(
+        PBSTask.node_id == node_id, PBSTask.worker_type.in_(["backup", "verify"]),
+        PBSTask.started_at >= datetime.utcnow() - timedelta(days=14)).order_by(PBSTask.started_at.desc()).all()
+    for t in righe:
+        vmid = pbs_raccolta.vm_del_task(t.worker_id)
+        if vmid is None:
+            continue
+        voce = fuori.setdefault(vmid, {})
+        if t.worker_type not in voce:
+            voce[t.worker_type] = {"esito": t.esito, "started_at": _iso(t.started_at), "status": t.status}
+    return fuori
+
+
+@router.get("/job-host")
+async def job_host(aggiorna: bool = False, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Job di backup configurati sugli host Proxmox e loro ultime esecuzioni (sola lettura)."""
+    from services import pve_job_backup
+    return await pve_job_backup.leggi(db, forza=aggiorna and user.role in ("admin", "operator"))
 
 
 class RaccoltaConfig(BaseModel):

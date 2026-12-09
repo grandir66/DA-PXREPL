@@ -5,6 +5,17 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.32.0] - 2026-12-09
+
+Backup PBS: una pagina sola per stato e ripristino, e i job configurati sugli host.
+
+### Aggiunte
+- **Job di Proxmox nella scheda «Job di backup»**: i job `vzdump` configurati sugli host (Datacenter › Backup) con pianificazione, destinazione, VM incluse o escluse con nome e id, conservazione e prossima esecuzione, più le ultime esecuzioni sugli host. Sola lettura: dal prodotto non si modificano e non si lanciano. Riccardo, 09/12: «la pagina job di backup dovrebbe avere i job configurati sugli host». Proxmox non lega un'esecuzione al job che l'ha lanciata, quindi le esecuzioni stanno in un elenco a parte.
+- Nell'elenco delle VM protette, accanto a ogni VM, l'esito dell'ultimo backup e dell'ultimo verify visti sul PBS, e il pulsante «Task» che filtra l'elenco dei task su quella VM.
+
+### Modifiche
+- **«Inventario e ripristino» e «Stato PBS» sono una scheda sola, «Stato e ripristino»** (Riccardo, 09/12: «dovrebbero essere un'unica cosa con le funzioni accorpate»): datastore, VM protette con le versioni e il ripristino, ultime 24 ore, job pianificati sul PBS, task. I vecchi indirizzi delle due schede portano a quella nuova. Dove la lettura dai PBS è spenta restano inventario e ripristino.
+
 ## [3.31.1] - 2026-12-09
 
 ### Modifiche

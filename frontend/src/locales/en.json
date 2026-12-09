@@ -1744,7 +1744,7 @@
     "conteggi": "— results sent: {inviati}, errors: {errori}"
   },
   "pbsStato": {
-    "scheda": "PBS status",
+    "scheda": "Status and restore",
     "spenta": "Reading from PBS nodes is turned off",
     "spentaNota": "When on, it reads jobs, results and datastore space from the PBS nodes every 15 minutes. It never starts anything on the PBS.",
     "spegni": "Turn reading off",
@@ -1831,6 +1831,29 @@
       "730": "2 years"
     },
     "nomeVm": "VM name",
-    "nomeIgnoto": "name unknown"
+    "nomeIgnoto": "name unknown",
+    "vmProtette": "Protected VMs: backups and restore",
+    "ultimoBackup": "Backup",
+    "ultimoVerify": "Verify",
+    "vediTask": "Tasks",
+    "jobHost": "Proxmox jobs",
+    "jobHostNota": "Configured on the hosts (Datacenter › Backup). Read-only.",
+    "jobHostErrori": "Nodes that did not answer: {nodi}",
+    "destinazione": "Target",
+    "vmDelJob": "VMs",
+    "conservazione": "Retention",
+    "prossimaEsecuzione": "Next run",
+    "acceso": "On",
+    "spento": "Off",
+    "tutteLeVm": "All VMs",
+    "escluse": "Excluded ({n}):",
+    "pool": "Pool {pool}",
+    "nessunJobHost": "No backup jobs configured on the hosts",
+    "ultimeEsecuzioni": "Latest runs on the hosts",
+    "ultimeEsecuzioniNota": "Proxmox does not say which job a run belongs to: all of them are listed here, newest first.",
+    "jobIntero": "Job (several VMs)",
+    "nessunaEsecuzione": "No recent runs",
+    "tieniTutto": "everything",
+    "jobProdotto": "DA-PXREPL jobs"
   }
 }

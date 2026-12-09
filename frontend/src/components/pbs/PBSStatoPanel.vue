@@ -7,8 +7,12 @@
         <button class="btn btn-primary" :disabled="occupato" @click="accendi(true)">{{ t('comune.accendi') }}</button>
       </template>
     </EmptyState>
+    <section v-if="stato && !stato.enabled && nodoId != null" class="ps-inv">
+      <h3>{{ t('pbsStato.vmProtette') }}</h3>
+      <PBSInventoryPanel integrato :nodo-id="nodoId" @task-vm="filtraVm" />
+    </section>
 
-    <template v-else-if="stato">
+    <template v-if="stato && stato.enabled">
       <!-- 1. Barra in testa -->
       <div class="ps-testa">
         <select v-if="stato.nodes.length > 1" v-model="nodoId" class="form-select" :aria-label="t('pbsStato.nodo')">
@@ -87,6 +91,11 @@
         </div>
       </section>
 
+      <section v-if="nodoId != null" class="ps-inv">
+        <h3>{{ t('pbsStato.vmProtette') }}</h3>
+        <PBSInventoryPanel integrato :nodo-id="nodoId" @task-vm="filtraVm" />
+      </section>
+
       <!-- 3. Riepilogo 24 ore -->
       <section v-if="datastore.length" class="ps-riepilogo">
         <button
@@ -131,7 +140,7 @@
       </section>
 
       <!-- 5. Task -->
-      <section v-if="datastore.length" class="card ps-blocco">
+      <section v-if="datastore.length" ref="bloccoTask" class="card ps-blocco">
         <h3>{{ t('pbsStato.task') }}</h3>
         <div class="ps-filtri">
           <select v-model="filtri.gruppo" class="form-select" :aria-label="t('comune.tipo')">
@@ -146,6 +155,9 @@
             <option :value="1">{{ t('pbsStato.oggi') }}</option>
             <option v-for="g in [7, 30, 90]" :key="g" :value="g">{{ t('pbsStato.giorni', { n: g }) }}</option>
           </select>
+          <button v-if="filtri.vmId != null" class="ps-chip" @click="filtri.vmId = null; filtri.vmNome = ''">
+            {{ filtri.vmNome || 'VM' }} ({{ filtri.vmId }}) <Icon name="x" :size="12" />
+          </button>
           <label class="ps-tutto"><input v-model="filtri.tutto" type="checkbox" /> {{ t('pbsStato.mostraTutto') }}</label>
           <span class="ps-spazio" />
           <span class="muted">{{ t('pbsStato.totale', { n: numero(totaleTask) }) }}</span>
@@ -195,6 +207,7 @@ import Icon from '../ui/Icon.vue'
 import StatusPill, { type StatusTone } from '../ui/StatusPill.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import LoadingState from '../ui/LoadingState.vue'
+import PBSInventoryPanel from './PBSInventoryPanel.vue'
 import pbsStato, { type EsitoTask, type PBSStato, type PBSStoricoPunto, type PBSTask } from '../../services/pbsStato'
 import { useAuthStore } from '../../stores/auth'
 import { useToast, errorMessage } from '../../stores/toast'
@@ -231,7 +244,16 @@ const pagina = ref(0)
 const aperto = ref<number | null>(null)
 const logAperto = ref<string | null>(null)
 const ultimi = ref<Record<string, PBSTask>>({})
-const filtri = reactive({ gruppo: '' as Gruppo | '', esito: '' as EsitoTask | '', giorni: 7, tutto: false })
+const filtri = reactive({ gruppo: '' as Gruppo | '', esito: '' as EsitoTask | '', giorni: 7, tutto: false, vmId: null as number | null, vmNome: '' })
+const bloccoTask = ref<HTMLElement | null>(null)
+
+function filtraVm(vmid: number, nome: string) {
+  filtri.gruppo = ''
+  filtri.giorni = 30
+  filtri.vmNome = nome
+  filtri.vmId = vmid
+  bloccoTask.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 const nodo = computed(() => stato.value?.nodes.find(n => n.id === nodoId.value) || null)
 const datastore = computed(() => (stato.value?.datastores || []).filter(d => d.node_id === nodoId.value))
@@ -357,11 +379,13 @@ async function caricaUltimi() {
 async function caricaTask() {
   if (nodoId.value == null || !stato.value?.enabled) return
   const g = filtri.gruppo
-  const tipi = g ? (filtri.tutto ? TIPI[g].tutti : TIPI[g].lavoro) : (filtri.tutto ? [] : GRUPPI.flatMap(x => TIPI[x].lavoro))
+  // Con una VM scelta si vedono tutti i suoi task, anche prune e verify della singola VM.
+  const largo = filtri.tutto || filtri.vmId != null
+  const tipi = g ? (largo ? TIPI[g].tutti : TIPI[g].lavoro) : (largo ? (filtri.tutto ? [] : GRUPPI.flatMap(x => TIPI[x].tutti)) : GRUPPI.flatMap(x => TIPI[x].lavoro))
   try {
     const r = (await pbsStato.tasks({
       node_id: nodoId.value, giorni: filtri.giorni, limit: PAGINA, offset: pagina.value * PAGINA,
-      esito: filtri.esito || undefined, worker_types: tipi.length ? tipi.join(',') : undefined,
+      esito: filtri.esito || undefined, vm_id: filtri.vmId ?? undefined, worker_types: tipi.length ? tipi.join(',') : undefined,
     })).data
     task.value = r.items
     totaleTask.value = r.total
@@ -419,6 +443,8 @@ onMounted(tutto)
 .ps { display: flex; flex-direction: column; gap: var(--space-4); }
 .ps-testa, .ps-filtri, .ps-pagine { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .ps-spazio { flex: 1; }
+.ps-inv h3 { margin: 0 0 var(--space-3); font-size: 1rem; }
+.ps-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--color-bg-element); color: var(--color-text-primary); border: 1px solid var(--color-text-primary); border-radius: 999px; padding: 3px 10px; cursor: pointer; font-weight: 600; }
 .muted { color: var(--color-text-secondary); }
 .ps select { background: var(--color-bg-element); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 6px 10px; }
 .ps-avviso { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-3); border: 1px solid var(--color-warning-fg); border-left-width: 4px; border-radius: var(--radius-md); color: var(--color-text-primary); }

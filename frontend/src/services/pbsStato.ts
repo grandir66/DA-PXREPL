@@ -63,6 +63,20 @@ export interface PBSStoricoPunto {
   snapshots: number | null
 }
 
+export interface VmRif { id: number; name: string | null }
+export interface PBSJobHost {
+  id: string; source_node: string; enabled: boolean; schedule: string | null; storage: string | null
+  mode: string | null; all: boolean; pool: string | null; vms: VmRif[]; exclude: VmRif[]
+  node: string | null; retention: Record<string, string | number> | string | null; next_run: number | null; comment: string | null
+}
+export interface PBSEsecuzioneHost {
+  upid: string; node: string | null; user: string | null; vm_id: number | null; vm_name: string | null
+  starttime: number | null; endtime: number | null; status: string | null; esito: EsitoTask
+}
+export interface PBSJobHostRisposta {
+  jobs: PBSJobHost[]; runs: PBSEsecuzioneHost[]; nodes_asked: number; errors: Record<string, string>; read_at: number
+}
+
 export default {
   stato: () => apiClient.get<PBSStato>('/pbs/stato'),
   tasks: (params: Record<string, string | number | boolean | undefined>) =>
@@ -70,6 +84,9 @@ export default {
   task: (id: number) => apiClient.get<PBSTask>(`/pbs/tasks/${id}`),
   storico: (node_id: number, datastore: string, giorni: number) =>
     apiClient.get<PBSStoricoPunto[]>('/pbs/storico', { params: { node_id, datastore, giorni } }),
+  vmStato: (node_id: number) =>
+    apiClient.get<Record<number, { backup?: { esito: EsitoTask }; verify?: { esito: EsitoTask } }>>('/pbs/vm-stato', { params: { node_id } }),
+  jobHost: (aggiorna = false) => apiClient.get<PBSJobHostRisposta>('/pbs/job-host', { params: aggiorna ? { aggiorna: true } : {} }),
   imposta: (enabled: boolean) => apiClient.put<{ enabled: boolean }>('/pbs/raccolta', { enabled }),
   aggiorna: () => apiClient.post('/pbs/aggiorna'),
 }

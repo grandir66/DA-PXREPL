@@ -1744,7 +1744,7 @@
     "conteggi": "— esiti inviati: {inviati}, errori: {errori}"
   },
   "pbsStato": {
-    "scheda": "Stato PBS",
+    "scheda": "Stato e ripristino",
     "spenta": "La lettura dai PBS è spenta",
     "spentaNota": "Accesa, legge ogni 15 minuti job, esiti e spazi dei datastore dai nodi PBS. Sul PBS non avvia niente.",
     "spegni": "Spegni la lettura",
@@ -1831,6 +1831,29 @@
       "730": "2 anni"
     },
     "nomeVm": "Nome VM",
-    "nomeIgnoto": "nome non noto"
+    "nomeIgnoto": "nome non noto",
+    "vmProtette": "VM protette: backup e ripristino",
+    "ultimoBackup": "Backup",
+    "ultimoVerify": "Verify",
+    "vediTask": "Task",
+    "jobHost": "Job di Proxmox",
+    "jobHostNota": "Configurati sugli host (Datacenter › Backup). Sola lettura.",
+    "jobHostErrori": "Nodi che non hanno risposto: {nodi}",
+    "destinazione": "Destinazione",
+    "vmDelJob": "VM",
+    "conservazione": "Conservazione",
+    "prossimaEsecuzione": "Prossima esecuzione",
+    "acceso": "Acceso",
+    "spento": "Spento",
+    "tutteLeVm": "Tutte le VM",
+    "escluse": "Escluse ({n}):",
+    "pool": "Pool {pool}",
+    "nessunJobHost": "Nessun job di backup configurato sugli host",
+    "ultimeEsecuzioni": "Ultime esecuzioni sugli host",
+    "ultimeEsecuzioniNota": "Proxmox non dice da quale job parte un'esecuzione: qui ci sono tutte, le più recenti in alto.",
+    "jobIntero": "Job (più VM)",
+    "nessunaEsecuzione": "Nessuna esecuzione recente",
+    "tieniTutto": "tutto",
+    "jobProdotto": "Job di DA-PXREPL"
   }
 }

@@ -50,7 +50,7 @@
         </div>
         <div class="pbs-quick-actions">
           <button class="btn btn-primary" @click="openCreateJob">{{ t('pbsBackup.nuovo') }}</button>
-          <button class="btn btn-secondary" @click="activeTab = 'inventory'">{{ t('pbsBackup.inventario') }}</button>
+          <button class="btn btn-secondary" @click="activeTab = 'pbs'">{{ t('pbsStato.scheda') }}</button>
           <router-link :to="{ name: 'settings' }" class="btn btn-secondary">{{ t('pbsBackup.smtp') }}</router-link>
         </div>
         <div v-if="failedJobs.length" class="alert alert-danger mt-4">
@@ -65,6 +65,8 @@
       </div>
 
       <div v-else-if="activeTab === 'jobs'">
+        <PBSJobHost />
+        <h3 class="pbs-sez">{{ t('pbsStato.jobProdotto') }}</h3>
         <div class="flex justify-between items-center mb-4">
           <p class="muted mb-0">{{ t('pbsBackup.jobNota') }}</p>
           <button class="btn btn-primary" @click="openCreateJob">{{ t('pbsBackup.nuovoJob') }}</button>
@@ -81,9 +83,7 @@
         />
       </div>
 
-      <PBSInventoryPanel v-else-if="activeTab === 'inventory'" />
-
-      <PBSStatoPanel v-else-if="activeTab === 'stato'" />
+      <PBSStatoPanel v-else-if="activeTab === 'pbs'" />
 
       <div v-else-if="activeTab === 'logs'">
         <p class="muted mb-4">{{ t('pbsBackup.logNota') }}</p>
@@ -128,7 +128,7 @@ import PageHeader from '../components/ui/PageHeader.vue'
 import Icon from '../components/ui/Icon.vue'
 import JobsList from '../components/jobs/JobsList.vue'
 import JobModal from '../components/jobs/JobModal.vue'
-import PBSInventoryPanel from '../components/pbs/PBSInventoryPanel.vue'
+import PBSJobHost from '../components/pbs/PBSJobHost.vue'
 import PBSStatoPanel from '../components/pbs/PBSStatoPanel.vue'
 import backupJobsService, { type BackupJob } from '../services/backupJobs'
 import logsService, { type JobLog } from '../services/logs'
@@ -144,7 +144,7 @@ const router = useRouter()
 const toast = useToast()
 const store = useReplicationStore()
 
-type TabId = 'overview' | 'jobs' | 'inventory' | 'stato' | 'logs'
+type TabId = 'overview' | 'jobs' | 'pbs' | 'logs'
 const activeTab = ref<TabId>('overview')
 const stats = ref({ total: 0, active: 0, running: 0, failed: 0, scheduled: 0 })
 const backupJobsRaw = ref<BackupJob[]>([])
@@ -157,8 +157,7 @@ const editingJob = ref<UnifiedJob | null>(null)
 const tabs = computed(() => [
   { id: 'overview' as TabId, label: t('pbsBackup.tPanoramica'), count: null },
   { id: 'jobs' as TabId, label: t('pbsBackup.jobBackup'), count: stats.value.total },
-  { id: 'inventory' as TabId, label: t('pbsBackup.inventario'), count: null },
-  { id: 'stato' as TabId, label: t('pbsStato.scheda'), count: null },
+  { id: 'pbs' as TabId, label: t('pbsStato.scheda'), count: null },
   { id: 'logs' as TabId, label: t('pbsBackup.tLog'), count: null },
 ])
 
@@ -191,7 +190,9 @@ const failedJobs = computed(() =>
 
 function applyRouteQuery() {
   const tab = route.query.tab as string
-  if (tab === 'jobs' || tab === 'inventory' || tab === 'stato' || tab === 'logs' || tab === 'overview') {
+  if (tab === 'inventory' || tab === 'stato') {
+    activeTab.value = 'pbs'   // le due schede di prima sono una sola
+  } else if (tab === 'jobs' || tab === 'pbs' || tab === 'logs' || tab === 'overview') {
     activeTab.value = tab
   }
   if (route.query.action === 'create') {
@@ -390,4 +391,5 @@ onMounted(async () => {
 .text-success { color: var(--color-success-fg); }
 .text-warning { color: var(--color-warning-fg); }
 .text-danger { color: var(--color-danger-fg); }
+.pbs-sez { margin: 0 0 var(--space-3); font-size: 1rem; }
 </style>

@@ -1,6 +1,6 @@
 <template>
   <div class="pbs-inv-panel">
-    <div class="info-banner mb-6">
+    <div v-if="!integrato" class="info-banner mb-6">
       <div class="icon"><Icon name="box" :size="20" /></div>
       <div class="content">
         <strong>{{ t('pbsInv.pTitolo') }}</strong>
@@ -12,7 +12,7 @@
 
     <div class="card mb-6">
       <div class="card-body filters-grid">
-        <div class="form-group">
+        <div v-if="!integrato" class="form-group">
           <label>{{ t('pbs.nodoPbs') }}</label>
           <select v-model.number="filters.pbsNodeId" class="form-input" @change="onPbsChange">
             <option :value="null" disabled>{{ t('pbs.selPbs') }}</option>
@@ -85,6 +85,11 @@
                   <div class="vm-group-meta">
                     {{ group.vm_type === 'lxc' ? 'LXC' : 'QEMU' }} · VMID {{ group.vmid }} · {{ t('pbsInv.nBackup', { n: group.backup_count }) }}
                   </div>
+                </div>
+                <div v-if="statoVm[group.vmid]" class="vm-group-stato">
+                  <StatusPill v-if="statoVm[group.vmid]!.backup" v-bind="pill(t('pbsStato.ultimoBackup'), statoVm[group.vmid]!.backup!.esito)" />
+                  <StatusPill v-if="statoVm[group.vmid]!.verify" v-bind="pill(t('pbsStato.ultimoVerify'), statoVm[group.vmid]!.verify!.esito)" />
+                  <span v-if="integrato" class="btn btn-xs btn-secondary" role="button" @click.stop="emit('task-vm', group.vmid, group.vm_name)">{{ t('pbsStato.vediTask') }}</span>
                 </div>
                 <div v-if="!isVmExpanded(group.vmid)" class="vm-group-latest">
                   <span class="text-secondary text-sm">{{ t('pbs.ultimo') }}</span>
@@ -159,7 +164,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import StatusPill, { type StatusTone } from '../ui/StatusPill.vue'
+import pbsStato, { type EsitoTask } from '../../services/pbsStato'
 import Icon from '../ui/Icon.vue'
 import ModalDialog from '../ModalDialog.vue'
 import nodesService, { type Node, type NodeStorage } from '../../services/nodes'
@@ -169,6 +176,25 @@ import { confirmDangerous } from '../../stores/confirm'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
+
+// Dentro la pagina unica «Stato e ripristino» il nodo lo sceglie la pagina, non questo pannello.
+const props = withDefaults(defineProps<{ integrato?: boolean; nodoId?: number | null }>(), { integrato: false, nodoId: null })
+const emit = defineEmits<{ (e: 'task-vm', vmid: number, nome: string): void }>()
+type StatoVm = Record<number, { backup?: { esito: EsitoTask }; verify?: { esito: EsitoTask } }>
+const statoVm = ref<StatoVm>({})
+
+function pill(etichetta: string, e: EsitoTask): { label: string; tone: StatusTone; icon: string; dot: boolean } {
+  const m: Record<EsitoTask, [StatusTone, string]> = {
+    success: ['success', 'check'], warning: ['warning', 'alert-triangle'], failed: ['danger', 'x'], running: ['info', 'circle'],
+  }
+  return { label: `${etichetta}: ${t(`pbsStato.esito.${e}`)}`, tone: m[e][0], icon: m[e][1], dot: false }
+}
+
+async function loadStatoVm() {
+  statoVm.value = {}
+  if (!filters.pbsNodeId) return
+  try { statoVm.value = (await pbsStato.vmStato(filters.pbsNodeId)).data } catch { /* senza lettura dai PBS resta vuoto */ }
+}
 
 const toast = useToast()
 const pbsNodes = ref<Node[]>([])
@@ -222,8 +248,20 @@ function inventoryParams(forceRefresh = false): Record<string, string | number |
   return params
 }
 
+async function usaNodo(id: number | null) {
+  filters.pbsNodeId = id
+  filters.datastore = ''
+  onPbsChange()
+  if (id) await loadBackups()
+}
+watch(() => props.nodoId, (id) => { if (props.integrato) usaNodo(id ?? null) })
+
 onMounted(async () => {
   await loadNodes()
+  if (props.integrato) {
+    if (props.nodoId) await usaNodo(props.nodoId)
+    return
+  }
   if (pbsNodes.value.length === 1) {
     filters.pbsNodeId = pbsNodes.value[0]!.id
     if (pbsNodes.value[0]!.pbs_datastore) filters.datastore = pbsNodes.value[0]!.pbs_datastore
@@ -289,6 +327,7 @@ async function loadBackups() {
     datastoreLabel.value = res.data.datastore || filters.datastore || ''
     vmVersions.value = {}
     expandedVmids.value = new Set()
+    loadStatoVm()
   } catch (e) {
     error.value = errorMessage(e)
     vmSummaries.value = []
@@ -384,4 +423,5 @@ async function executeRestore() {
 }
 .date-chain-item.latest { background: rgba(34, 197, 94, 0.06); }
 .restore-form .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.vm-group-stato { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-right: 16px; }
 </style>
