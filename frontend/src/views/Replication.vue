@@ -24,6 +24,13 @@
                 <small>{{ t('repliche.zfsSotto') }}</small>
               </div>
             </li>
+            <li @click="newMenuOpen = false; lottoVisibile = true">
+              <span class="kind-dot zfs"></span>
+              <div>
+                <strong>{{ t('lotto.voceMenu') }}</strong>
+                <small>{{ t('lotto.voceMenuSotto') }}</small>
+              </div>
+            </li>
             <li @click="openCreate('pve_native')">
               <span class="kind-dot zfs"></span>
               <div>
@@ -68,6 +75,8 @@
         <span class="repl-stat-val text-danger">{{ failedCount }}</span>
       </div>
     </section>
+
+    <LottiReplica :lotti="lotti" @cambiato="dopoLotto" />
 
     <nav class="repl-tabs">
       <button
@@ -121,6 +130,7 @@
       @saved="onSaved"
     />
 
+    <LottoReplicaModal v-model:visible="lottoVisibile" @creato="dopoLotto" />
     <CopieDestinazione v-model:visible="copieVisibile" :job-id="copieJobId" @creata="dopoCopie" />
 
     <JobLogViewer
@@ -141,6 +151,9 @@ import JobsList from '../components/jobs/JobsList.vue'
 import JobModal from '../components/jobs/JobModal.vue'
 import JobLogViewer from '../components/jobs/JobLogViewer.vue'
 import CopieDestinazione from '../components/jobs/CopieDestinazione.vue'
+import LottoReplicaModal from '../components/jobs/LottoReplicaModal.vue'
+import LottiReplica from '../components/jobs/LottiReplica.vue'
+import lottiService, { type Lotto } from '../services/replicaLotti'
 import type { PosizioneVm, RiepilogoCopie } from '../services/syncJobs'
 import PVELegacy from './replication/PVEReplicationJobs.vue'
 import syncJobsService from '../services/syncJobs'
@@ -218,6 +231,7 @@ function onImportPvesr(job: PVEReplicationJob) {
 onMounted(() => {
   caricaCopie()
   caricaPosizioni()
+  caricaLotti()
   const qtab = route.query.tab as string
   if (['all', 'syncoid', 'pve_native', 'recovery_pbs', 'pve'].includes(qtab)) {
     activeTab.value = qtab as typeof activeTab.value
@@ -272,6 +286,22 @@ async function caricaPosizioni() {
   } catch {
     /* senza posizioni l'elenco mostra il nodo registrato, come prima */
   }
+}
+
+const lottoVisibile = ref(false)
+const lotti = ref<Lotto[]>([])
+
+async function caricaLotti() {
+  try {
+    lotti.value = (await lottiService.elenco()).data
+  } catch {
+    /* senza lotti l'elenco dei job resta quello di sempre */
+  }
+}
+
+function dopoLotto() {
+  store.fetchJobs().catch(() => {})
+  caricaLotti()
 }
 
 async function caricaCopie() {

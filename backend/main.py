@@ -19,6 +19,7 @@ from routers import recovery_jobs, backup_jobs, host_info, host_backup, migratio
 from routers import ha, clusters
 from routers import file_endpoints, file_replication_jobs
 from routers import nas_sync_jobs
+from routers import replica_lotti
 from routers import pbs_stato
 from routers import vm_snapshot_jobs
 from routers import schedule as schedule_router
@@ -202,6 +203,7 @@ app.include_router(config_backup.router, tags=["Configuration Backup"])
 if dapx_mode == "full":
     app.include_router(snapshots.router, prefix="/api/snapshots", tags=["Snapshots"])
     app.include_router(sync_jobs.router, prefix="/api/sync-jobs", tags=["Sync Jobs"])
+    app.include_router(replica_lotti.router, prefix="/api/replica-lotti", tags=["Job di replica con più VM"])
     app.include_router(backup_jobs.router, prefix="/api/backup-jobs", tags=["Backup Jobs (PBS)"])
     app.include_router(recovery_jobs.router, prefix="/api/recovery-jobs", tags=["Recovery Jobs (PBS)"])
     app.include_router(pbs_stato.router, prefix="/api/pbs", tags=["Stato PBS"])

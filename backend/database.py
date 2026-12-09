@@ -552,6 +552,8 @@ class SyncJob(Base):
     spostata_il = Column(DateTime, nullable=True)
     da_riallineare = Column(Boolean, default=False)
     dest_vecchia = Column(String(500), nullable=True)
+    # Job con più VM (3.37.0): il lotto a cui la VM di questo job appartiene.
+    lotto_id = Column(Integer, nullable=True, index=True)
 
     # Parametri specifici per sync_method = "pve_native"
     # (vzdump --mode snapshot + scp + qmrestore, qualunque storage).
@@ -1039,6 +1041,30 @@ class VMSnapshotConfig(Base):
     __table_args__ = (
         {'sqlite_autoincrement': True},
     )
+
+
+class ReplicaLotto(Base):
+    """Job di replica con più VM (3.37.0, Riccardo 09/12/2026).
+
+    Tiene le scelte comuni; i job veri restano in `sync_jobs` (uno per disco,
+    `vm_group_id` per VM) e portano `lotto_id`.
+    """
+    __tablename__ = "replica_lotti"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False)
+    dest_node_id = Column(Integer, ForeignKey("nodes.id"), nullable=False)
+    dest_pool = Column(String(200), nullable=True)
+    dest_subfolder = Column(String(200), nullable=True)
+    dest_storage = Column(String(200), nullable=True)
+    somma_id = Column(Integer, default=0)
+    suffisso = Column(String(50), nullable=True)
+    schedule = Column(String(100), nullable=True)
+    schedule_config = Column(Text, nullable=True)
+    keep_snapshots = Column(Integer, default=0)
+    register_vm = Column(Boolean, default=True)
+    created_by = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 # ============== API KEY MODELS ==============

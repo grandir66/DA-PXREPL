@@ -149,6 +149,7 @@ class SyncJobResponse(BaseModel):
     nodo_precedente: Optional[str] = None
     spostata_il: Optional[datetime] = None
     da_riallineare: Optional[bool] = False
+    lotto_id: Optional[int] = None
     extra_args: Optional[str]
     
     # BTRFS options

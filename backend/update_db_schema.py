@@ -149,6 +149,9 @@ def update_schema():
             _ensure_column(conn, "sync_jobs", "da_riallineare", "BOOLEAN")
             _ensure_column(conn, "sync_jobs", "dest_vecchia", "VARCHAR(500)")
 
+            # Job con più VM (3.37.0). La tabella `replica_lotti` la crea create_all.
+            _ensure_column(conn, "sync_jobs", "lotto_id", "INTEGER")
+
             # Parametri sync_method=pve_native (3.17.0): vzdump+scp+qmrestore
             # senza dipendenza da ZFS/BTRFS/PBS.
             _ensure_column(conn, "sync_jobs", "dump_dir", "VARCHAR(255)")
