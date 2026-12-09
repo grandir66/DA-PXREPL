@@ -226,3 +226,21 @@ Riccardo: valutazione a fondo di DA-PXREPL e degli host che lo ospitano. Fatta i
 - [ ] Aggiornare DTS alla 3.28.4 (sistema del cliente: con conferma).
 - [ ] Da guardare a Domarc: job 8, 9, 10 fermi al 23/11, job 13 al 20/11, job 15 al 17/07, tutti attivi e con ultimo esito riuscito. Non verificato se è la loro pianificazione.
 - [ ] Mai fatta una prova funzione per funzione dal vivo (ripristino da PBS, migrazione, sync NAS, snapshot VM, replica dati, backup host): c'è solo la copertura delle prove automatiche e quello che gira ogni giorno (repliche, backup host). Da decidere con Riccardo se farla, e dove.
+
+## 2026-12-09 — Integrazione più stretta con PBS: job, esiti, datastore, storici (da approvare, niente codice ancora)
+
+Riccardo, 09/12: «potremmo evolvere il sistema per integrarlo maggiormente con PBS: accedendo al sistema come già previsto poter vedere i JOB, gli esiti dei job e una UI user friendly per tenere i dati in cache e visualizzare tutto; eventualmente leggendo anche i log e instradandoli al nostro collettore centrale impostato; vedere gli spazi degli storage dei backup, info su spazi e deduplica, storici…».
+
+Analisi del 09/12 (sola lettura; codice sulla 3.29.1, sonda dal vivo su PBS-DA `192.168.16.123` passando dall'LXC 332, niente su DTS):
+- Oggi il prodotto dal PBS legge solo l'elenco dei datastore (`proxmox-backup-manager datastore list`, che su PBS 4.2 **non dà più gli spazi**: la scheda host del PBS li mostra a zero) e l'inventario dei backup. Niente job, niente task, niente deduplica, nessuno storico.
+- Con la chiave ssh che il prodotto ha già, sul PBS risponde tutta l'API in locale: `proxmox-backup-debug api get <percorso> --output-format json`. **Non serve nessun gettone né segreto nuovo.** Provati su PBS-DA (PBS 4.2.15): `/status/datastore-usage` (totale, usato, libero, data stimata di riempimento, stato dell'ultima garbage collection, un mese di storico), `/admin/datastore/<ds>/status --verbose 1` (conteggi di gruppi e snapshot), `/admin/gc` (ultima corsa, durata, prossima corsa), `/nodes/localhost/tasks` (tutti i task con tipo, inizio, fine, esito: backup, verify, prune, garbage_collection, sync), `proxmox-backup-manager {sync-job,verify-job,prune-job} list`, `task log <upid>`.
+- Deduplica = `index-data-bytes / disk-bytes` dell'ultima garbage collection (PBS-DA: circa 40 a 1; datastore `Synology` usato al 57%).
+- Lo storico del PBS copre circa un mese: per andare oltre serve una tabella nostra, con un campione al giorno.
+- Difetto visto di passaggio, da trattare a parte: `nodes.pbs_password` è in chiaro nel database e passa sulla riga di comando nel ripristino (`recovery_job_helpers.py`).
+
+Piano a tappe e domande: presentati a Riccardo il 09/12 in chat, in attesa del suo sì.
+- [ ] Risposte di Riccardo alle domande e sì al piano
+- [ ] T1 — Raccolta e cache (backend): tabelle nuove, giro periodico, rotte di lettura
+- [ ] T2 — Interfaccia: pagina PBS con datastore, job ed esiti (proposta oggetto per oggetto prima di scriverla)
+- [ ] T3 — Storico e avvisi (spazio che si riempie, job fallito, verify con errori, garbage collection ferma)
+- [ ] T4 (facoltativa) — Esiti e log dei task del PBS al collettore
