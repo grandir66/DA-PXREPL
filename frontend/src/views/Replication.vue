@@ -112,6 +112,7 @@
         :loading="store.loadingJobs"
         :copie="copie"
         :posizioni="posizioni"
+        :nomi-lotto="nomiLotto"
         @show-copie="onShowCopie"
         @refresh="reload"
         @edit="onEdit"
@@ -290,6 +291,7 @@ async function caricaPosizioni() {
 
 const lottoVisibile = ref(false)
 const lotti = ref<Lotto[]>([])
+const nomiLotto = computed(() => Object.fromEntries(lotti.value.map(l => [l.id, l.name])))
 
 async function caricaLotti() {
   try {

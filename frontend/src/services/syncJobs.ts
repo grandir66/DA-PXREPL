@@ -26,6 +26,7 @@ export interface SyncJob {
   vm_type?: string
   vm_name?: string
   vm_group_id?: string
+  lotto_id?: number | null
   disk_name?: string
   source_storage?: string
   dest_storage?: string

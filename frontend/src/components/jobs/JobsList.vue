@@ -74,6 +74,7 @@
                 <span class="jl-arrow">→</span>
                 <span class="jl-node">{{ routeDst(g.primary) }}</span>
               </div>
+              <div v-if="lottoDi(g)" class="jl-posizione">▣ {{ t('elencoJob.delLotto', { nome: lottoDi(g) }) }}</div>
               <div v-if="posizioneDi(g) && posizioneDi(g)!.esito === 'spostata'" class="jl-posizione">
                 {{ t('elencoJob.oraSu', { nodo: posizioneDi(g)!.nodo }) }}
               </div>
@@ -249,13 +250,21 @@ const props = withDefaults(
     copie?: Record<number, RiepilogoCopie>
     /** dove sta adesso la VM di ogni job di replica, per id del job */
     posizioni?: Record<number, PosizioneVm>
+    /** nome del lotto, per id del lotto */
+    nomiLotto?: Record<number, string>
   }>(),
   {
     loading: false,
     copie: () => ({}),
     posizioni: () => ({}),
+    nomiLotto: () => ({}),
   }
 )
+
+function lottoDi(g: JobGroup): string | undefined {
+  const id = (g.primary.raw as { lotto_id?: number | null } | undefined)?.lotto_id
+  return id ? props.nomiLotto[id] : undefined
+}
 
 function posizioneDi(g: JobGroup): PosizioneVm | undefined {
   if (g.primary.kind !== 'syncoid' && g.primary.kind !== 'pve_native') return undefined

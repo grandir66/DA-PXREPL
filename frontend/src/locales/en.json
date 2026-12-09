@@ -370,7 +370,8 @@
     "sullaDestinazione": "now on {nodo}: it is the destination node, replication cannot start",
     "spostataIl": "moved on {data} from {nodo}",
     "completaInCoda": "queued for full replication",
-    "completaInCodaAiuto": "VM moved with no snapshot in common with the destination: full replication starts by itself at the next run, one VM at a time"
+    "completaInCodaAiuto": "VM moved with no snapshot in common with the destination: full replication starts by itself at the next run, one VM at a time",
+    "delLotto": "batch “{nome}”"
   },
   "logJob": {
     "titolo": "Job log",
@@ -2011,6 +2012,18 @@
       "dischi_non_letti": "disks not read: the node does not answer",
       "nessun_disco": "no replicable disk",
       "id_non_verificato": "the destination cluster does not answer: id not verified"
-    }
+    },
+    "titoloAggiungi": "Add VMs to batch “{nome}”",
+    "passoDelLotto": "The batch and the id and name rule",
+    "fisso": "Destination {dove} · copies to keep: {copie} · {quando}. These belong to the batch: change them with “Edit”.",
+    "aggiungi": "Add to the batch ({n} VMs)",
+    "aggiungiVm": "Add VMs",
+    "modifica": "Edit",
+    "staccaVm": "Remove from batch",
+    "titoloModifica": "Edit batch “{nome}”",
+    "cambiaPianificazione": "Change the schedule",
+    "modificaNota": "Name, copies and schedule apply to all {n} VMs of the batch.",
+    "erroreModifica": "Batch not changed",
+    "confermaStacca": "Remove VM {id} {nome} from batch “{lotto}”? Its jobs stay, on their own: no replica is deleted."
   }
 }

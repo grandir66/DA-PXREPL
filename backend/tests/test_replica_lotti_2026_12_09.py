@@ -175,3 +175,25 @@ def test_esegui_avvia_ogni_vm_e_una_gia_in_corso_non_ferma_le_altre(client, auth
         r = client.post(f"/api/replica-lotti/{lid}/run", headers=auth_headers)
     assert r.status_code == 200, r.text
     assert len(chiamate) == 3 and r.json()["avviate"] == 2 and len(r.json()["saltate"]) == 1
+
+
+def test_aggiungere_a_un_lotto_prende_le_sue_scelte_e_una_vm_si_puo_togliere(client, auth_headers, db, nodi):
+    """09/12/2026: l'interfaccia aggiunge VM a un lotto che c'è. Copie e destinazione sono
+    quelle del lotto, non quelle che arrivano nella richiesta."""
+    with _finti():
+        lid = client.post("/api/replica-lotti", json=_corpo(nodi, [101]), headers=auth_headers).json()["lotto_id"]
+        r = client.post("/api/replica-lotti", headers=auth_headers,
+                        json=_corpo(nodi, [102], lotto_id=lid, keep_snapshots=9, dest_subfolder="altrove", name=""))
+    assert r.status_code == 200, r.text
+    assert r.json()["lotto_id"] == lid and r.json()["create"] == 1
+    db.expire_all()
+    jobs = db.query(SyncJob).all()
+    assert {j.lotto_id for j in jobs} == {lid} and {j.keep_snapshots for j in jobs} == {3}
+    assert all("altrove" not in (j.dest_dataset or "") for j in jobs)
+    assert db.query(ReplicaLotto).count() == 1
+    g = next(j.vm_group_id for j in jobs if j.vm_id == 102)
+    r = client.delete(f"/api/replica-lotti/{lid}/vm/{g}", headers=auth_headers)
+    assert r.status_code == 200 and r.json()["job_lasciati"] == 1
+    db.expire_all()
+    assert {j.vm_id: j.lotto_id for j in db.query(SyncJob).all()} == {101: lid, 102: None}
+    assert client.delete(f"/api/replica-lotti/{lid}/vm/{g}", headers=auth_headers).status_code == 404

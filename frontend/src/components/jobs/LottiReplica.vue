@@ -11,6 +11,8 @@
         <span class="lt-quando">{{ l.schedule ? cronToHuman(l.schedule) : t('lotto.aMano') }}</span>
         <span class="lt-azioni" @click.stop>
           <button class="btn btn-secondary btn-sm" :disabled="l.stato === 'in_corso' || !l.vm_totali" @click="esegui(l)">{{ t('lotto.esegui') }}</button>
+          <button class="btn btn-secondary btn-sm" @click="daAggiungere = l; aggiungiVisibile = true">{{ t('lotto.aggiungiVm') }}</button>
+          <button class="btn btn-secondary btn-sm" @click="apriModifica(l)">{{ t('lotto.modifica') }}</button>
           <button class="btn btn-secondary btn-sm" @click="sciogli(l)">{{ t('lotto.sciogli') }}</button>
         </span>
       </div>
@@ -23,17 +25,46 @@
             <td>{{ t('lotto.dischiN', { n: v.dischi }) }}</td>
             <td>{{ segnoVm(v.stato) }} {{ t(`lotto.statoVm.${v.stato}`) }}</td>
             <td>{{ v.ultima ? dataOra(new Date(v.ultima + 'Z')) : '—' }}</td>
+            <td class="lt-fine"><button class="btn btn-secondary btn-sm" @click="stacca(l, v)">{{ t('lotto.staccaVm') }}</button></td>
           </tr>
+          <tr v-if="!l.vm.length"><td colspan="7">{{ t('lotto.stato.vuoto') }}</td></tr>
         </tbody>
       </table>
     </div>
+
+    <LottoReplicaModal v-model:visible="aggiungiVisibile" :lotto="daAggiungere" @creato="emit('cambiato')" />
+
+    <ModalDialog v-model:visible="modificaVisibile" :title="t('lotto.titoloModifica', { nome: inModifica?.name || '' })" width="760px">
+      <div class="lt-campi">
+        <div class="field">
+          <label>{{ t('lotto.nome') }}</label>
+          <input v-model="m.name" type="text" class="form-input" maxlength="120" />
+        </div>
+        <div class="field">
+          <label>{{ t('lotto.copie') }}</label>
+          <input v-model.number="m.keep_snapshots" type="number" min="0" max="365" class="form-input" />
+          <small>{{ t('lotto.copieAiuto') }}</small>
+        </div>
+      </div>
+      <label class="lt-spunta"><input v-model="m.cambia" type="checkbox" /> {{ t('lotto.cambiaPianificazione') }}</label>
+      <ScheduleEditor v-if="m.cambia" v-model="m.schedule_config" @cron="m.schedule = $event" />
+      <p class="lt-nota">{{ t('lotto.modificaNota', { n: inModifica?.vm_totali || 0 }) }}</p>
+      <template #footer>
+        <button class="btn btn-secondary" @click="modificaVisibile = false">{{ t('comune.annulla') }}</button>
+        <button class="btn btn-primary" :disabled="!m.name.trim() || lavora" @click="salva">{{ t('comune.salva') }}</button>
+      </template>
+    </ModalDialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import lottiService, { type Lotto } from '../../services/replicaLotti'
+import lottiService, { type Lotto, type VmNelLotto } from '../../services/replicaLotti'
+import type { ScheduleConfig } from '../../services/schedule'
+import ModalDialog from '../ModalDialog.vue'
+import ScheduleEditor from './ScheduleEditor.vue'
+import LottoReplicaModal from './LottoReplicaModal.vue'
 import { cronToHuman } from '../../utils/cronHuman'
 import { dataOra } from '../../utils/formato'
 import { useToast, errorMessage } from '../../stores/toast'
@@ -59,6 +90,48 @@ async function esegui(l: Lotto) {
   }
 }
 
+const aggiungiVisibile = ref(false)
+const daAggiungere = ref<Lotto | null>(null)
+const modificaVisibile = ref(false)
+const inModifica = ref<Lotto | null>(null)
+const lavora = ref(false)
+const m = ref({ name: '', keep_snapshots: 0, cambia: false, schedule: null as string | null, schedule_config: null as ScheduleConfig | null })
+
+function apriModifica(l: Lotto) {
+  inModifica.value = l
+  m.value = { name: l.name, keep_snapshots: l.keep_snapshots || 0, cambia: false, schedule: l.schedule, schedule_config: l.schedule_config || null }
+  modificaVisibile.value = true
+}
+
+async function salva() {
+  if (!inModifica.value) return
+  lavora.value = true
+  try {
+    await lottiService.modifica(inModifica.value.id, {
+      name: m.value.name.trim(),
+      keep_snapshots: m.value.keep_snapshots || 0,
+      cambia_pianificazione: m.value.cambia,
+      ...(m.value.cambia ? { schedule: m.value.schedule, schedule_config: m.value.schedule_config } : {}),
+    })
+    modificaVisibile.value = false
+    emit('cambiato')
+  } catch (e) {
+    toast.error(t('lotto.erroreModifica'), errorMessage(e))
+  } finally {
+    lavora.value = false
+  }
+}
+
+async function stacca(l: Lotto, v: VmNelLotto) {
+  if (!window.confirm(t('lotto.confermaStacca', { id: v.vm_id, nome: v.vm_name || '', lotto: l.name }))) return
+  try {
+    await lottiService.staccaVm(l.id, v.vm_group_id)
+    emit('cambiato')
+  } catch (e) {
+    toast.error(t('lotto.erroreModifica'), errorMessage(e))
+  }
+}
+
 async function sciogli(l: Lotto) {
   if (!window.confirm(t('lotto.confermaSciogli', { nome: l.name, n: l.vm_totali }))) return
   try {
@@ -80,5 +153,9 @@ async function sciogli(l: Lotto) {
 .lt-azioni { margin-left: auto; display: flex; gap: 0.4rem; }
 .lt-tabella { width: 100%; font-size: 0.8rem; margin: 0 0 0.5rem 1.4rem; border-collapse: collapse; }
 .lt-tabella td { padding: 0.2rem 0.6rem; }
+.lt-fine { text-align: right; }
+.lt-campi { display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem; }
+.lt-campi small, .lt-nota { color: var(--color-text-secondary); font-size: 0.78rem; }
+.lt-spunta { display: block; margin-bottom: 0.6rem; font-size: 0.86rem; }
 .lt-mono { font-family: var(--font-mono, monospace); }
 </style>

@@ -142,6 +142,20 @@ async def anteprima(dati: LottoRichiesta, user: User = Depends(require_operator)
 @router.post("")
 async def crea(dati: LottoRichiesta, request: Request, user: User = Depends(require_operator), db: Session = Depends(get_db)):
     """Crea il lotto e i job di ogni VM. Rifiuta tutto se una riga ha un problema."""
+    lotto = None
+    if dati.lotto_id:
+        # aggiunta a un lotto che c'è: destinazione, copie e pianificazione sono le sue
+        lotto = db.query(ReplicaLotto).filter(ReplicaLotto.id == dati.lotto_id).first()
+        if not lotto:
+            raise HTTPException(status_code=404, detail="Lotto non trovato")
+        if lotto.dest_node_id != dati.dest_node_id:
+            raise HTTPException(status_code=400, detail="Il lotto ha un'altra destinazione")
+        dati = dati.model_copy(update={
+            "dest_pool": lotto.dest_pool, "dest_subfolder": lotto.dest_subfolder or "",
+            "dest_storage": lotto.dest_storage, "keep_snapshots": lotto.keep_snapshots or 0,
+            "register_vm": bool(lotto.register_vm), "schedule": lotto.schedule,
+            "schedule_config": json.loads(lotto.schedule_config) if lotto.schedule_config else None,
+        })
     righe = await _righe(dati, db, user)
     bloccate = [r for r in righe if r["problemi"]]
     if bloccate:
@@ -154,13 +168,7 @@ async def crea(dati: LottoRichiesta, request: Request, user: User = Depends(requ
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"schedule_config non valido: {e}")
 
-    if dati.lotto_id:
-        lotto = db.query(ReplicaLotto).filter(ReplicaLotto.id == dati.lotto_id).first()
-        if not lotto:
-            raise HTTPException(status_code=404, detail="Lotto non trovato")
-        if lotto.dest_node_id != dati.dest_node_id:
-            raise HTTPException(status_code=400, detail="Il lotto ha un'altra destinazione")
-    else:
+    if lotto is None:
         if not dati.name.strip():
             raise HTTPException(status_code=400, detail="Il lotto deve avere un nome")
         lotto = ReplicaLotto(
@@ -296,6 +304,22 @@ async def modifica(lotto_id: int, dati: LottoModifica, request: Request,
     log_audit(db, user.id, "replica_lotto_updated", "sync_job", details=f"Lotto {lotto_id}",
               ip_address=request.client.host if request.client else None)
     return {"success": True}
+
+
+@router.delete("/{lotto_id}/vm/{vm_group_id}")
+async def stacca_vm(lotto_id: int, vm_group_id: str, request: Request,
+                    user: User = Depends(require_operator), db: Session = Depends(get_db)):
+    """Toglie una VM dal lotto: i suoi job restano, per conto loro."""
+    _lotto(db, user, lotto_id)
+    n = db.query(SyncJob).filter(SyncJob.lotto_id == lotto_id, SyncJob.vm_group_id == vm_group_id).update(
+        {SyncJob.lotto_id: None}, synchronize_session=False)
+    if not n:
+        raise HTTPException(status_code=404, detail="VM non trovata nel lotto")
+    db.commit()
+    log_audit(db, user.id, "replica_lotto_updated", "sync_job",
+              details=f"Lotto {lotto_id}: tolta la VM del gruppo {vm_group_id}, {n} job lasciati",
+              ip_address=request.client.host if request.client else None)
+    return {"job_lasciati": n}
 
 
 @router.delete("/{lotto_id}")

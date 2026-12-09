@@ -22,6 +22,12 @@ logger = logging.getLogger(__name__)
 # Cache inventario PBS (evita chiamate ripetute a PBS/pvesh per ogni expand VM)
 _INVENTORY_CACHE: Dict[str, Tuple[float, List[Dict]]] = {}
 INVENTORY_CACHE_TTL_SEC = 300
+# 09/12/2026: ogni apertura della scheda chiedeva force_refresh e rileggeva tutto dal PBS
+# e dal nodo PVE (misurato a Domarc: da 3 a 38 s, tetto ssh di 300 s). Sotto questa età
+# anche un «aggiorna» riusa l'elenco; più richieste uguali aspettano la stessa lettura.
+INVENTORY_MIN_REFRESH_SEC = 60
+INVENTORY_PVESH_TIMEOUT_SEC = 45
+_INVENTORY_LOCKS: Dict[str, asyncio.Lock] = {}
 
 
 def inventory_cache_key(
@@ -457,7 +463,14 @@ class PBSService:
                 port=pve_node.ssh_port,
                 username=pve_node.ssh_user,
                 key_path=pve_node.ssh_key_path,
+                timeout=INVENTORY_PVESH_TIMEOUT_SEC,
             )
+            if not result.success:
+                logger.warning(
+                    "Inventario PBS: pvesh su %s non ha risposto entro %s s, elenco %s",
+                    pve_node.name, INVENTORY_PVESH_TIMEOUT_SEC,
+                    "dalla sola API del PBS" if results else "vuoto",
+                )
             if result.success and result.stdout.strip():
                 try:
                     for row in json.loads(result.stdout):
@@ -484,25 +497,33 @@ class PBSService:
             getattr(pve_node, "id", None) if pve_node else None,
             pbs_storage,
         )
-        now = time.time()
-        if not force_refresh and key in _INVENTORY_CACHE:
+        def _dalla_cache() -> Optional[List[Dict]]:
+            if key not in _INVENTORY_CACHE:
+                return None
             ts, cached = _INVENTORY_CACHE[key]
-            if now - ts < INVENTORY_CACHE_TTL_SEC:
-                entries = cached
-                if vm_id is not None:
-                    return filter_inventory_by_vmid(entries, vm_id)
-                return entries
+            eta = time.time() - ts
+            if eta < (INVENTORY_MIN_REFRESH_SEC if force_refresh else INVENTORY_CACHE_TTL_SEC):
+                return filter_inventory_by_vmid(cached, vm_id) if vm_id is not None else cached
+            return None
 
-        entries = await self.list_inventory_backups(
-            pbs_node=pbs_node,
-            datastore=datastore,
-            vm_id=vm_id,
-            pve_node=pve_node,
-            pbs_storage=pbs_storage,
-        )
-        if vm_id is None:
-            _INVENTORY_CACHE[key] = (now, entries)
-        return entries
+        entries = _dalla_cache()
+        if entries is not None:
+            return entries
+        if vm_id is not None:
+            return await self.list_inventory_backups(
+                pbs_node=pbs_node, datastore=datastore, vm_id=vm_id,
+                pve_node=pve_node, pbs_storage=pbs_storage,
+            )
+        async with _INVENTORY_LOCKS.setdefault(key, asyncio.Lock()):
+            entries = _dalla_cache()          # l'ha appena letta la richiesta davanti
+            if entries is not None:
+                return entries
+            entries = await self.list_inventory_backups(
+                pbs_node=pbs_node, datastore=datastore, vm_id=None,
+                pve_node=pve_node, pbs_storage=pbs_storage,
+            )
+            _INVENTORY_CACHE[key] = (time.time(), entries)
+            return entries
 
     async def list_inventory_vm_summaries(
         self,

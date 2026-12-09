@@ -165,5 +165,6 @@
   "Il lotto ha un'altra destinazione": "The batch has a different destination",
   "La stessa VM è scelta due volte": "The same VM is selected twice",
   "Lotto non trovato": "Batch not found",
-  "Nessuna VM scelta": "No VM selected"
+  "Nessuna VM scelta": "No VM selected",
+  "VM non trovata nel lotto": "VM not found in the batch"
 }

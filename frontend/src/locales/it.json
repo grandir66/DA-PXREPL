@@ -370,7 +370,8 @@
     "sullaDestinazione": "ora su {nodo}: è il nodo di destinazione, la replica non può partire",
     "spostataIl": "spostata il {data} da {nodo}",
     "completaInCoda": "in coda per replica completa",
-    "completaInCodaAiuto": "VM spostata senza snapshot in comune con la destinazione: la replica completa parte da sola alla prossima corsa, una VM alla volta"
+    "completaInCodaAiuto": "VM spostata senza snapshot in comune con la destinazione: la replica completa parte da sola alla prossima corsa, una VM alla volta",
+    "delLotto": "lotto «{nome}»"
   },
   "logJob": {
     "titolo": "Registro del job",
@@ -2011,6 +2012,18 @@
       "dischi_non_letti": "dischi non letti: il nodo non risponde",
       "nessun_disco": "nessun disco replicabile",
       "id_non_verificato": "il cluster di destinazione non risponde: id non verificato"
-    }
+    },
+    "titoloAggiungi": "Aggiungi VM al lotto «{nome}»",
+    "passoDelLotto": "Il lotto e la regola per id e nome",
+    "fisso": "Destinazione {dove} · copie da tenere: {copie} · {quando}. Sono quelle del lotto: si cambiano da «Modifica».",
+    "aggiungi": "Aggiungi al lotto ({n} VM)",
+    "aggiungiVm": "Aggiungi VM",
+    "modifica": "Modifica",
+    "staccaVm": "Togli dal lotto",
+    "titoloModifica": "Modifica il lotto «{nome}»",
+    "cambiaPianificazione": "Cambia la pianificazione",
+    "modificaNota": "Nome, copie e pianificazione valgono per tutte le {n} VM del lotto.",
+    "erroreModifica": "Lotto non modificato",
+    "confermaStacca": "Togliere la VM {id} {nome} dal lotto «{lotto}»? I suoi job restano, per conto loro: nessuna replica viene cancellata."
   }
 }

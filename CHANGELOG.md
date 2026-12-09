@@ -5,6 +5,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunte
+- **Lotti di replica, interfaccia completa**: dal riquadro dei lotti si aggiungono VM a un lotto che c'è («Aggiungi VM»: destinazione, copie e pianificazione restano quelle del lotto, anche lato server), si cambiano nome, copie e pianificazione («Modifica») e si toglie una VM dal lotto lasciando i suoi job (`DELETE /api/replica-lotti/{id}/vm/{gruppo}`). Nell'elenco dei job, sotto il percorso, compare il nome del lotto.
+
+### Correzioni
+- **Backup PBS, elenco «Backup trovati» fermo su «Caricamento…»**: ogni apertura della scheda rileggeva tutto dal PBS e dal nodo PVE, e la lettura dal nodo (`pvesh`), misurata a Domarc tra 3 e 38 secondi, poteva aspettare fino a 5 minuti. Ora ha un tetto di 45 secondi (se scade resta l'elenco letto dal PBS), un elenco più giovane di un minuto si riusa anche su «Aggiorna», e richieste uguali aspettano una sola lettura (`backend/services/pbs_service.py`).
+
 ## [3.37.1] - 2026-12-09
 
 ### Correzioni

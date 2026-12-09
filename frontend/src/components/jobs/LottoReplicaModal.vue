@@ -1,25 +1,28 @@
 <template>
-  <ModalDialog :visible="visible" :title="t('lotto.titolo')" width="1040px" @update:visible="v => emit('update:visible', v)">
+  <ModalDialog :visible="visible" :title="lotto ? t('lotto.titoloAggiungi', { nome: lotto.name }) : t('lotto.titolo')" width="1040px" @update:visible="v => emit('update:visible', v)">
     <!-- Passo 1: destinazione, regola, pianificazione -->
     <section class="lr-blocco">
-      <h3>1 · {{ t('lotto.passoDestinazione') }}</h3>
+      <h3>1 · {{ lotto ? t('lotto.passoDelLotto') : t('lotto.passoDestinazione') }}</h3>
+      <p v-if="lotto" class="lr-fisso">
+        {{ t('lotto.fisso', { dove: `${nomeDest} · ${[f.dest_pool, f.dest_subfolder].filter(Boolean).join('/')}`, copie: f.keep_snapshots, quando: lotto.schedule ? cronToHuman(lotto.schedule) : t('lotto.aMano') }) }}
+      </p>
       <div class="lr-griglia">
-        <div class="field">
+        <div v-if="!lotto" class="field">
           <label>{{ t('lotto.nome') }}</label>
           <input v-model="f.name" type="text" class="form-input" maxlength="120" />
         </div>
-        <div class="field">
+        <div v-if="!lotto" class="field">
           <label>{{ t('lotto.nodoDestinazione') }}</label>
           <select v-model.number="f.dest_node_id" class="form-input" @change="f.dest_pool = null; scaduta()">
             <option :value="null">{{ t('comune.seleziona') }}</option>
             <option v-for="n in store.pveNodes" :key="n.id" :value="n.id">{{ n.name }}</option>
           </select>
         </div>
-        <div class="field">
+        <div v-if="!lotto" class="field">
           <label>{{ t('jobModale.storageZfsDest') }}</label>
           <StoragePicker v-model="f.dest_pool" :node-id="f.dest_node_id" :node-name="nomeDest" type="zfs" />
         </div>
-        <div class="field">
+        <div v-if="!lotto" class="field">
           <label>{{ t('jobModale.sottocartella') }}</label>
           <input v-model="f.dest_subfolder" type="text" class="form-input" />
         </div>
@@ -32,16 +35,16 @@
           <label>{{ t('lotto.suffisso') }}</label>
           <input v-model="f.suffisso" type="text" class="form-input" maxlength="50" @input="scaduta(true)" />
         </div>
-        <div class="field">
+        <div v-if="!lotto" class="field">
           <label>{{ t('lotto.copie') }}</label>
           <input v-model.number="f.keep_snapshots" type="number" min="0" max="365" class="form-input" />
           <small>{{ t('lotto.copieAiuto') }}</small>
         </div>
-        <div class="field lr-spunta">
+        <div v-if="!lotto" class="field lr-spunta">
           <label><input v-model="f.register_vm" type="checkbox" /> {{ t('lotto.registra') }}</label>
         </div>
       </div>
-      <ScheduleEditor v-model="f.schedule_config" @cron="f.schedule = $event" />
+      <ScheduleEditor v-if="!lotto" v-model="f.schedule_config" @cron="f.schedule = $event" />
     </section>
 
     <!-- Passo 2: le VM -->
@@ -108,7 +111,7 @@
     <template #footer>
       <button class="btn btn-secondary" @click="emit('update:visible', false)">{{ t('comune.annulla') }}</button>
       <button class="btn btn-primary" :disabled="!creabile || lavora" @click="crea">
-        {{ t('lotto.crea', { n: righe.length }) }}
+        {{ lotto ? t('lotto.aggiungi', { n: righe.length }) : t('lotto.crea', { n: righe.length }) }}
       </button>
     </template>
   </ModalDialog>
@@ -122,11 +125,13 @@ import StoragePicker from './StoragePicker.vue'
 import ScheduleEditor from './ScheduleEditor.vue'
 import { useReplicationStore } from '../../stores/replication'
 import vmsService, { type VM } from '../../services/vms'
-import lottiService, { type LottoRichiesta, type RigaLotto } from '../../services/replicaLotti'
+import lottiService, { type Lotto, type LottoRichiesta, type RigaLotto } from '../../services/replicaLotti'
 import type { ScheduleConfig } from '../../services/schedule'
+import { cronToHuman } from '../../utils/cronHuman'
 import { useToast, errorMessage } from '../../stores/toast'
 
-const props = defineProps<{ visible: boolean }>()
+/** lotto: se c'è, la finestra aggiunge VM a quel lotto e la destinazione è la sua */
+const props = defineProps<{ visible: boolean; lotto?: Lotto | null }>()
 const emit = defineEmits<{ (e: 'update:visible', v: boolean): void; (e: 'creato'): void }>()
 
 const { t } = useI18n()
@@ -174,7 +179,7 @@ const pronto = computed(() => !!f.value.dest_node_id && !!f.value.dest_pool && s
 const bloccate = computed(() => righe.value.filter(r => r.problemi.length).length)
 const totaleDischi = computed(() => righe.value.reduce((s, r) => s + (r.dischi?.length || 0), 0))
 const totaleSpazio = computed(() => righe.value.reduce((s, r) => s + (r.spazio || 0), 0))
-const creabile = computed(() => !!f.value.name.trim() && righe.value.length > 0 && !vecchia.value && bloccate.value === 0)
+const creabile = computed(() => (!!props.lotto || !!f.value.name.trim()) && righe.value.length > 0 && !vecchia.value && bloccate.value === 0)
 
 function dimensione(b: number) {
   if (!b) return '0'
@@ -222,6 +227,7 @@ function richiesta(): LottoRichiesta {
   const scritte = new Map(righe.value.map(r => [`${r.source_node_id}:${r.vm_id}`, r]))
   return {
     name: f.value.name.trim(),
+    lotto_id: props.lotto?.id ?? null,
     dest_node_id: f.value.dest_node_id!,
     dest_pool: f.value.dest_pool,
     dest_subfolder: f.value.dest_subfolder || '',
@@ -296,6 +302,15 @@ async function leggiVm() {
 watch(() => props.visible, v => {
   if (!v) return
   f.value = vuoto()
+  const l = props.lotto
+  if (l) {
+    Object.assign(f.value, {
+      name: l.name, dest_node_id: l.dest_node_id, dest_pool: l.dest_pool || null,
+      dest_subfolder: l.dest_subfolder || '', somma_id: l.somma_id, suffisso: l.suffisso || '',
+      keep_snapshots: l.keep_snapshots, register_vm: l.register_vm !== false,
+      schedule: l.schedule, schedule_config: l.schedule_config || null,
+    })
+  }
   scelte.value = new Set()
   righe.value = []
   vecchia.value = false
@@ -330,5 +345,6 @@ watch(() => props.visible, v => {
 .lr-bloccata td:first-child { border-left: 4px solid currentColor; }
 .lr-problema { font-weight: 700; }
 .lr-avviso { font-style: italic; }
+.lr-fisso { font-size: 0.85rem; color: var(--color-text-secondary); margin: 0 0 0.6rem; }
 .lr-somma { margin-top: 0.6rem; font-size: 0.85rem; }
 </style>

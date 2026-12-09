@@ -54,6 +54,8 @@ export interface Lotto {
   somma_id: number
   suffisso?: string
   schedule: string | null
+  schedule_config?: ScheduleConfig | null
+  register_vm?: boolean
   keep_snapshots: number
   stato: 'riuscito' | 'in_parte' | 'fallito' | 'in_corso' | 'mai' | 'vuoto'
   vm_totali: number
@@ -76,6 +78,12 @@ export default {
   },
   esegui(id: number) {
     return apiClient.post<{ avviate: number; saltate: Array<{ vm_group_id: string; motivo: string }> }>(`/replica-lotti/${id}/run`)
+  },
+  modifica(id: number, dati: { name?: string; keep_snapshots?: number; schedule?: string | null; schedule_config?: ScheduleConfig | null; cambia_pianificazione?: boolean }) {
+    return apiClient.put<{ success: boolean }>(`/replica-lotti/${id}`, dati)
+  },
+  staccaVm(id: number, vmGroupId: string) {
+    return apiClient.delete<{ job_lasciati: number }>(`/replica-lotti/${id}/vm/${encodeURIComponent(vmGroupId)}`)
   },
   sciogli(id: number) {
     return apiClient.delete<{ job_lasciati: number }>(`/replica-lotti/${id}`)
