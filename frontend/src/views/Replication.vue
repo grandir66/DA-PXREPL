@@ -120,7 +120,7 @@
       @saved="onSaved"
     />
 
-    <CopieDestinazione v-model:visible="copieVisibile" :job-id="copieJobId" />
+    <CopieDestinazione v-model:visible="copieVisibile" :job-id="copieJobId" @creata="dopoCopie" />
 
     <JobLogViewer
       v-model:visible="logVisible"
@@ -268,6 +268,11 @@ async function caricaCopie() {
   } catch {
     /* la colonna resta vuota: l'elenco dei job non dipende da questa lettura */
   }
+}
+
+function dopoCopie() {
+  store.fetchJobs().catch(() => {})
+  caricaCopie()
 }
 
 function onShowCopie(j: UnifiedJob) {

@@ -155,5 +155,10 @@
   "Id della VM non valido": "Invalid VM id",
   "Id della VM già in uso": "VM id already in use",
   "Esiste già un disco con quel nome sulla destinazione": "A disk with that name already exists on the destination",
-  "Creazione della VM di prova non riuscita": "Test VM creation failed"
+  "Creazione della VM di prova non riuscita": "Test VM creation failed",
+  "Il ritorno a una copia vale solo per le repliche ZFS": "Rolling back to a copy only applies to ZFS replicas",
+  "C'è un ritorno all'originale aperto su questa VM": "A return to the original is open on this VM",
+  "C'è una replica in corso su questa VM": "A replication is running on this VM",
+  "La replica è accesa: va spenta prima di riportarla a una copia": "The replica is running: stop it before rolling it back to a copy",
+  "Serve la conferma scritta RIPORTA": "The typed confirmation RIPORTA is required"
 }

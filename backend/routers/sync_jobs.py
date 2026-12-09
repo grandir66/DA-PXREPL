@@ -1729,3 +1729,112 @@ async def vm_di_prova_da_copia(
         ip_address=request.client.host if request.client else None,
     )
     return {"success": True, "nuovo_vmid": dati.nuovo_vmid, "nodo": dest_node.name, "dischi_esclusi": tolti}
+
+
+# ============== Riporta la replica a una copia (3.35.0) ==============
+
+class RiportaRichiesta(_BaseModel):
+    # id del job (un disco) → nome della copia scelta per quel disco
+    snapshot: Dict[int, str]
+    # True = prova a vuoto: dice cosa si perderebbe e non tocca niente
+    prova: bool = True
+    conferma: Optional[str] = None
+
+
+@router.post("/{job_id}/copie/riporta")
+async def riporta_replica_a_copia(
+    job_id: int,
+    dati: RiportaRichiesta,
+    request: Request,
+    user: User = Depends(require_operator),
+    db: Session = Depends(get_db),
+):
+    """Riporta i dischi della replica a una copia (`zfs rollback -r`).
+
+    Distrugge lo stato più recente della replica e le copie successive a
+    quella scelta. I job della VM vengono SPENTI: la corsa successiva
+    rifarebbe la destinazione da zero, cancellando la copia a cui si è
+    tornati. Con `prova: true` (il valore di nascita) non tocca niente.
+    """
+    from services.ssh_service import ssh_service
+    from services import copie_replica
+    from services.sync_job_execution import RITORNO_APERTO
+
+    job = db.query(SyncJob).filter(SyncJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job non trovato")
+    if not check_job_access(user, job, db):
+        raise HTTPException(status_code=403, detail="Accesso negato")
+    if (job.sync_method or "syncoid") != "syncoid":
+        raise HTTPException(status_code=400, detail="Il ritorno a una copia vale solo per le repliche ZFS")
+    dest_node = db.query(Node).filter(Node.id == job.dest_node_id).first()
+    if not dest_node:
+        raise HTTPException(status_code=404, detail="Nodo destinazione non trovato")
+
+    gemelli = _gemelli(db, job)
+    if {g.id for g in gemelli} != set(dati.snapshot.keys()):
+        raise HTTPException(status_code=400, detail="Serve una copia per ogni disco della VM")
+    scelta: Dict[str, str] = {}
+    for g in gemelli:
+        nome = argomenti_sicuri.nome_snapshot(dati.snapshot[g.id])
+        if not nome.startswith(copie_replica.PREFISSO_COPIA):
+            raise HTTPException(status_code=400, detail="Nome snapshot non valido")
+        scelta[argomenti_sicuri.nome_dataset(g.dest_dataset)] = nome
+
+    if any((g.ritorno_stato or "") in RITORNO_APERTO for g in gemelli):
+        raise HTTPException(status_code=409, detail="C'è un ritorno all'originale aperto su questa VM")
+    in_corso = (
+        any((g.current_status or "") == "running" or (g.last_status or "") in ("running", "started") for g in gemelli)
+        or any(scheduler_service.is_running(f"sync_{g.id}") for g in gemelli)
+        or bool(job.vm_group_id and scheduler_service.is_running(_vm_group_key(job.vm_group_id)))
+    )
+    if in_corso:
+        raise HTTPException(status_code=409, detail="C'è una replica in corso su questa VM")
+
+    stato = None
+    if job.register_vm and job.vm_id and (job.vm_type or "qemu") == "qemu":
+        stato = await copie_replica.stato_replica(ssh_service, dest_node, job.dest_vm_id or job.vm_id)
+        if stato == "sconosciuto":
+            raise HTTPException(status_code=502, detail="Il nodo di destinazione non risponde")
+        if stato not in ("stopped", "assente"):
+            raise HTTPException(status_code=409, detail="La replica è accesa: va spenta prima di riportarla a una copia")
+
+    piano = await copie_replica.prepara_riporta(ssh_service, dest_node, scelta)
+    if piano["rifiuto"]:
+        raise HTTPException(status_code=409, detail=piano["rifiuto"])
+
+    if dati.prova:
+        return {"prova": True, "si_perde": piano["si_perde"], "stato_replica": stato, "dischi": len(scelta)}
+
+    if dati.conferma != "RIPORTA":
+        raise HTTPException(status_code=400, detail="Serve la conferma scritta RIPORTA")
+
+    # Prima si spengono i job (e lo si salva): se il rollback si ferma a metà
+    # nessuna corsa deve partire su una replica coi dischi a due momenti diversi.
+    for g in gemelli:
+        g.is_active = False
+        g.richiede_replica_completa = True
+    db.commit()
+    for g in gemelli:
+        scheduler_service.remove_job(g.id, g.vm_group_id)
+    if job.vm_group_id:
+        scheduler_service.remove_vm_group_schedule(job.vm_group_id)
+
+    fatti, errore = await copie_replica.esegui_riporta(ssh_service, dest_node, piano["comandi"])
+    nome = next(iter(scelta.values()))
+    log_audit(
+        db, user.id, "replica_riportata_a_copia", "sync_job",
+        resource_id=job_id,
+        details=f"Replica {job.dest_vm_id or job.vm_id} ({job.vm_name or ''}) su {dest_node.name} "
+                f"riportata alla copia {nome}: {len(fatti)} dischi su {len(piano['comandi'])}"
+                + (f"; FALLITO: {errore}" if errore else ""),
+        ip_address=request.client.host if request.client else None,
+    )
+    copie_replica.svuota_cache()
+    if errore:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Ritorno alla copia riuscito su {len(fatti)} dischi su {len(piano['comandi'])}: "
+                   "i job restano spenti, i dischi sono a momenti diversi. Ripetere dopo aver letto il registro.",
+        )
+    return {"prova": False, "riportati": len(fatti), "copia": nome, "job_spenti": [g.id for g in gemelli]}

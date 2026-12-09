@@ -678,10 +678,15 @@ def _con_tetto_repliche(fn):
 async def execute_sync_job_task(
     job_id: int, triggered_by_user_id: int = None, tentativo: int = 1,
     replica_completa: bool = False,
+    nome_copia: Optional[str] = None,
 ) -> bool:
     """
     Esegue un job di sync. Ritorna True se il lock scheduler va tenuto
     (replica ancora attiva sui nodi, monitor in background).
+
+    `nome_copia` (3.35.0): il nome `backup_*` della copia tenuta sulla
+    destinazione, deciso da chi fa correre tutti i dischi di una VM perché
+    sia lo stesso su ogni disco. A vuoto il job se lo dà da solo, come prima.
 
     `replica_completa` vale per QUESTA corsa: syncoid con --force-delete,
     cioè ricrea la destinazione se non ha snapshot in comune (dopo una
@@ -969,7 +974,7 @@ async def execute_sync_job_task(
             if use_retention and result["success"]:
                 # Crea snapshot backup_* sulla destinazione (non tocca le snapshot syncoid_*)
                 timestamp = datetime.utcnow().strftime("%Y-%m-%d_%H:%M:%S")
-                backup_snap_name = f"backup_{timestamp}"
+                backup_snap_name = nome_copia or f"backup_{timestamp}"
                 backup_snap = f"{job.dest_dataset}@{backup_snap_name}"
                 
                 create_snap_cmd = f"zfs snapshot {backup_snap}"

@@ -76,6 +76,11 @@ export default {
     return apiClient.get<CopieVm>(`/sync-jobs/${id}/copie`)
   },
 
+  riportaACopia(id: number | string, dati: { snapshot: Record<number, string>; prova: boolean; conferma?: string }) {
+    return apiClient.post<{ prova: boolean; si_perde?: Record<string, string[]>; stato_replica?: string | null; riportati?: number; copia?: string }>(
+      `/sync-jobs/${id}/copie/riporta`, dati)
+  },
+
   vmDiProva(id: number | string, dati: { nuovo_vmid: number; nuovo_nome: string; rete_staccata: boolean; snapshot: Record<number, string> }) {
     return apiClient.post(`/sync-jobs/${id}/copie/vm-di-prova`, dati)
   },

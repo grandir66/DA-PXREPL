@@ -88,24 +88,36 @@ def raggruppa_copie(per_disco: Dict[int, List[Dict[str, Any]]]) -> List[Dict[str
     il suo disco è già nella corsa aperta. Una corsa a cui manca un disco è
     «parziale». Ritorna le corse dalla più recente.
     """
-    tutte = sorted(
-        ((c["quando"], job_id, c) for job_id, copie in per_disco.items() for c in copie),
-        key=lambda x: (x[0], x[1]),
-    )
     totale_dischi = len(per_disco)
-    corse: List[Dict[str, Any]] = []
+    # Prima per NOME: dalla 3.35.0 la corsa di una VM dà lo stesso nome a tutti
+    # i dischi. Un nome presente su più dischi è una corsa, senza dubbi.
+    dove: Dict[str, int] = {}
+    for copie in per_disco.values():
+        for nome in {c["snapshot"] for c in copie}:
+            dove[nome] = dove.get(nome, 0) + 1
+    comuni = {n for n, quanti in dove.items() if quanti > 1}
+    per_nome: Dict[str, Dict[int, Dict[str, Any]]] = {}
+    resto: List[Tuple[int, int, Dict[str, Any]]] = []
+    for job_id, copie in per_disco.items():
+        for c in copie:
+            if c["snapshot"] in comuni:
+                per_nome.setdefault(c["snapshot"], {})[job_id] = c
+            else:
+                resto.append((c["quando"], job_id, c))
+    corse: List[Dict[int, Dict[str, Any]]] = list(per_nome.values())
+    # Poi le copie di prima (nome diverso per disco): per ordine di tempo.
     aperta: Optional[Dict[int, Dict[str, Any]]] = None
-    for _, job_id, copia in tutte:
+    for _, job_id, copia in sorted(resto, key=lambda x: (x[0], x[1])):
         if aperta is None or job_id in aperta:
             aperta = {}
-            corse.append(aperta)  # type: ignore[arg-type]
+            corse.append(aperta)
         aperta[job_id] = copia
     esito = []
     for corsa in corse:
         dischi = [
             {"job_id": j, "snapshot": c["snapshot"], "dataset": c["dataset"],
              "quando": c["quando"], "occupato": c["occupato"]}
-            for j, c in sorted(corsa.items())  # type: ignore[union-attr]
+            for j, c in sorted(corsa.items())
         ]
         esito.append({
             "quando": max(d["quando"] for d in dischi),
@@ -113,8 +125,50 @@ def raggruppa_copie(per_disco: Dict[int, List[Dict[str, Any]]]) -> List[Dict[str
             "dischi": dischi,
             "completa": len(dischi) == totale_dischi,
         })
-    esito.reverse()
+    esito.sort(key=lambda c: c["quando"], reverse=True)
     return esito
+
+
+def nome_copia_adesso() -> str:
+    """Il nome della copia di una corsa: lo stesso per tutti i dischi della VM
+    (tappa B, 09/12/2026). Forma di sempre, ora UTC."""
+    from datetime import datetime
+    return PREFISSO_COPIA + datetime.utcnow().strftime("%Y-%m-%d_%H:%M:%S")
+
+
+def piano_riporta(
+    snapshot_per_dataset: Dict[str, List[Dict[str, Any]]],
+    scelta: Dict[str, str],
+) -> Dict[str, Any]:
+    """Cosa farebbe «Riporta la replica a questa copia», senza farlo.
+
+    `snapshot_per_dataset`: dataset → snapshot in ordine di creazione, ognuno
+    {snapshot, quando, cloni}. `scelta`: dataset → nome della copia.
+    Ritorna {rifiuto, si_perde: dataset → nomi, comandi}. Con un rifiuto i
+    comandi sono vuoti: o si riportano tutti i dischi o nessuno.
+    Un clone su uno snapshot PIU' RECENTE della copia blocca (`zfs rollback -r`
+    fallirebbe, e `-R` distruggerebbe la VM di prova: non si usa mai).
+    """
+    si_perde: Dict[str, List[str]] = {}
+    comandi: List[str] = []
+    for dataset, nome in scelta.items():
+        elenco = snapshot_per_dataset.get(dataset) or []
+        nomi = [x["snapshot"] for x in elenco]
+        if nome not in nomi:
+            return {"rifiuto": f"La copia {nome} non esiste più su {dataset}", "si_perde": {}, "comandi": []}
+        dopo = elenco[nomi.index(nome) + 1:]
+        for x in dopo:
+            cloni = (x.get("cloni") or "").strip()
+            if cloni and cloni != "-":
+                return {
+                    "rifiuto": f"Lo snapshot {x['snapshot']} di {dataset} ha un clone ({cloni}): "
+                               "va tolta prima la VM di prova che lo usa",
+                    "si_perde": {}, "comandi": [],
+                }
+        si_perde[dataset] = [x["snapshot"] for x in dopo]
+        completo = argomenti_sicuri.snapshot_completo(f"{dataset}@{nome}")
+        comandi.append(f"zfs rollback -r {shlex.quote(completo)}")
+    return {"rifiuto": None, "si_perde": si_perde, "comandi": comandi}
 
 
 def riepilogo_gruppo(datasets: Iterable[str], per_dataset: Dict[str, List[int]]) -> Dict[str, Any]:
@@ -320,3 +374,66 @@ async def crea_vm_di_prova(
         return False, "Esiste già un disco con quel nome sulla destinazione", []
     logger.warning("VM di prova %s su %s: %s", nuovo_vmid, nodo.name, (esito.stderr or uscita)[:300])
     return False, "Creazione della VM di prova non riuscita", []
+
+
+async def snapshot_con_cloni(ssh_service, nodo, dataset: str) -> Optional[List[Dict[str, Any]]]:
+    """Gli snapshot di un dataset in ordine di creazione, coi cloni. None = non so."""
+    ds = shlex.quote(argomenti_sicuri.nome_dataset(dataset))
+    esito = await _ssh(
+        ssh_service, nodo,
+        f"zfs list -H -p -t snapshot -o name,creation,clones -s creation {ds}",
+    )
+    if not esito.success:
+        return None
+    righe: List[Dict[str, Any]] = []
+    for riga in (esito.stdout or "").splitlines():
+        parti = riga.split("\t")
+        if len(parti) < 2 or "@" not in parti[0]:
+            continue
+        try:
+            quando = int(parti[1].strip())
+        except ValueError:
+            continue
+        righe.append({
+            "snapshot": parti[0].strip().split("@", 1)[1],
+            "quando": quando,
+            "cloni": parti[2].strip() if len(parti) > 2 else "",
+        })
+    return righe
+
+
+async def stato_replica(ssh_service, nodo, vmid: int) -> str:
+    """`running`, `stopped`, altro stato di qm, `assente`, `sconosciuto`.
+    Tre esiti, non due: un errore di trasporto non è «spenta»."""
+    esito = await _ssh(ssh_service, nodo, f"qm status {int(vmid)} 2>&1", timeout=20)
+    m = re.search(r"status:\s*(\S+)", esito.stdout or "")
+    if esito.success and m:
+        return m.group(1)
+    testo = (esito.stdout or "") + " " + (esito.stderr or "")
+    if esito.exit_code not in (-1, 255) and "does not exist" in testo:
+        return "assente"
+    return "sconosciuto"
+
+
+async def prepara_riporta(ssh_service, nodo, scelta: Dict[str, str]) -> Dict[str, Any]:
+    """Legge gli snapshot dei dischi e costruisce il piano. Se un dataset non
+    si legge è un rifiuto («non so» non è «si può»)."""
+    letti: Dict[str, List[Dict[str, Any]]] = {}
+    for dataset in scelta:
+        righe = await snapshot_con_cloni(ssh_service, nodo, dataset)
+        if righe is None:
+            return {"rifiuto": f"Il nodo di destinazione non ha risposto su {dataset}", "si_perde": {}, "comandi": []}
+        letti[dataset] = righe
+    return piano_riporta(letti, scelta)
+
+
+async def esegui_riporta(ssh_service, nodo, comandi: List[str]) -> Tuple[List[str], Optional[str]]:
+    """Esegue i rollback uno alla volta. Ritorna (comandi riusciti, errore)."""
+    fatti: List[str] = []
+    for comando in comandi:
+        esito = await _ssh(ssh_service, nodo, comando, timeout=300)
+        if not esito.success:
+            logger.error("riporta a copia su %s: %s -> %s", nodo.name, comando, (esito.stderr or esito.stdout or "")[:300])
+            return fatti, comando
+        fatti.append(comando)
+    return fatti, None

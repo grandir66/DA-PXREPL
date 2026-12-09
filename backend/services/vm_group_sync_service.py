@@ -79,6 +79,11 @@ async def execute_vm_group_sync_task(
 
     logger.info(f"VM group {vm_group_id}: avvio replica sequenziale ({len(job_ids)} dischi)")
 
+    # Un nome solo per la copia di questa corsa, uguale su tutti i dischi
+    # (3.35.0): è così che si torna a «la VM com'era a quella corsa».
+    from services.copie_replica import nome_copia_adesso
+    nome_copia = nome_copia_adesso()
+
     for job_id in job_ids:
         db = SessionLocal()
         try:
@@ -125,7 +130,8 @@ async def execute_vm_group_sync_task(
         keep_lock = False
         try:
             keep_lock = await execute_sync_job_task(
-                job_id, triggered_by_user_id, replica_completa=replica_completa
+                job_id, triggered_by_user_id, replica_completa=replica_completa,
+                nome_copia=nome_copia,
             )
         except Exception as e:
             logger.error(f"VM group {vm_group_id} job {job_id}: {e}", exc_info=True)

@@ -86,3 +86,93 @@ def test_script_e_nomi():
     assert "zfs clone ZFS/replica/vm-103-disk-0@backup_2026-12-08_17:05:02 ZFS/replica/vm-9903-disk-0" in s
     assert "'\"'\"'" in s          # l'apice nella config resta dentro le virgolette
     assert s.index("nextid") < s.index("zfs clone") < s.index("9903.conf")
+
+
+# ---- Tappa B (09/12/2026): nome comune ai dischi e «Riporta a questa copia»
+
+from services.copie_replica import nome_copia_adesso, piano_riporta
+
+
+def test_stesso_nome_vince_sull_ordine_di_tempo():
+    # Corsa «x»: disco 1 alle 100, disco 2 alle 900 (disco grosso). Nel mezzo il
+    # disco 1 ha una copia vecchio stile alle 500. Per ordine di tempo x0 si
+    # accoppierebbe male; col nome comune no.
+    per_disco = {
+        1: [_c("p/vm-1-disk-0", "backup_x", 100), _c("p/vm-1-disk-0", "backup_solo", 500)],
+        2: [_c("p/vm-1-disk-1", "backup_x", 900)],
+    }
+    corse = raggruppa_copie(per_disco)
+    complete = [c for c in corse if c["completa"]]
+    assert len(complete) == 1
+    assert {d["snapshot"] for d in complete[0]["dischi"]} == {"backup_x"}
+    assert [c["dischi"][0]["snapshot"] for c in corse if not c["completa"]] == ["backup_solo"]
+
+
+def test_nome_copia_ha_la_forma_di_sempre():
+    import re
+    assert re.match(r"^backup_\d{4}-\d{2}-\d{2}_\d{2}:\d{2}:\d{2}$", nome_copia_adesso())
+
+
+def _s(nome, quando, cloni=""):
+    return {"snapshot": nome, "quando": quando, "cloni": cloni}
+
+
+def test_piano_riporta_elenca_cosa_si_perde():
+    piano = piano_riporta(
+        {"p/d0": [_s("backup_a", 10), _s("syncoid_h_1", 20), _s("backup_b", 30)]},
+        {"p/d0": "backup_a"},
+    )
+    assert piano["rifiuto"] is None
+    assert piano["si_perde"] == {"p/d0": ["syncoid_h_1", "backup_b"]}
+    assert piano["comandi"] == ["zfs rollback -r p/d0@backup_a"]
+
+
+def test_piano_riporta_rifiuta_clone_e_copia_assente():
+    con_clone = piano_riporta(
+        {"p/d0": [_s("backup_a", 10), _s("backup_b", 30, "p/vm-9903-disk-0")]}, {"p/d0": "backup_a"})
+    assert "p/vm-9903-disk-0" in con_clone["rifiuto"] and con_clone["comandi"] == []
+    assente = piano_riporta({"p/d0": [_s("backup_b", 30)]}, {"p/d0": "backup_a"})
+    assert assente["rifiuto"] and assente["comandi"] == []
+    # un clone sulla copia SCELTA non blocca: il rollback non la tocca
+    ok = piano_riporta({"p/d0": [_s("backup_a", 10, "p/vm-9903-disk-0"), _s("backup_b", 30)]}, {"p/d0": "backup_a"})
+    assert ok["rifiuto"] is None
+
+
+def test_la_corsa_della_vm_passa_lo_stesso_nome_a_ogni_disco(monkeypatch):
+    """B1: il gruppo decide il nome una volta e lo dà a tutti i dischi."""
+    import asyncio
+    from types import SimpleNamespace
+    import services.vm_group_sync_service as g
+    import services.sync_job_execution as ex
+    import services.sync_job_reconciliation as rec
+    import database
+
+    jobs = [SimpleNamespace(id=1, last_status="success"), SimpleNamespace(id=2, last_status="success")]
+
+    class Q:
+        def __init__(self, righe): self.righe = righe
+        def filter(self, *a, **k): return self
+        def order_by(self, *a, **k): return self
+        def all(self): return self.righe
+        def first(self): return self.righe[0]
+
+    class DB:
+        def query(self, *a): return Q(jobs)
+        def close(self): pass
+
+    nomi = []
+
+    async def finta(job_id, utente=None, replica_completa=False, nome_copia=None):
+        nomi.append(nome_copia)
+        return False
+
+    async def niente(): return None
+
+    monkeypatch.setattr(database, "SessionLocal", lambda: DB())
+    monkeypatch.setattr(ex, "execute_sync_job_task", finta)
+    monkeypatch.setattr(rec, "reconcile_pending_vm_registrations", niente)
+    monkeypatch.setattr(g.scheduler_service, "is_running", lambda k: False)
+    monkeypatch.setattr(g.scheduler_service, "mark_running", lambda k: True)
+    monkeypatch.setattr(g.scheduler_service, "mark_done", lambda k: None)
+    asyncio.run(g.execute_vm_group_sync_task("gruppo", force_rerun=True))
+    assert len(nomi) == 2 and nomi[0] == nomi[1] and nomi[0].startswith("backup_")

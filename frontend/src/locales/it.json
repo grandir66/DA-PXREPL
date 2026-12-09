@@ -1920,6 +1920,17 @@
       "sanoid": "Sanoid, arrivati dalla sorgente",
       "pvesr": "Replica nativa di Proxmox",
       "altro": "Altri"
-    }
+    },
+    "riporta": "Riporta la replica a qui",
+    "riportaTitolo": "Riportare la replica alla copia del {quando}",
+    "riportaSiPerde": "Sulla destinazione verranno cancellati lo stato più recente della replica e questi snapshot:",
+    "riportaNessunoSnapshot": "nessuno snapshot successivo",
+    "riportaAvviso": "Non si torna indietro. I job di replica di questa VM verranno spenti: alla riaccensione la replica riparte da zero e cancella anche questa copia. Se l'originale è persa, lo stato più recente non si recupera.",
+    "riportaScrivi": "Per procedere scrivi RIPORTA",
+    "riportaConferma": "Riporta la replica",
+    "riportoInCorso": "Ritorno in corso…",
+    "riportata": "Replica riportata alla copia scelta",
+    "riportataDett": "I job di replica di questa VM sono spenti.",
+    "riportaErrore": "Replica non riportata"
   }
 }

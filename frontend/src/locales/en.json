@@ -1920,6 +1920,17 @@
       "sanoid": "Sanoid, received from the source",
       "pvesr": "Proxmox native replication",
       "altro": "Other"
-    }
+    },
+    "riporta": "Roll the replica back to here",
+    "riportaTitolo": "Roll the replica back to the copy of {quando}",
+    "riportaSiPerde": "On the destination the latest state of the replica and these snapshots will be deleted:",
+    "riportaNessunoSnapshot": "no later snapshots",
+    "riportaAvviso": "This cannot be undone. The replication jobs of this VM will be turned off: when turned back on, replication restarts from scratch and deletes this copy too. If the original is lost, the latest state cannot be recovered.",
+    "riportaScrivi": "To proceed type RIPORTA",
+    "riportaConferma": "Roll back the replica",
+    "riportoInCorso": "Rolling back…",
+    "riportata": "Replica rolled back to the chosen copy",
+    "riportataDett": "The replication jobs of this VM are turned off.",
+    "riportaErrore": "Replica not rolled back"
   }
 }

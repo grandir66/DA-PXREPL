@@ -32,6 +32,12 @@
                 :title="motivoNoClone(c)"
                 @click="apriProva(c)"
               >{{ t('copie.avviaProva') }}</button>
+              <button
+                class="btn btn-danger btn-sm"
+                :disabled="!c.completa"
+                :title="c.completa ? '' : t('copie.noCloneParziale')"
+                @click="apriRiporta(c)"
+              >{{ t('copie.riporta') }}</button>
             </td>
           </tr>
         </tbody>
@@ -57,6 +63,32 @@
           <button type="button" class="btn btn-secondary btn-sm" @click="scelta = null">{{ t('comune.annulla') }}</button>
           <button type="submit" class="btn btn-primary btn-sm" :disabled="creazione">
             {{ creazione ? t('copie.creazione') : t('copie.creaProva') }}
+          </button>
+        </div>
+      </form>
+
+      <form v-if="daRiportare" class="cd-prova" @submit.prevent="eseguiRiporta">
+        <h4>▲ {{ t('copie.riportaTitolo', { quando: dataOra(new Date(daRiportare.quando * 1000)) }) }}</h4>
+        <div v-if="anteprimaInCorso" class="cd-nota">{{ t('comune.caricamento') }}</div>
+        <div v-else-if="anteprimaErrore" class="cd-avviso">{{ anteprimaErrore }}</div>
+        <template v-else-if="siPerde">
+          <p class="cd-nota">{{ t('copie.riportaSiPerde') }}</p>
+          <ul class="cd-perde">
+            <li v-for="(nomi, dataset) in siPerde" :key="dataset">
+              <span class="cd-mono">{{ dataset }}</span>:
+              <span v-if="nomi.length" class="cd-mono">{{ nomi.join(', ') }}</span>
+              <span v-else>{{ t('copie.riportaNessunoSnapshot') }}</span>
+            </li>
+          </ul>
+          <p class="cd-avviso">{{ t('copie.riportaAvviso') }}</p>
+          <label class="cd-conferma">{{ t('copie.riportaScrivi') }}
+            <input v-model.trim="conferma" type="text" class="form-input" autocomplete="off" />
+          </label>
+        </template>
+        <div class="cd-bottoni">
+          <button type="button" class="btn btn-secondary btn-sm" @click="daRiportare = null">{{ t('comune.annulla') }}</button>
+          <button type="submit" class="btn btn-danger btn-sm" :disabled="!siPerde || conferma !== 'RIPORTA' || riportoInCorso">
+            {{ riportoInCorso ? t('copie.riportoInCorso') : t('copie.riportaConferma') }}
           </button>
         </div>
       </form>
@@ -125,6 +157,7 @@ async function carica() {
   caricamento.value = true
   errore.value = ''
   scelta.value = null
+  daRiportare.value = null
   try {
     dati.value = (await syncJobsService.copieVm(props.jobId)).data
   } catch (e) {
@@ -136,6 +169,7 @@ async function carica() {
 }
 
 async function apriProva(c: CopiaVm) {
+  daRiportare.value = null
   scelta.value = c
   reteStaccata.value = true
   nuovoNome.value = `prova-${(dati.value?.vm_name || String(dati.value?.vm_id || 'vm')).replace(/[^A-Za-z0-9.-]/g, '-')}`.slice(0, 63)
@@ -145,6 +179,54 @@ async function apriProva(c: CopiaVm) {
     nuovoId.value = Number(r.data?.next_vmid ?? r.data?.vmid ?? r.data) || null
   } catch {
     /* l'id lo scrive la persona */
+  }
+}
+
+const daRiportare = ref<CopiaVm | null>(null)
+const siPerde = ref<Record<string, string[]> | null>(null)
+const anteprimaInCorso = ref(false)
+const anteprimaErrore = ref('')
+const conferma = ref('')
+const riportoInCorso = ref(false)
+
+function sceltaDi(c: CopiaVm): Record<number, string> {
+  const snapshot: Record<number, string> = {}
+  for (const d of c.dischi) snapshot[d.job_id] = d.snapshot
+  return snapshot
+}
+
+/** Prima la prova a vuoto: il server dice cosa si perderebbe, senza toccare niente. */
+async function apriRiporta(c: CopiaVm) {
+  if (props.jobId == null) return
+  scelta.value = null
+  daRiportare.value = c
+  siPerde.value = null
+  conferma.value = ''
+  anteprimaErrore.value = ''
+  anteprimaInCorso.value = true
+  try {
+    const r = await syncJobsService.riportaACopia(props.jobId, { snapshot: sceltaDi(c), prova: true })
+    siPerde.value = r.data.si_perde || {}
+  } catch (e) {
+    anteprimaErrore.value = errorMessage(e)
+  } finally {
+    anteprimaInCorso.value = false
+  }
+}
+
+async function eseguiRiporta() {
+  if (!daRiportare.value || conferma.value !== 'RIPORTA' || props.jobId == null) return
+  riportoInCorso.value = true
+  try {
+    await syncJobsService.riportaACopia(props.jobId, { snapshot: sceltaDi(daRiportare.value), prova: false, conferma: 'RIPORTA' })
+    toast.success(t('copie.riportata'), t('copie.riportataDett'))
+    daRiportare.value = null
+    emit('creata')
+    await carica()
+  } catch (e) {
+    toast.error(t('copie.riportaErrore'), errorMessage(e))
+  } finally {
+    riportoInCorso.value = false
   }
 }
 
@@ -194,6 +276,9 @@ watch(() => [props.visible, props.jobId], ([v]) => { if (v) carica() }, { immedi
 .cd-campi .cd-casella { flex-direction: row; align-items: center; gap: 0.4rem; padding-bottom: 0.4rem; }
 .cd-nota { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--color-text-secondary); }
 .cd-bottoni { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.7rem; }
+.cd-perde { margin: 0.4rem 0 0.6rem 1.1rem; padding: 0; font-size: 0.8rem; word-break: break-all; }
+.cd-conferma { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; max-width: 16rem; }
+.cd-azioni .btn + .btn { margin-left: 0.35rem; }
 .cd-altri { margin-top: 1rem; font-size: 0.82rem; color: var(--color-text-secondary); }
 .cd-altri ul { margin: 0.4rem 0 0 1.1rem; padding: 0; }
 </style>
