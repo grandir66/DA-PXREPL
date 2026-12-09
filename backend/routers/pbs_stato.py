@@ -68,16 +68,18 @@ async def stato(user: User = Depends(get_current_user), db: Session = Depends(ge
     } for j in db.query(PBSJobPianificato).filter(PBSJobPianificato.node_id.in_(ids))
         .order_by(PBSJobPianificato.node_id, PBSJobPianificato.tipo).all()]
     riepilogo: Dict[str, Dict[str, int]] = {}
-    for tipo, esito in db.query(PBSTask.worker_type, PBSTask.esito).filter(
+    per_nodo: Dict[int, Dict[str, Dict[str, int]]] = {}   # la panoramica mostra un riquadro per PBS
+    for nodo_id, tipo, esito in db.query(PBSTask.node_id, PBSTask.worker_type, PBSTask.esito).filter(
             PBSTask.node_id.in_(ids), PBSTask.started_at >= da).all():
-        riga = riepilogo.setdefault(tipo, {"success": 0, "warning": 0, "failed": 0, "running": 0})
-        riga[esito] = riga.get(esito, 0) + 1
+        for dove in (riepilogo, per_nodo.setdefault(nodo_id, {})):
+            riga = dove.setdefault(tipo, {"success": 0, "warning": 0, "failed": 0, "running": 0})
+            riga[esito] = riga.get(esito, 0) + 1
     giro = pbs_raccolta.ultimo_giro()
     giro["nodi"] = {k: v for k, v in giro.get("nodi", {}).items() if k in {n.name for n in nodi.values()}}
     return {
         "enabled": pbs_raccolta.accesa(db),
         "nodes": [{"id": n.id, "name": n.name, "is_online": bool(n.is_online)} for n in nodi.values()],
-        "last_run": giro, "datastores": datastore, "jobs": jobs, "tasks_24h": riepilogo,
+        "last_run": giro, "datastores": datastore, "jobs": jobs, "tasks_24h": riepilogo, "tasks_24h_by_node": per_nodo,
     }
 
 

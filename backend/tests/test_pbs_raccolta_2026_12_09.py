@@ -313,5 +313,7 @@ def test_stato_per_vm_e_filtro_dei_task_per_vm(client, db, admin_user):
     h = {"Authorization": f"Bearer {r.json()['access_token']}"}
     s = client.get(f"/api/pbs/vm-stato?node_id={nodo.id}", headers=h).json()
     assert s["422"]["backup"]["esito"] == "failed" and s["422"]["verify"]["esito"] == "success" and "4220" in s
+    per_nodo = client.get("/api/pbs/stato", headers=h).json()["tasks_24h_by_node"]   # panoramica: un riquadro per PBS
+    assert per_nodo[str(nodo.id)]["backup"] == {"success": 1, "warning": 0, "failed": 1, "running": 0}
     righe = client.get("/api/pbs/tasks?vm_id=422", headers=h).json()
     assert righe["total"] == 3                                       # non prende la 4220

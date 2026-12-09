@@ -35,6 +35,7 @@ export interface PBSStato {
   datastores: PBSDatastore[]
   jobs: PBSJobPianificato[]
   tasks_24h: Record<string, Record<EsitoTask, number>>
+  tasks_24h_by_node: Record<number, Record<string, Record<EsitoTask, number>>>
 }
 
 export interface PBSTask {

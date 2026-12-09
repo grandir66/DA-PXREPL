@@ -1854,6 +1854,23 @@
     "jobIntero": "Job (several VMs)",
     "nessunaEsecuzione": "No recent runs",
     "tieniTutto": "everything",
-    "jobProdotto": "DA-PXREPL jobs"
+    "jobProdotto": "DA-PXREPL jobs",
+    "panLetturaSpenta": "Reading from the PBS is off: space and job status are not available. Turn it on from the “Status and restore” tab.",
+    "inLinea": "Online",
+    "fuoriLinea": "Offline",
+    "panBackup": "Backups kept",
+    "panVm": "{n} VMs",
+    "panNessunDato": "No data read from this PBS yet",
+    "panJob": "Backup jobs",
+    "panAccesi": "{n} on out of {tot}",
+    "panEsecuzioniHost": "Runs on the hosts, 24 hours",
+    "panNonRiusciti": "{n} failed",
+    "panVediJob": "See the jobs",
+    "panNessuno": "None",
+    "panNonRiuscitiSu": "{n} failed out of {tot}",
+    "panAvvisiSu": "{n} with warnings out of {tot}",
+    "panRiusciti": "{n} succeeded",
+    "nessunPbs": "No PBS registered",
+    "panUltime24": "Tasks in the last 24 hours"
   }
 }

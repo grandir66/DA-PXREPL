@@ -5,6 +5,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.33.0] - 2026-12-09
+
+### Modifiche
+- **Backup PBS, la panoramica riporta i dati generali dei PBS** (Riccardo, 09/12: «la home di accesso dovrebbe riportare tutti i dati generici dei pbs, spazio, stato dei job in generale, di uno o più pbs registrati, oltre ai comandi»). Un riquadro per ogni PBS registrato: in linea o no, per ogni datastore spazio usato e libero, deduplica, backup conservati, pieno stimato, e i task delle ultime 24 ore per tipo (backup, verify, prune, garbage collection, sync) con l'esito peggiore in evidenza. Sotto, il riepilogo dei job: quelli di Proxmox accesi, la prossima esecuzione, le esecuzioni sugli host nelle 24 ore, i job di DA-PXREPL. In alto i comandi: nuovo backup, job, stato e ripristino, avvisi e registri, notifiche. Dove la lettura dai PBS è spenta lo dice e porta alla scheda che la accende.
+- Nelle caselle in testa alla pagina il numero sta sotto l'etichetta, non attaccato.
+
 ## [3.32.0] - 2026-12-09
 
 Backup PBS: una pagina sola per stato e ripristino, e i job configurati sugli host.

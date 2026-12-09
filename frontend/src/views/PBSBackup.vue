@@ -39,6 +39,12 @@
 
     <main class="pbs-main">
       <div v-if="activeTab === 'overview'" class="pbs-overview">
+        <PBSPanoramica
+          class="mb-4"
+          :job-prodotto="{ totale: stats.total, attivi: stats.active, falliti: stats.failed }"
+          @nuovo="openCreateJob"
+          @vai="activeTab = $event"
+        />
         <div class="info-banner mb-4">
           <div class="icon"><Icon name="shield" :size="20" /></div>
           <div class="content">
@@ -47,11 +53,6 @@
               <i18n-t keypath="pbsBackup.vsNota" tag="span"><template #link><router-link :to="{ name: 'replication', query: { tab: 'recovery_pbs' } }">{{ t('pbs.linkRepliche') }}</router-link></template></i18n-t>
             </p>
           </div>
-        </div>
-        <div class="pbs-quick-actions">
-          <button class="btn btn-primary" @click="openCreateJob">{{ t('pbsBackup.nuovo') }}</button>
-          <button class="btn btn-secondary" @click="activeTab = 'pbs'">{{ t('pbsStato.scheda') }}</button>
-          <router-link :to="{ name: 'settings' }" class="btn btn-secondary">{{ t('pbsBackup.smtp') }}</router-link>
         </div>
         <div v-if="failedJobs.length" class="alert alert-danger mt-4">
           <strong>{{ t('pbsBackup.nFalliti', { n: failedJobs.length }) }}</strong>
@@ -129,6 +130,7 @@ import Icon from '../components/ui/Icon.vue'
 import JobsList from '../components/jobs/JobsList.vue'
 import JobModal from '../components/jobs/JobModal.vue'
 import PBSJobHost from '../components/pbs/PBSJobHost.vue'
+import PBSPanoramica from '../components/pbs/PBSPanoramica.vue'
 import PBSStatoPanel from '../components/pbs/PBSStatoPanel.vue'
 import backupJobsService, { type BackupJob } from '../services/backupJobs'
 import logsService, { type JobLog } from '../services/logs'
@@ -331,6 +333,9 @@ onMounted(async () => {
   gap: var(--space-3);
 }
 .pbs-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);

@@ -1854,6 +1854,23 @@
     "jobIntero": "Job (più VM)",
     "nessunaEsecuzione": "Nessuna esecuzione recente",
     "tieniTutto": "tutto",
-    "jobProdotto": "Job di DA-PXREPL"
+    "jobProdotto": "Job di DA-PXREPL",
+    "panLetturaSpenta": "La lettura dai PBS è spenta: spazio e stato dei job non sono disponibili. Si accende dalla scheda «Stato e ripristino».",
+    "inLinea": "In linea",
+    "fuoriLinea": "Fuori linea",
+    "panBackup": "Backup conservati",
+    "panVm": "{n} VM",
+    "panNessunDato": "Nessun dato ancora letto da questo PBS",
+    "panJob": "Job di backup",
+    "panAccesi": "{n} accesi su {tot}",
+    "panEsecuzioniHost": "Esecuzioni sugli host, 24 ore",
+    "panNonRiusciti": "{n} non riusciti",
+    "panVediJob": "Vedi i job",
+    "panNessuno": "Nessuno",
+    "panNonRiuscitiSu": "{n} non riusciti su {tot}",
+    "panAvvisiSu": "{n} con avvisi su {tot}",
+    "panRiusciti": "{n} riusciti",
+    "nessunPbs": "Nessun PBS registrato",
+    "panUltime24": "Task delle ultime 24 ore"
   }
 }
