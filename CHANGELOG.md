@@ -5,6 +5,10 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.30.0] - 2026-12-09
+
+Job, esiti e spazi del PBS dentro il prodotto: lettura in cache, scheda «Stato PBS», esiti al collettore.
+
 ### Aggiunte
 - **Job, esiti e spazi letti dal PBS e tenuti in cache** (solo backend, l'interfaccia arriva dopo). Riccardo, 09/12: «poter vedere i JOB, gli esiti dei job … vedere gli spazi degli storage dei backup, info su spazi e deduplica, storici». Con l'accesso ssh che il prodotto ha già, ogni quarto d'ora si leggono dal nodo PBS i task (backup ricevuti, verify, prune, garbage collection, sync), i job pianificati e lo stato dei datastore (totale, usato, libero, deduplica, snapshot, riempimento stimato, ultima garbage collection); un campione al giorno fa lo storico, che sul PBS dura solo un mese. Non serve nessun gettone: sul PBS l'API risponde in locale. Tre tabelle di cache più lo storico, tutte nuove; rotte di sola lettura sotto `/api/pbs`. **Nasce spenta**: la accende un amministratore (`PUT /api/pbs/raccolta`). Sul PBS non si lancia niente.
 - **Esiti dei job del PBS al collettore dei backup**: i task finiti passano dallo stesso canale degli esiti dei lavori (3.29.0), con l'ora di fine vera. Vanno tutti quelli non riusciti, con le ultime righe del log, e i riusciti uno per lavoro (backup, job di verify, di prune, di sync, garbage collection), non uno per VM. Il primo giro non rovescia l'archivio sul collettore. Le sessioni di lettura («reader») restano fuori: chiudono in errore decine di volte al giorno senza che sia un guasto.
