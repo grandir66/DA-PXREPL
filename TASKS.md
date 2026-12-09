@@ -1,5 +1,14 @@
 # TASKS — DA-PXREPL
 
+## 2026-12-09 — Repliche: copie tenute sulla destinazione, job legati all'id della VM, job con più VM
+
+Tre richieste di Riccardo del 09/12/2026, da progettare: **niente codice finché non dice sì** a domande, piano e proposta d'interfaccia (portati in chat il 09/12). Modello dei job e migrazioni dello schema sono zona rossa/gialla: livello completo.
+
+- [ ] **1. Copie tenute sulla destinazione e ripristino a una copia precisa.** Riccardo: «anche nella gestione delle repliche dovremmo trovare un sistema per mostrare sulla destinazione quante repliche vengono mantenute, perché dovrebbe essere possibile recuperare ad una replica specifica».
+- [ ] **2. In un cluster il job si basa sull'id della VM, non sull'host.** Riccardo: «i JOB di creazione delle repliche se siamo in un cluster dovrebbero basarsi sull'id della vm e non sull'host in cui si trova, anche a costo di rigenerare la replica da zero, ma così riusciremmo a gestire il bilanciamento delle vm e il loro spostamento senza errori».
+- [ ] **3. Un job di replica con più VM.** Riccardo: «dovremmo anche prevedere la generazione di un job di replica con più vm/id contemporaneamente fornendo la possibilità di assegnare nomi, e id specifici per ogni vm; quindi partire dall'elenco delle vm selezionarne una o più di una definire la destinazione gli id i nomi e le caratteristiche, per poter gestire i job anche di più oggetti senza dover fare 1000 job in config grandi».
+- [ ] Analisi di cosa esiste già (3.24.0 «il job segue la VM», 3.25.0 «Riallinea identità», snapshot sulla destinazione), domande, piano a tappe e proposta d'interfaccia oggetto per oggetto → in chat a Riccardo.
+
 ## 2026-11-24 — traduzione inglese della UI
 
 Riccardo: «a che punto è la traduzione inglese dell'interfaccia». Analisi del 24/11 sulla 3.26.0, sola lettura, niente codice toccato.
