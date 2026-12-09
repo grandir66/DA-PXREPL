@@ -5,6 +5,13 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.29.0] - 2026-12-09
+
+L'esito di ogni lavoro, anche riuscito, al collettore dei backup di Domarc.
+
+### Aggiunte
+- **Impostazioni › Syslog › «Esiti dei lavori verso Domarc»**: una riga `DAREPL_JOB_RESULT` (JSON, formato di Proxreporter) per ogni lavoro finito — repliche, sincronizzazioni, backup, ripristini, snapshot, NAS — con cliente, job, tipo, esito, durata, dati trasferiti, sorgente e destinazione. Va al Graylog di Domarc (predefiniti porta 4514 TCP), dove il modulo backup di Radar la legge. È **indipendente** dal syslog remoto, che resta per il Wazuh del cliente: si accendono tutti e due. Nasce spento; per accenderlo servono indirizzo e codice cliente. Pulsante «Invia un esito di prova». Perché: Riccardo, 09/12, DA-REPL di DTS deve mandare a Domarc «oltre che al loro sistema» e «anche per gli eventi di successo»; fino a qui una sola destinazione syslog, e le repliche VM riuscite non lasciavano nessuna riga.
+
 ## [3.28.5] - 2026-11-26
 
 Il ripristino dal pannello PBS funziona.

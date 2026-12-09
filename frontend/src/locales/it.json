@@ -1726,5 +1726,21 @@
     "confTogli": "PERICOLO: togliere {nome} dal cluster? Il nodo deve essere SPENTO.",
     "confTogli2": "Ne sei proprio sicuro? Può rompere il quorum.",
     "confPulisci": "Pulire i riferimenti a {nome}?"
+  },
+  "esiti": {
+    "titolo": "Esiti dei lavori verso Domarc",
+    "prova": "Invia un esito di prova",
+    "aiuto": "Manda una riga per ogni lavoro finito (repliche, sincronizzazioni, backup, ripristini), anche quelli riusciti, al collettore dei backup di Domarc (Graylog, porta 4514 TCP). È indipendente dal syslog remoto qui sopra.",
+    "attivo": "Invio attivo",
+    "indirizzo": "Collettore",
+    "segnaposto": "es. syslog.domarc.it",
+    "codice": "Codice cliente",
+    "codiceSegnaposto": "es. 71734",
+    "nome": "Nome del cliente",
+    "erroreCarico": "Errore nel caricamento degli esiti",
+    "acceso": "Invio degli esiti acceso",
+    "spento": "Invio degli esiti spento",
+    "provaFatta": "Prova degli esiti",
+    "conteggi": "— esiti inviati: {inviati}, errori: {errori}"
   }
 }

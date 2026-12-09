@@ -1098,3 +1098,91 @@ async def reset_database(
             status_code=500,
             detail=f"Errore durante reset database: {str(e)}"
         )
+
+
+class EsitiSyslogConfig(SyslogConfig):
+    port: int = 4514
+    protocol: str = "tcp"
+    cliente_codice: str = ""
+    cliente_nome: str = ""
+
+    @field_validator("cliente_codice")
+    @classmethod
+    def _codice(cls, v: str) -> str:
+        v = (v or "").strip()
+        if v and not v.isalnum():
+            raise ValueError("codice cliente: solo lettere e cifre")
+        return v
+
+    @field_validator("cliente_nome")
+    @classmethod
+    def _nome(cls, v: str) -> str:
+        return (v or "").strip()[:120]
+
+
+@router.get("/syslog-esiti")
+async def get_esiti_config(
+    user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Configurazione e stato dell'invio degli esiti dei lavori al collettore dei backup."""
+    from services import esiti_syslog
+    init_default_config(db)
+    db.commit()
+    return {**esiti_syslog.leggi_config(db), "stato": esiti_syslog.stato()}
+
+
+@router.put("/syslog-esiti")
+async def update_esiti_config(
+    cfg: EsitiSyslogConfig,
+    request: Request,
+    user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Salva e applica subito. Acceso vuole indirizzo e codice cliente: un esito senza cliente
+    in Radar resta «da associare»."""
+    from services import esiti_syslog
+    if cfg.enabled and not (cfg.host and cfg.cliente_codice):
+        raise HTTPException(status_code=400, detail="Per accendere l'invio servono indirizzo e codice cliente")
+    init_default_config(db)
+    valori = {
+        "syslog_esiti_enabled": "true" if cfg.enabled else "false",
+        "syslog_esiti_host": cfg.host,
+        "syslog_esiti_port": str(cfg.port),
+        "syslog_esiti_protocol": cfg.protocol,
+        "syslog_esiti_cliente_codice": cfg.cliente_codice,
+        "syslog_esiti_cliente_nome": cfg.cliente_nome,
+    }
+    for chiave, valore in valori.items():
+        riga = db.query(SystemConfig).filter(SystemConfig.key == chiave).first()
+        if riga:
+            riga.value = valore
+            riga.updated_at = datetime.utcnow()
+        else:
+            db.add(SystemConfig(key=chiave, value=valore, category="syslog"))
+    log_audit(
+        db, user.id, "syslog_esiti_config_updated", "settings",
+        details=f"Esiti dei lavori: {'acceso' if cfg.enabled else 'spento'} {cfg.protocol}://{cfg.host}:{cfg.port} cliente {cfg.cliente_codice}",
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+    esiti_syslog.applica_da_db(db)
+    return {**esiti_syslog.leggi_config(db), "stato": esiti_syslog.stato()}
+
+
+@router.post("/syslog-esiti/test")
+async def test_esiti(
+    cfg: EsitiSyslogConfig,
+    user: User = Depends(require_admin),
+):
+    """Manda un esito di prova (tipo «prova»: Radar non ne fa un job)."""
+    from services import esiti_syslog
+    if not cfg.host:
+        raise HTTPException(status_code=400, detail="Manca l'indirizzo del collettore")
+    try:
+        await asyncio.to_thread(esiti_syslog.prova, cfg.model_dump())
+    except OSError as e:
+        raise HTTPException(status_code=502, detail=f"Invio fallito verso {cfg.host}:{cfg.port}: {e}")
+    if cfg.protocol == "udp":
+        return {"success": True, "message": "Esito di prova spedito. In UDP non c'e' conferma di arrivo: controllare su Graylog."}
+    return {"success": True, "message": "Esito di prova consegnato al collettore."}

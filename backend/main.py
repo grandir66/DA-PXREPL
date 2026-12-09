@@ -93,6 +93,12 @@ async def lifespan(app: FastAPI):
                 logger.info("Syslog remoto attivo")
         except Exception as _exc:  # noqa: BLE001
             logger.warning(f"Syslog remoto non avviato: {_exc}")
+        try:
+            from services import esiti_syslog
+            if esiti_syslog.applica_da_db(db):
+                logger.info("Invio degli esiti dei lavori attivo")
+        except Exception as _exc:  # noqa: BLE001
+            logger.warning(f"Invio degli esiti non avviato: {_exc}")
     finally:
         db.close()
     
@@ -118,7 +124,7 @@ _DOCS_ACCESI = os.environ.get("DAPX_DOCS", "false").lower() == "true"
 app = FastAPI(
     title="DAPX-backandrepl",
     description="Sistema centralizzato di backup e replica per Proxmox VE. Supporta ZFS (Sanoid/Syncoid), BTRFS (btrfs send/receive) e PBS (Proxmox Backup Server).",
-    version="3.28.5",
+    version="3.29.0",
     lifespan=lifespan,
     # L'elenco delle API non si pubblica in esercizio (25/11/2026): si accende
     # con DAPX_DOCS=true.
@@ -217,7 +223,7 @@ async def health_check():
     from datetime import datetime as _dt
     payload: dict = {
         "status": "healthy",
-        "version": "3.28.5",
+        "version": "3.29.0",
         "auth_enabled": True,
         "mode": dapx_mode,
         "checks": {},

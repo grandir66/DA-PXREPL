@@ -1162,6 +1162,13 @@ def init_default_config(db_session):
         ("syslog_host", "", "string", "syslog", "Indirizzo del syslog remoto (es. Wazuh)"),
         ("syslog_port", "514", "int", "syslog", "Porta del syslog remoto"),
         ("syslog_protocol", "udp", "string", "syslog", "Protocollo: udp o tcp"),
+        # Esiti dei lavori verso il collettore dei backup (3.29.0): nasce spento
+        ("syslog_esiti_enabled", "false", "bool", "syslog", "Invia l'esito di ogni lavoro al collettore dei backup"),
+        ("syslog_esiti_host", "", "string", "syslog", "Collettore dei backup (es. syslog.domarc.it)"),
+        ("syslog_esiti_port", "4514", "int", "syslog", "Porta del collettore dei backup"),
+        ("syslog_esiti_protocol", "tcp", "string", "syslog", "Protocollo: udp o tcp"),
+        ("syslog_esiti_cliente_codice", "", "string", "syslog", "Codice cliente nel gestionale"),
+        ("syslog_esiti_cliente_nome", "", "string", "syslog", "Nome del cliente"),
 
         # UI
         ("ui_theme", "dark", "string", "ui", "Tema interfaccia"),

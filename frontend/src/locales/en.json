@@ -1726,5 +1726,21 @@
     "confTogli": "DANGER: remove {nome} from the cluster? The node must be OFFLINE.",
     "confTogli2": "Are you really sure? This can break quorum.",
     "confPulisci": "Clean up references to {nome}?"
+  },
+  "esiti": {
+    "titolo": "Job results to Domarc",
+    "prova": "Send a test result",
+    "aiuto": "Sends one line for every finished job (replications, syncs, backups, restores), successful ones included, to Domarc's backup collector (Graylog, port 4514 TCP). Independent of the remote syslog above.",
+    "attivo": "Sending enabled",
+    "indirizzo": "Collector",
+    "segnaposto": "e.g. syslog.domarc.it",
+    "codice": "Customer code",
+    "codiceSegnaposto": "e.g. 71734",
+    "nome": "Customer name",
+    "erroreCarico": "Error loading job results settings",
+    "acceso": "Job results sending enabled",
+    "spento": "Job results sending disabled",
+    "provaFatta": "Job results test",
+    "conteggi": "— results sent: {inviati}, errors: {errori}"
   }
 }

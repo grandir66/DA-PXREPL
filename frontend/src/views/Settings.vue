@@ -199,6 +199,9 @@
  <div v-if="activeTab === 'syslog'" class="card">
  <SyslogRemoto />
  </div>
+ <div v-if="activeTab === 'syslog'" class="card" style="margin-top: 16px;">
+ <SyslogEsiti />
+ </div>
  </div>
  </div>
  </div>
@@ -217,6 +220,7 @@ import UserProfile from './settings/UserProfile.vue';
 import Certificates from './settings/Certificates.vue';
 import SSHKeys from './settings/SSHKeys.vue';
 import SyslogRemoto from './settings/SyslogRemoto.vue';
+import SyslogEsiti from './settings/SyslogEsiti.vue';
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
