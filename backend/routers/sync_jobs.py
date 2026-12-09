@@ -1556,3 +1556,176 @@ async def delete_snapshot(
             status_code=500,
             detail=f"Errore eliminazione: {result.stderr or result.stdout}"
         )
+
+
+# ============== Copie tenute sulla destinazione (3.34.0) ==============
+# Riccardo, 09/12/2026: vedere quante copie restano sulla destinazione e
+# poter partire da una copia precisa. Logica in services/copie_replica.py.
+
+from pydantic import BaseModel as _BaseModel, Field as _Field
+
+
+class VMDiProvaRichiesta(_BaseModel):
+    nuovo_vmid: int = _Field(..., ge=100, le=999999999)
+    nuovo_nome: str = _Field(..., min_length=1, max_length=63)
+    rete_staccata: bool = True
+    # id del job (un disco) → nome dello snapshot scelto per quel disco
+    snapshot: Dict[int, str]
+
+
+def _gemelli(db: Session, job: SyncJob) -> List[SyncJob]:
+    if job.vm_group_id:
+        return (
+            db.query(SyncJob)
+            .filter(SyncJob.vm_group_id == job.vm_group_id)
+            .order_by(SyncJob.id)
+            .all()
+        ) or [job]
+    return [job]
+
+
+@router.get("/copie/riepilogo")
+async def riepilogo_copie(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Per ogni job di replica ZFS: quante copie restano sulla destinazione.
+
+    Una chiamata ssh per nodo di destinazione (in memoria per 5 minuti).
+    `copie: null` = il nodo non ha risposto (non so), diverso da 0.
+    """
+    from services.ssh_service import ssh_service
+    from services import copie_replica
+
+    jobs = [
+        j for j in db.query(SyncJob).all()
+        if (j.sync_method or "syncoid") == "syncoid" and check_job_access(user, j, db)
+    ]
+    per_nodo: Dict[int, Optional[Dict[str, List[int]]]] = {}
+    for nodo_id in {j.dest_node_id for j in jobs}:
+        nodo = db.query(Node).filter(Node.id == nodo_id).first()
+        try:
+            per_nodo[nodo_id] = await copie_replica.copie_per_dataset(ssh_service, nodo) if nodo else None
+        except Exception as e:
+            logger.warning("copie sulla destinazione, nodo %s: %s", nodo_id, e)
+            per_nodo[nodo_id] = None
+
+    gruppi: Dict[str, List[SyncJob]] = {}
+    for j in jobs:
+        gruppi.setdefault(j.vm_group_id or f"job:{j.id}", []).append(j)
+    esito = []
+    for gruppo in gruppi.values():
+        dati = per_nodo.get(gruppo[0].dest_node_id)
+        if dati is None:
+            r = {"copie": None, "piu_vecchia": None, "piu_recente": None}
+        else:
+            r = copie_replica.riepilogo_gruppo([g.dest_dataset for g in gruppo], dati)
+        for g in gruppo:
+            esito.append({"job_id": g.id, "da_tenere": g.keep_snapshots or 0, **r})
+    return esito
+
+
+@router.get("/{job_id}/copie")
+async def copie_della_vm(
+    job_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Le copie sulla destinazione della VM a cui appartiene il job, corsa per
+    corsa, più gli altri snapshot presenti (sola lettura)."""
+    from services.ssh_service import ssh_service
+    from services import copie_replica
+
+    job = db.query(SyncJob).filter(SyncJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job non trovato")
+    if not check_job_access(user, job, db):
+        raise HTTPException(status_code=403, detail="Accesso negato")
+    dest_node = db.query(Node).filter(Node.id == job.dest_node_id).first()
+    if not dest_node:
+        raise HTTPException(status_code=404, detail="Nodo destinazione non trovato")
+
+    gemelli = _gemelli(db, job)
+    per_disco: Dict[int, List[Dict[str, Any]]] = {}
+    altri: Dict[str, int] = {}
+    for g in gemelli:
+        righe = await copie_replica.snapshot_del_dataset(ssh_service, dest_node, g.dest_dataset)
+        if righe is None:
+            raise HTTPException(status_code=502, detail="Il nodo di destinazione non risponde")
+        per_disco[g.id] = [r for r in righe if copie_replica.famiglia(r["snapshot"]) == "copia"]
+        for r in righe:
+            f = copie_replica.famiglia(r["snapshot"])
+            if f != "copia":
+                altri[f] = altri.get(f, 0) + 1
+    return {
+        "vm_id": job.vm_id,
+        "vm_name": job.vm_name,
+        "vm_type": job.vm_type,
+        "dest_vm_id": job.dest_vm_id or job.vm_id,
+        "dest_node_id": dest_node.id,
+        "dest_node_name": dest_node.name,
+        "registrata": bool(job.register_vm),
+        "da_tenere": job.keep_snapshots or 0,
+        "dischi": [{"job_id": g.id, "disco": g.disk_name, "dataset": g.dest_dataset} for g in gemelli],
+        "copie": copie_replica.raggruppa_copie(per_disco),
+        "altri_snapshot": altri,
+    }
+
+
+@router.post("/{job_id}/copie/vm-di-prova")
+async def vm_di_prova_da_copia(
+    job_id: int,
+    dati: VMDiProvaRichiesta,
+    request: Request,
+    user: User = Depends(require_operator),
+    db: Session = Depends(get_db),
+):
+    """Crea sulla destinazione una VM di prova clonata da una copia. Non tocca
+    la replica: `zfs clone` dei dischi e una config nuova (uuid nuovo, rete
+    staccata, niente avvio automatico). La VM non viene avviata."""
+    from services.ssh_service import ssh_service
+    from services import copie_replica
+
+    job = db.query(SyncJob).filter(SyncJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job non trovato")
+    if not check_job_access(user, job, db):
+        raise HTTPException(status_code=403, detail="Accesso negato")
+    if (job.vm_type or "qemu") != "qemu":
+        raise HTTPException(status_code=400, detail="La VM di prova si crea solo per le VM qemu")
+    if not job.register_vm or not job.vm_id:
+        raise HTTPException(status_code=400, detail="La replica non è registrata sul nodo di destinazione")
+    dest_node = db.query(Node).filter(Node.id == job.dest_node_id).first()
+    if not dest_node:
+        raise HTTPException(status_code=404, detail="Nodo destinazione non trovato")
+
+    gemelli = _gemelli(db, job)
+    if {g.id for g in gemelli} != set(dati.snapshot.keys()):
+        raise HTTPException(status_code=400, detail="Serve una copia per ogni disco della VM")
+    dischi = []
+    for g in gemelli:
+        nome = argomenti_sicuri.nome_snapshot(dati.snapshot[g.id])
+        if not nome.startswith(copie_replica.PREFISSO_COPIA):
+            raise HTTPException(status_code=400, detail="Nome snapshot non valido")
+        dischi.append((argomenti_sicuri.nome_dataset(g.dest_dataset), nome))
+
+    vmid_replica = job.dest_vm_id or job.vm_id
+    riuscita, motivo, tolti = await copie_replica.crea_vm_di_prova(
+        ssh_service, dest_node,
+        vmid_replica=vmid_replica,
+        nuovo_vmid=dati.nuovo_vmid,
+        nuovo_nome=dati.nuovo_nome,
+        dischi=dischi,
+        rete_staccata=dati.rete_staccata,
+        origine=f"VM di prova dalla copia {dischi[0][1]} della replica {vmid_replica} ({job.vm_name or ''})",
+    )
+    if not riuscita:
+        raise HTTPException(status_code=400, detail=motivo)
+    log_audit(
+        db, user.id, "vm_di_prova_da_copia", "sync_job",
+        resource_id=job_id,
+        details=f"VM di prova {dati.nuovo_vmid} ({dati.nuovo_nome}) su {dest_node.name} "
+                f"dalla copia {dischi[0][1]} della replica {vmid_replica} ({job.vm_name or ''})",
+        ip_address=request.client.host if request.client else None,
+    )
+    return {"success": True, "nuovo_vmid": dati.nuovo_vmid, "nodo": dest_node.name, "dischi_esclusi": tolti}

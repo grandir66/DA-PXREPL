@@ -146,5 +146,14 @@
   "Task non trovato": "Task not found",
   "La lettura dai PBS è spenta": "Reading from PBS nodes is turned off",
   "Manca l'indirizzo del collettore": "The collector address is missing",
-  "Per accendere l'invio servono indirizzo e codice cliente": "Turning it on requires an address and a customer code"
+  "Per accendere l'invio servono indirizzo e codice cliente": "Turning it on requires an address and a customer code",
+  "La VM di prova si crea solo per le VM qemu": "A test VM can only be created for qemu VMs",
+  "La replica non è registrata sul nodo di destinazione": "The replica is not registered on the destination node",
+  "Serve una copia per ogni disco della VM": "A copy is required for every disk of the VM",
+  "Il nodo di destinazione non risponde": "The destination node is not responding",
+  "Nome della VM non valido": "Invalid VM name",
+  "Id della VM non valido": "Invalid VM id",
+  "Id della VM già in uso": "VM id already in use",
+  "Esiste già un disco con quel nome sulla destinazione": "A disk with that name already exists on the destination",
+  "Creazione della VM di prova non riuscita": "Test VM creation failed"
 }

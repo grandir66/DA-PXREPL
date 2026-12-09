@@ -358,7 +358,13 @@
       "settimanale": "Settim. ({giorni}) · {ora}",
       "mensile": "Mensile · giorno {giorno} · {ora}",
       "avanzato": "Avanzato: {cron}"
-    }
+    },
+    "copie": "Copie",
+    "copieApri": "Apri le copie tenute sulla destinazione",
+    "copieNonSo": "non letto",
+    "copieZero": "solo ultimo stato",
+    "copieDi": "{n} di {tot}",
+    "copieDal": "dal {data}"
   },
   "logJob": {
     "titolo": "Registro del job",
@@ -1882,5 +1888,38 @@
     "kpiJob": "Job di backup accesi",
     "kpiJobNota": "{host} di Proxmox · {prodotto} di DA-PXREPL",
     "kpiLetturaSpenta": "lettura dai PBS spenta"
+  },
+  "copie": {
+    "titolo": "Copie sulla destinazione: VM {id} {nome} su {nodo}",
+    "titoloBreve": "Copie sulla destinazione",
+    "intro": "Copie presenti su {nodo}: {tenute}. Il job ne tiene {daTenere}.",
+    "nessunaTenuta": "Il job non tiene copie: sulla destinazione resta solo l'ultimo stato.",
+    "quando": "Data e ora",
+    "dischi": "Dischi",
+    "spazio": "Spazio occupato",
+    "completa": "completa",
+    "parziale": "parziale ({fatti} dischi su {totale})",
+    "avviaProva": "Avvia VM di prova da qui",
+    "nessuna": "Nessuna copia sulla destinazione.",
+    "provaTitolo": "VM di prova dalla copia del {quando}",
+    "nuovoId": "Id della VM di prova",
+    "nuovoNome": "Nome della VM di prova",
+    "reteStaccata": "Rete staccata",
+    "provaNota": "La VM di prova è un clone: la replica e le corse successive non vengono toccate. Non viene avviata. Finché esiste, questa copia non può essere tolta dalla conservazione.",
+    "reteAttaccataAvviso": "Con la rete attaccata la VM di prova ha lo stesso indirizzo MAC e IP dell'originale.",
+    "creaProva": "Crea VM di prova",
+    "creazione": "Creazione in corso…",
+    "provaCreata": "VM di prova {id} {nome} creata su {nodo}",
+    "dischiEsclusi": "Dischi della replica non compresi nella copia e lasciati fuori: {dischi}",
+    "provaErrore": "VM di prova non creata",
+    "altriSnapshot": "Altri snapshot presenti sulla destinazione",
+    "noCloneNonRegistrata": "Serve una replica qemu registrata sul nodo di destinazione",
+    "noCloneParziale": "Copia parziale: manca almeno un disco",
+    "famiglia": {
+      "syncoid": "Base dell'incrementale (syncoid)",
+      "sanoid": "Sanoid, arrivati dalla sorgente",
+      "pvesr": "Replica nativa di Proxmox",
+      "altro": "Altri"
+    }
   }
 }

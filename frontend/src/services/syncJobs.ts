@@ -37,7 +37,49 @@ export interface SyncJob {
   dest_node_name?: string
 }
 
+export interface RiepilogoCopie {
+  job_id: number
+  da_tenere: number
+  /** null = il nodo di destinazione non ha risposto */
+  copie: number | null
+  piu_vecchia: number | null
+  piu_recente: number | null
+}
+
+export interface CopiaVm {
+  quando: number
+  occupato: number
+  completa: boolean
+  dischi: { job_id: number; snapshot: string; dataset: string; quando: number; occupato: number }[]
+}
+
+export interface CopieVm {
+  vm_id?: number
+  vm_name?: string
+  vm_type?: string
+  dest_vm_id?: number
+  dest_node_id: number
+  dest_node_name: string
+  registrata: boolean
+  da_tenere: number
+  dischi: { job_id: number; disco?: string; dataset: string }[]
+  copie: CopiaVm[]
+  altri_snapshot: Record<string, number>
+}
+
 export default {
+  copieRiepilogo() {
+    return apiClient.get<RiepilogoCopie[]>('/sync-jobs/copie/riepilogo')
+  },
+
+  copieVm(id: number | string) {
+    return apiClient.get<CopieVm>(`/sync-jobs/${id}/copie`)
+  },
+
+  vmDiProva(id: number | string, dati: { nuovo_vmid: number; nuovo_nome: string; rete_staccata: boolean; snapshot: Record<number, string> }) {
+    return apiClient.post(`/sync-jobs/${id}/copie/vm-di-prova`, dati)
+  },
+
   getJobs() {
     return apiClient.get<SyncJob[]>('/sync-jobs')
   },

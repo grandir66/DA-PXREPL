@@ -101,6 +101,8 @@
         v-else
         :jobs="filteredJobs"
         :loading="store.loadingJobs"
+        :copie="copie"
+        @show-copie="onShowCopie"
         @refresh="reload"
         @edit="onEdit"
         @run="onRun"
@@ -117,6 +119,8 @@
       :preset-pvesr="presetPvesr"
       @saved="onSaved"
     />
+
+    <CopieDestinazione v-model:visible="copieVisibile" :job-id="copieJobId" />
 
     <JobLogViewer
       v-model:visible="logVisible"
@@ -135,6 +139,8 @@ import { useReplicationStore, type UnifiedJob, type JobKind } from '../stores/re
 import JobsList from '../components/jobs/JobsList.vue'
 import JobModal from '../components/jobs/JobModal.vue'
 import JobLogViewer from '../components/jobs/JobLogViewer.vue'
+import CopieDestinazione from '../components/jobs/CopieDestinazione.vue'
+import type { RiepilogoCopie } from '../services/syncJobs'
 import PVELegacy from './replication/PVEReplicationJobs.vue'
 import syncJobsService from '../services/syncJobs'
 import recoveryJobsService from '../services/recoveryJobs'
@@ -209,6 +215,7 @@ function onImportPvesr(job: PVEReplicationJob) {
 }
 
 onMounted(() => {
+  caricaCopie()
   const qtab = route.query.tab as string
   if (['all', 'syncoid', 'pve_native', 'recovery_pbs', 'pve'].includes(qtab)) {
     activeTab.value = qtab as typeof activeTab.value
@@ -248,6 +255,24 @@ function onEdit(j: UnifiedJob) {
   editingJob.value = j
   createKind.value = j.kind
   modalVisible.value = true
+}
+
+const copie = ref<Record<number, RiepilogoCopie>>({})
+const copieVisibile = ref(false)
+const copieJobId = ref<number | string | null>(null)
+
+async function caricaCopie() {
+  try {
+    const r = await syncJobsService.copieRiepilogo()
+    copie.value = Object.fromEntries(r.data.map(c => [c.job_id, c]))
+  } catch {
+    /* la colonna resta vuota: l'elenco dei job non dipende da questa lettura */
+  }
+}
+
+function onShowCopie(j: UnifiedJob) {
+  copieJobId.value = j.id
+  copieVisibile.value = true
 }
 
 function onShowLog(j: UnifiedJob) {

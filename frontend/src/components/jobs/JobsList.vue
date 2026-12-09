@@ -33,6 +33,7 @@
           <th class="jl-col-route">{{ t('elencoJob.percorso') }}</th>
           <th>{{ t('elencoJob.pianificazione') }}</th>
           <th>{{ t('elencoJob.ultima') }}</th>
+          <th>{{ t('elencoJob.copie') }}</th>
           <th>{{ t('comune.stato') }}</th>
           <th class="jl-col-actions">{{ t('comune.azioni') }}</th>
         </tr>
@@ -79,6 +80,23 @@
             </td>
             <td>
               <span class="jl-run">{{ formatRun(g.primary.last_run) }}</span>
+            </td>
+            <td @click.stop>
+              <button
+                v-if="copieDi(g)"
+                class="jl-copie"
+                :class="{ 'jl-copie-zero': copieDi(g)!.copie === 0 }"
+                :title="t('elencoJob.copieApri')"
+                @click="$emit('show-copie', g.primary)"
+              >
+                <template v-if="copieDi(g)!.copie === null">? {{ t('elencoJob.copieNonSo') }}</template>
+                <template v-else-if="copieDi(g)!.copie === 0">▲ {{ t('elencoJob.copieZero') }}</template>
+                <template v-else>
+                  {{ t('elencoJob.copieDi', { n: copieDi(g)!.copie, tot: copieDi(g)!.da_tenere }) }}
+                  <span class="jl-copie-data">{{ t('elencoJob.copieDal', { data: dataBreve(copieDi(g)!.piu_vecchia) }) }}</span>
+                </template>
+              </button>
+              <span v-else class="jl-run subtle">—</span>
             </td>
             <td>
               <div v-if="groupIsLive(g)" class="jl-progress-cell">
@@ -152,6 +170,7 @@
               </td>
               <td><span class="jl-schedule subtle">{{ humanSchedule(j) }}</span></td>
               <td><span class="jl-run subtle">{{ formatRun(j.last_run) }}</span></td>
+              <td></td>
               <td>
                 <div v-if="jobIsLive(j)" class="jl-progress-cell">
                   <div class="jl-progress-row">
@@ -195,7 +214,8 @@
 import { computed, ref } from 'vue'
 import type { UnifiedJob, JobKind } from '../../stores/replication'
 import { useI18n } from 'vue-i18n'
-import { dataOra } from '../../utils/formato'
+import { dataOra, data as soloData } from '../../utils/formato'
+import type { RiepilogoCopie } from '../../services/syncJobs'
 
 interface JobGroup {
   key: string
@@ -212,11 +232,23 @@ const props = withDefaults(
   defineProps<{
     jobs: UnifiedJob[]
     loading?: boolean
+    /** copie sulla destinazione, per id del job (solo repliche ZFS) */
+    copie?: Record<number, RiepilogoCopie>
   }>(),
   {
     loading: false,
+    copie: () => ({}),
   }
 )
+
+function copieDi(g: JobGroup): RiepilogoCopie | undefined {
+  if (g.primary.kind !== 'syncoid') return undefined
+  return props.copie[Number(g.primary.id)]
+}
+
+function dataBreve(epoch: number | null): string {
+  return epoch ? soloData(new Date(epoch * 1000)) : '—'
+}
 
 defineEmits<{
   (e: 'edit', j: UnifiedJob): void
@@ -228,6 +260,7 @@ defineEmits<{
   (e: 'delete', j: UnifiedJob): void
   (e: 'refresh'): void
   (e: 'show-log', j: UnifiedJob): void
+  (e: 'show-copie', j: UnifiedJob): void
   (e: 'toggle-active', j: UnifiedJob): void
 }>()
 
@@ -574,6 +607,29 @@ function kindShort(k: JobKind) {
 }
 .jl-schedule.subtle {
   color: var(--color-text-secondary);
+}
+.jl-copie {
+  background: none;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 0.15rem 0.45rem;
+  color: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+.jl-copie:hover {
+  border-color: var(--color-text-secondary);
+}
+.jl-copie-zero {
+  font-weight: 700;
+  border-style: dashed;
+}
+.jl-copie-data {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
 }
 .jl-run {
   color: var(--color-text-secondary);

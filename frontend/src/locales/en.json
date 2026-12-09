@@ -358,7 +358,13 @@
       "settimanale": "Weekly ({giorni}) · {ora}",
       "mensile": "Monthly · day {giorno} · {ora}",
       "avanzato": "Advanced: {cron}"
-    }
+    },
+    "copie": "Copies",
+    "copieApri": "Open the copies kept on the destination",
+    "copieNonSo": "not read",
+    "copieZero": "latest state only",
+    "copieDi": "{n} of {tot}",
+    "copieDal": "since {data}"
   },
   "logJob": {
     "titolo": "Job log",
@@ -1882,5 +1888,38 @@
     "kpiJob": "Backup jobs on",
     "kpiJobNota": "{host} Proxmox · {prodotto} DA-PXREPL",
     "kpiLetturaSpenta": "reading from the PBS is off"
+  },
+  "copie": {
+    "titolo": "Copies on the destination: VM {id} {nome} on {nodo}",
+    "titoloBreve": "Copies on the destination",
+    "intro": "Copies found on {nodo}: {tenute}. The job keeps {daTenere}.",
+    "nessunaTenuta": "The job keeps no copies: only the latest state stays on the destination.",
+    "quando": "Date and time",
+    "dischi": "Disks",
+    "spazio": "Space used",
+    "completa": "complete",
+    "parziale": "partial ({fatti} of {totale} disks)",
+    "avviaProva": "Start a test VM from here",
+    "nessuna": "No copies on the destination.",
+    "provaTitolo": "Test VM from the copy of {quando}",
+    "nuovoId": "Test VM id",
+    "nuovoNome": "Test VM name",
+    "reteStaccata": "Network disconnected",
+    "provaNota": "The test VM is a clone: the replica and the next runs are not touched. It is not started. While it exists, this copy cannot be removed by retention.",
+    "reteAttaccataAvviso": "With the network connected the test VM has the same MAC and IP address as the original.",
+    "creaProva": "Create test VM",
+    "creazione": "Creating…",
+    "provaCreata": "Test VM {id} {nome} created on {nodo}",
+    "dischiEsclusi": "Replica disks not in the copy and left out: {dischi}",
+    "provaErrore": "Test VM not created",
+    "altriSnapshot": "Other snapshots on the destination",
+    "noCloneNonRegistrata": "A registered qemu replica on the destination node is required",
+    "noCloneParziale": "Partial copy: at least one disk is missing",
+    "famiglia": {
+      "syncoid": "Incremental base (syncoid)",
+      "sanoid": "Sanoid, received from the source",
+      "pvesr": "Proxmox native replication",
+      "altro": "Other"
+    }
   }
 }
