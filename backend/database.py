@@ -1033,6 +1033,79 @@ class VMSnapshotConfig(Base):
 
 # ============== API KEY MODELS ==============
 
+class PBSTask(Base):
+    """Task letti dal PBS (backup ricevuti, verify, prune, garbage collection, sync) — 3.30.0."""
+    __tablename__ = "pbs_tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    node_id = Column(Integer, ForeignKey("nodes.id"), nullable=False, index=True)
+    upid = Column(String(500), nullable=False, unique=True)
+    worker_type = Column(String(50), nullable=False, index=True)
+    worker_id = Column(String(500), nullable=True)
+    datastore = Column(String(100), nullable=True)
+    utente = Column(String(100), nullable=True)
+    started_at = Column(DateTime, nullable=False, index=True)
+    ended_at = Column(DateTime, nullable=True)
+    status = Column(String(500), nullable=True)      # testo del PBS: «OK», «WARNINGS: 2», l'errore
+    esito = Column(String(20), nullable=False, default="running", index=True)  # running|success|warning|failed
+    log_coda = Column(Text, nullable=True)           # ultime righe del log, solo per i task non riusciti
+    inviato = Column(Boolean, default=False)         # esito già passato al collettore (o da non passare)
+
+
+class PBSDatastoreStato(Base):
+    """Ultima fotografia di un datastore del PBS: una riga per nodo e datastore."""
+    __tablename__ = "pbs_datastore_stato"
+
+    id = Column(Integer, primary_key=True, index=True)
+    node_id = Column(Integer, ForeignKey("nodes.id"), nullable=False, index=True)
+    datastore = Column(String(100), nullable=False)
+    total = Column(BigInteger, nullable=True)        # byte
+    used = Column(BigInteger, nullable=True)
+    avail = Column(BigInteger, nullable=True)
+    dedup = Column(String(20), nullable=True)        # fattore, es. «40.37» (testo: SQLite non ha decimali esatti)
+    disk_bytes = Column(BigInteger, nullable=True)   # dati su disco dopo la deduplica
+    index_data_bytes = Column(BigInteger, nullable=True)  # dati visti dai backup
+    pending_bytes = Column(BigInteger, nullable=True)
+    gruppi = Column(Integer, nullable=True)
+    snapshot = Column(Integer, nullable=True)
+    stima_pieno = Column(DateTime, nullable=True)
+    gc_schedule = Column(String(100), nullable=True)
+    gc_ultima_fine = Column(DateTime, nullable=True)
+    gc_ultimo_stato = Column(String(500), nullable=True)
+    gc_durata_s = Column(Integer, nullable=True)
+    gc_prossima = Column(DateTime, nullable=True)
+    aggiornato = Column(DateTime, default=datetime.utcnow)
+
+
+class PBSDatastoreStorico(Base):
+    """Un campione al giorno per datastore: il PBS tiene circa un mese, qui si va oltre."""
+    __tablename__ = "pbs_datastore_storico"
+
+    id = Column(Integer, primary_key=True, index=True)
+    node_id = Column(Integer, ForeignKey("nodes.id"), nullable=False, index=True)
+    datastore = Column(String(100), nullable=False)
+    giorno = Column(String(10), nullable=False, index=True)  # AAAA-MM-GG (UTC)
+    total = Column(BigInteger, nullable=True)
+    used = Column(BigInteger, nullable=True)
+    avail = Column(BigInteger, nullable=True)
+    dedup = Column(String(20), nullable=True)
+    snapshot = Column(Integer, nullable=True)
+
+
+class PBSJobPianificato(Base):
+    """Job definiti sul PBS (sync, verify, prune): la loro configurazione, com'è sul PBS."""
+    __tablename__ = "pbs_job_pianificati"
+
+    id = Column(Integer, primary_key=True, index=True)
+    node_id = Column(Integer, ForeignKey("nodes.id"), nullable=False, index=True)
+    tipo = Column(String(20), nullable=False)        # sync|verify|prune
+    job_id = Column(String(200), nullable=False)
+    datastore = Column(String(100), nullable=True)
+    schedule = Column(String(100), nullable=True)
+    config = Column(JSON, nullable=True)
+    aggiornato = Column(DateTime, default=datetime.utcnow)
+
+
 class APIKey(Base):
     """API Keys per accesso programmatico"""
     __tablename__ = "api_keys"

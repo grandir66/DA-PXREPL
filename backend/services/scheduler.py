@@ -345,6 +345,7 @@ class SchedulerService:
         ("repliche_onboot", "_check_repliche_onboot", 300),
         ("host_info", "_check_host_info_updates", 600),
         ("cache_vm", "_refresh_vm_cache", 600),
+        ("pbs_raccolta", "_check_pbs_raccolta", 600),
         ("pulizia_log", "_daily_log_cleanup", 300),
         ("job_bloccati", "_reconcile_stuck_sync_jobs", 300),
     )
@@ -773,6 +774,25 @@ class SchedulerService:
         finally:
             db.close()
     
+    async def _check_pbs_raccolta(self):
+        """Job, task e spazi dai nodi PBS, un giro ogni quarto d'ora (3.30.0). Nasce spenta."""
+        from services import pbs_raccolta  # noqa: PLC0415
+
+        now = datetime.utcnow()
+        ultimo = getattr(self, "_last_pbs_raccolta", None)
+        if ultimo and (now - ultimo).total_seconds() < pbs_raccolta.INTERVALLO_S:
+            return
+        db = SessionLocal()
+        try:
+            if not pbs_raccolta.accesa(db):
+                return
+            self._last_pbs_raccolta = now
+            await pbs_raccolta.raccogli_tutti(db)
+        except Exception as e:
+            logger.error(f"Errore nella raccolta dai PBS: {e}")
+        finally:
+            db.close()
+
     async def _refresh_vm_cache(self):
         """Aggiorna la cache VM ogni 5 minuti per velocizzare la pagina VM"""
         now = datetime.utcnow()

@@ -142,5 +142,9 @@
   "Storage non valido": "Invalid storage",
   "Identificativo del backup non valido": "Invalid backup identifier",
   "Identificativo del job non valido": "Invalid job identifier",
-  "Nome nodo non valido": "Invalid node name"
+  "Nome nodo non valido": "Invalid node name",
+  "Task non trovato": "Task not found",
+  "La lettura dai PBS è spenta": "Reading from PBS nodes is turned off",
+  "Manca l'indirizzo del collettore": "The collector address is missing",
+  "Per accendere l'invio servono indirizzo e codice cliente": "Turning it on requires an address and a customer code"
 }

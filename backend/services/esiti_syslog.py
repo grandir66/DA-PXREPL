@@ -49,11 +49,17 @@ def esito(status: str) -> str:
 
 def payload(dati: Dict[str, Any], cfg: Dict[str, Any], adesso: Optional[datetime] = None) -> Dict[str, Any]:
     adesso = adesso or datetime.now(timezone.utc)
-    fine = adesso.isoformat()
+    # Un lavoro letto dopo (i task del PBS) porta la sua ora di fine: UTC senza fuso.
+    finito = dati.get("ended_at")
+    if isinstance(finito, datetime):
+        fine_dt = finito if finito.tzinfo else finito.replace(tzinfo=timezone.utc)
+    else:
+        fine_dt = adesso
+    fine = fine_dt.isoformat()
     durata = dati.get("duration")
     inizio = None
     if isinstance(durata, (int, float)) and durata >= 0:
-        inizio = datetime.fromtimestamp(adesso.timestamp() - durata, tz=timezone.utc).isoformat()
+        inizio = datetime.fromtimestamp(fine_dt.timestamp() - durata, tz=timezone.utc).isoformat()
     job_id = dati.get("job_id")
     return {
         "message_type": TIPO,
