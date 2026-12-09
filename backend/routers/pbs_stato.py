@@ -81,6 +81,7 @@ async def stato(user: User = Depends(get_current_user), db: Session = Depends(ge
 async def tasks(
     node_id: Optional[int] = None,
     worker_type: Optional[str] = Query(None, max_length=50),
+    worker_types: Optional[str] = Query(None, max_length=300),  # più tipi, separati da virgola
     esito: Optional[str] = Query(None, pattern="^(running|success|warning|failed)$"),
     datastore: Optional[str] = Query(None, max_length=100),
     giorni: int = Query(7, ge=1, le=pbs_raccolta.TASK_GIORNI),
@@ -94,6 +95,8 @@ async def tasks(
                                  PBSTask.started_at >= datetime.utcnow() - timedelta(days=giorni))
     if worker_type:
         q = q.filter(PBSTask.worker_type == worker_type)
+    if worker_types:
+        q = q.filter(PBSTask.worker_type.in_([x for x in worker_types.split(",") if x][:20]))
     if esito:
         q = q.filter(PBSTask.esito == esito)
     if datastore:
