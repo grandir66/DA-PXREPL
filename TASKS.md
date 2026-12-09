@@ -240,7 +240,7 @@ Analisi del 09/12 (sola lettura; codice sulla 3.29.1, sonda dal vivo su PBS-DA `
 
 Piano a tappe e domande: presentati a Riccardo il 09/12 in chat, in attesa del suo sì.
 Aggiunta di Riccardo, 09/12: «anche pensare eventualmente come installare da-repl direttamente sul pbs come modulo». È un'ipotesi da valutare, non una decisione: vantaggi, rischi e domande presentati in chat lo stesso giorno insieme al resto (valutazione a tavolino, nessuna prova d'installazione su un PBS).
-- [ ] Risposte di Riccardo alle domande e sì al piano
+- [x] Risposta di Riccardo, 09/12: «vorrei la possibilità per installazioni stand alone di backup in cui forniamo il sistema completo; altrimenti va bene questa config; vorrei a questo punto prima di tutto pensare alla estensione dell'integrazione come dati e invio dei log». Quindi: piano approvato con le scelte proposte; **ordine cambiato: prima i dati (T1) e l'invio al collettore (T4), poi l'interfaccia (T2) e storico/avvisi (T3)**; T5 non è più un'ipotesi: il prodotto intero sul PBS serve per le installazioni di solo backup che forniamo noi complete (non per i PBS dei clienti, non al posto dell'LXC dove c'è già). La raccolta si scrive perché funzioni anche in locale.
 - [ ] T5 (ipotesi, da decidere) — DA-PXREPL installato sul PBS come modulo: prima una prova su un PBS di laboratorio, mai su quello di un cliente
 - [ ] T1 — Raccolta e cache (backend): tabelle nuove, giro periodico, rotte di lettura
 - [ ] T2 — Interfaccia: pagina PBS con datastore, job ed esiti (proposta oggetto per oggetto prima di scriverla)
