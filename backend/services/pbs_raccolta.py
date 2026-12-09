@@ -268,6 +268,114 @@ def manda_esiti(node, finiti: List[Any]) -> int:
     return mandati
 
 
+SOGLIA_SPAZIO_PERC = 85      # datastore «quasi pieno»
+GIORNI_AL_PIENO = 60         # riempimento stimato entro questi giorni
+GC_FERMA_GIORNI = 3          # garbage collection non finita da più di questi giorni
+RIPETI_AVVISO_S = {"spazio": 7 * 86400, "pieno": 7 * 86400, "gc": 86400}
+_CHIAVE_AVVISI = "pbs_avvisi_inviati"
+
+
+def scrivi_nel_registro(node, finiti: List[Any]) -> None:
+    """Una riga per task finito nel registro dell'app: col syslog remoto acceso arriva a Wazuh.
+
+    Riusciti a INFO, avvisi a WARNING, falliti a ERROR con le ultime righe del log del PBS.
+    """
+    for t in finiti:
+        if not _da_mandare(t):
+            continue
+        durata = int((t.ended_at - t.started_at).total_seconds()) if t.ended_at else 0
+        testa = f"PBS {node.name}: task {t.worker_type} {t.worker_id or ''} — {t.status} ({durata} s)"
+        if t.esito == "success":
+            logger.info(testa)
+        else:
+            coda = " | ".join((t.log_coda or "").splitlines()[-8:])[:1200]
+            (logger.error if t.esito == "failed" else logger.warning)(f"{testa}{' — log: ' + coda if coda else ''}")
+
+
+def avvisi_di_stato(db, node, adesso: datetime) -> List[Tuple[str, str, str, str]]:
+    """(chiave, tipo, datastore, frase) per spazio, riempimento stimato e garbage collection."""
+    from database import PBSDatastoreStato  # noqa: PLC0415
+
+    out = []
+    for d in db.query(PBSDatastoreStato).filter_by(node_id=node.id).all():
+        if d.total and d.used is not None and d.used * 100 / d.total >= SOGLIA_SPAZIO_PERC:
+            out.append((f"spazio:{node.id}:{d.datastore}", "spazio", d.datastore,
+                        f"datastore {d.datastore} pieno al {d.used * 100 / d.total:.0f}% "
+                        f"(liberi {d.avail / 1024 ** 4:.1f} TiB)"))
+        if d.stima_pieno and adesso <= d.stima_pieno <= adesso + timedelta(days=GIORNI_AL_PIENO):
+            out.append((f"pieno:{node.id}:{d.datastore}", "pieno", d.datastore,
+                        f"datastore {d.datastore}: riempimento stimato il {d.stima_pieno:%d/%m/%Y}"))
+        if d.gc_schedule and d.gc_ultima_fine and d.gc_ultima_fine < adesso - timedelta(days=GC_FERMA_GIORNI):
+            out.append((f"gc:{node.id}:{d.datastore}", "gc", d.datastore,
+                        f"datastore {d.datastore}: l'ultima garbage collection è finita il "
+                        f"{d.gc_ultima_fine:%d/%m/%Y} (pianificata: {d.gc_schedule})"))
+    return out
+
+
+async def manda_avvisi(db, node, finiti: List[Any], adesso: datetime) -> int:
+    """Avvisi sui canali di notifica del prodotto. Torna quanti ne sono partiti.
+
+    I task non riusciti di un giro vanno in un messaggio solo; gli avvisi di stato si ripetono
+    non prima di `RIPETI_AVVISO_S`. L'esito al collettore è già partito: qui non si rimanda.
+    """
+    from database import SystemConfig  # noqa: PLC0415
+    from services.notification_service import notification_service  # noqa: PLC0415
+
+    partiti = 0
+    rotti = [t for t in finiti if t.esito in ("warning", "failed") and _da_mandare(t)]
+    if rotti:
+        falliti = sum(1 for t in rotti if t.esito == "failed")
+        righe = []
+        for t in rotti[:20]:
+            righe.append(f"• {t.worker_type} {t.worker_id or ''} — {t.status}")
+            if t.log_coda:
+                righe.extend("    " + r for r in t.log_coda.splitlines()[-5:])
+        if len(rotti) > 20:
+            righe.append(f"… e altri {len(rotti) - 20}")
+        r = await notification_service.send_job_notification(
+            job_name=f"PBS {node.name}: {len(rotti)} task non riusciti" if len(rotti) > 1
+            else f"PBS {node.name}: {rotti[0].worker_type} {rotti[0].worker_id or ''} non riuscito",
+            status="failed" if falliti else "warning", source=node.name,
+            destination=", ".join(sorted({t.datastore for t in rotti if t.datastore})) or "—",
+            details="\n".join(righe), is_scheduled=True, notify_mode="always", job_type="backup",
+            esito_registrato=True)
+        partiti += 1 if r.get("sent") else 0
+
+    stato = avvisi_di_stato(db, node, adesso)
+    riga = db.query(SystemConfig).filter(SystemConfig.key == _CHIAVE_AVVISI).first()
+    try:
+        inviati = json.loads(riga.value) if riga and riga.value else {}
+    except json.JSONDecodeError:
+        inviati = {}
+    nuovi = []
+    for chiave, tipo, _ds, frase in stato:
+        try:
+            ultimo = datetime.fromisoformat(inviati[chiave]) if chiave in inviati else None
+        except ValueError:
+            ultimo = None
+        if ultimo is None or (adesso - ultimo).total_seconds() >= RIPETI_AVVISO_S[tipo]:
+            nuovi.append((chiave, frase))
+    if nuovi:
+        r = await notification_service.send_job_notification(
+            job_name=f"PBS {node.name}: {nuovi[0][1]}" if len(nuovi) == 1 else f"PBS {node.name}: {len(nuovi)} avvisi sui datastore",
+            status="warning", source=node.name, destination="—",
+            details="\n".join("• " + f for _, f in nuovi), is_scheduled=True, notify_mode="always",
+            job_type="backup", esito_registrato=True)
+        if r.get("sent"):
+            partiti += 1
+            for chiave, _ in nuovi:
+                inviati[chiave] = adesso.isoformat()
+    # Un avviso rientrato si dimentica: se torna, riparte subito.
+    vive = {c for c, *_ in stato}
+    inviati = {c: v for c, v in inviati.items() if c in vive or not c.split(":")[1:2] == [str(node.id)]}
+    if riga is None:
+        riga = SystemConfig(key=_CHIAVE_AVVISI, category="pbs", value_type="json",
+                            description="Avvisi di stato dei PBS già mandati (chiave → quando)")
+        db.add(riga)
+    riga.value = json.dumps(inviati)
+    return partiti
+
+
 async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str, Any]:
     """Un giro su un nodo PBS. Solleva se il PBS non risponde o risponde male."""
     from database import PBSTask  # noqa: PLC0415
@@ -275,8 +383,12 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
 
     adesso = adesso or datetime.utcnow()
     ultimo = db.query(func.max(PBSTask.started_at)).filter(PBSTask.node_id == node.id).scalar()
-    primo_giro = ultimo is None
-    da = (adesso - timedelta(days=PRIMO_GIRO_GIORNI)) if primo_giro else (ultimo - timedelta(seconds=RILETTURA_S))
+    # «Primo giro» = nodo mai letto. Un PBS nuovo, senza task, al secondo giro non lo è più:
+    # i suoi primi backup devono arrivare al collettore.
+    from database import PBSDatastoreStato  # noqa: PLC0415
+    mai_letto = db.query(PBSDatastoreStato).filter_by(node_id=node.id).count() == 0
+    primo_giro = ultimo is None and mai_letto
+    da = (adesso - timedelta(days=PRIMO_GIRO_GIORNI)) if ultimo is None else (ultimo - timedelta(seconds=RILETTURA_S))
     da_epoch = int((da - datetime(1970, 1, 1)).total_seconds())
 
     ok, out, err = await _esegui(node, comando_stato(da_epoch))
@@ -321,6 +433,12 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
         except Exception as e:  # noqa: BLE001 - il log è un di più
             logger.warning(f"PBS {node.name}: log del task non letto: {e}")
     mandati = manda_esiti(node, finiti)
+    scrivi_nel_registro(node, finiti)
+    avvisi = 0
+    try:
+        avvisi = await manda_avvisi(db, node, finiti, adesso)
+    except Exception as e:  # noqa: BLE001 - un avviso non partito non butta via il giro
+        logger.warning(f"PBS {node.name}: avvisi non mandati: {e}")
 
     db.query(PBSTask).filter(PBSTask.node_id == node.id,
                              PBSTask.started_at < adesso - timedelta(days=TASK_GIORNI)).delete()
@@ -330,7 +448,7 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
                                          PBSDatastoreStorico.giorno < limite).delete()
     db.commit()
     return {"datastore": n_ds, "task_letti": len(tasks), "task_nuovi": nuovi,
-            "task_finiti": len(finiti), "esiti_mandati": mandati, "primo_giro": primo_giro}
+            "task_finiti": len(finiti), "esiti_mandati": mandati, "avvisi": avvisi, "primo_giro": primo_giro}
 
 
 _ultimo_giro: Dict[str, Any] = {"quando": None, "nodi": {}}

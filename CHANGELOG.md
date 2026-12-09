@@ -5,6 +5,17 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.31.0] - 2026-12-09
+
+Avvisi sui PBS e righe dei task nel registro, pronte per il syslog remoto.
+
+### Aggiunte
+- **Avvisi sui PBS** sui canali di notifica già configurati (e-mail, webhook, Telegram): task del PBS non riusciti o con avvisi, raccolti in un messaggio solo per giro con le ultime righe del log; datastore sopra l'85%; riempimento stimato entro 60 giorni; garbage collection pianificata ma non finita da più di 3 giorni. Gli avvisi di stato si ripetono dopo 7 giorni (spazio) o un giorno (garbage collection), non a ogni giro, e un avviso non partito si riprova al giro dopo. Partono solo dove la lettura dai PBS è accesa.
+- **Una riga nel registro per ogni task del PBS finito** (riuscito a INFO, avvisi a WARNING, fallito a ERROR con la coda del log): con il syslog remoto acceso arriva a Wazuh insieme al resto del registro.
+
+### Correzioni
+- Un PBS appena aggiunto e ancora senza task restava «al primo giro» finché non ne compariva uno, e i suoi primi backup non andavano al collettore: ora il primo giro è solo quello di un nodo mai letto.
+
 ## [3.30.0] - 2026-12-09
 
 Job, esiti e spazi del PBS dentro il prodotto: lettura in cache, scheda «Stato PBS», esiti al collettore.

@@ -167,3 +167,77 @@ def test_rotte_spenta_di_default_e_solo_admin_la_accende(client, db, admin_user,
     assert elenco["total"] == 1 and "log" not in elenco["items"][0]
     assert client.get(f"/api/pbs/tasks/{elenco['items'][0]['id']}", headers=viewer).json()["log"] == "TASK ERROR"
     assert client.get(f"/api/pbs/storico?node_id={nodo.id}&datastore=Synology", headers=viewer).json() == []
+
+
+def _notifiche(monkeypatch, inviato=True):
+    from services.notification_service import notification_service
+    viste = []
+
+    async def finta(**k):
+        viste.append(k)
+        return {"sent": inviato}
+    monkeypatch.setattr(notification_service, "send_job_notification", finta)
+    return viste
+
+
+def test_avviso_unico_per_i_task_non_riusciti_e_niente_doppio_esito(db, monkeypatch, caplog):
+    nodo = _nodo(db)
+    monkeypatch.setattr("services.esiti_syslog.registra", lambda **k: True)
+    viste = _notifiche(monkeypatch)
+    _finto(monkeypatch, [_task(9, "prunejob", "Synology:p", 1796800000, 1796800006, "OK")])  # il primo giro deve vedere almeno un task
+    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, 0)))
+    assert viste == []                                  # spazio al 57%, gc di oggi: nessun avviso
+    _finto(monkeypatch, [
+        _task(1, "backup", "Synology:vm/666", 1796814002, 1796814082, "backup failed"),
+        _task(2, "backup", "Synology:vm/401", 1796814002, 1796814082, "WARNINGS: 1"),
+        _task(3, "backup", "Synology:vm/422", 1796814002, 1796814082, "OK"),
+        _task(4, "reader", "Synology:vm/422", 1796814002, 1796814003, "connection error"),
+    ])
+    with caplog.at_level("INFO", logger="services.pbs_raccolta"):
+        r = asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, 15)))
+    assert r["avvisi"] == 1 and len(viste) == 1
+    v = viste[0]
+    assert v["status"] == "failed" and "2 task non riusciti" in v["job_name"] and v["esito_registrato"] is True
+    assert "vm/666" in v["details"] and "vm/401" in v["details"] and "vm/422" not in v["details"]
+    livelli = sorted(rec.levelname for rec in caplog.records if "task backup" in rec.getMessage())
+    assert livelli == ["ERROR", "INFO", "WARNING"]      # il reader non compare
+    assert "TASK ERROR: boom" in next(rec.getMessage() for rec in caplog.records if rec.levelname == "ERROR")
+
+
+def test_avvisi_di_stato_una_volta_e_poi_dopo_il_tempo_di_ripetizione(db, monkeypatch):
+    nodo = _nodo(db)
+    monkeypatch.setattr("services.esiti_syslog.registra", lambda **k: True)
+    viste = _notifiche(monkeypatch)
+    _finto(monkeypatch, [])
+    monkeypatch.setattr(pbs_raccolta, "SOGLIA_SPAZIO_PERC", 50)      # il 57% vero diventa «quasi pieno»
+    t0 = datetime(2026, 12, 20, 12, 0)                               # gc del 09/12: ferma da 11 giorni
+    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, t0))
+    assert len(viste) == 1 and "2 avvisi" in viste[0]["job_name"]
+    assert "57%" in viste[0]["details"] and "garbage collection" in viste[0]["details"]
+    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 20, 12, 15)))
+    assert len(viste) == 1                                           # non si ripete a ogni giro
+    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 21, 12, 30)))
+    assert len(viste) == 2 and "garbage collection" in viste[1]["job_name"]   # gc ogni giorno, spazio ogni 7
+
+
+def test_avviso_non_partito_si_riprova_al_giro_dopo(db, monkeypatch):
+    nodo = _nodo(db)
+    monkeypatch.setattr("services.esiti_syslog.registra", lambda **k: True)
+    viste = _notifiche(monkeypatch, inviato=False)
+    _finto(monkeypatch, [])
+    monkeypatch.setattr(pbs_raccolta, "SOGLIA_SPAZIO_PERC", 50)
+    for minuto in (0, 15):
+        asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, minuto)))
+    assert len(viste) == 2
+
+
+def test_pbs_nuovo_senza_task_i_primi_backup_arrivano_al_collettore(db, monkeypatch):
+    nodo = _nodo(db)
+    mandati = []
+    monkeypatch.setattr("services.esiti_syslog.registra", lambda **k: mandati.append(k) or True)
+    _notifiche(monkeypatch)
+    _finto(monkeypatch, [])
+    assert asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, 0)))["primo_giro"]
+    _finto(monkeypatch, [_task(1, "backup", "Synology:vm/100", 1796814002, 1796814082, "OK")])
+    r = asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, 15)))
+    assert not r["primo_giro"] and len(mandati) == 1
