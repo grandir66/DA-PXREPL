@@ -239,7 +239,9 @@ Analisi del 09/12 (sola lettura; codice sulla 3.29.1, sonda dal vivo su PBS-DA `
 - Difetto visto di passaggio, da trattare a parte: `nodes.pbs_password` è in chiaro nel database e passa sulla riga di comando nel ripristino (`recovery_job_helpers.py`).
 
 Piano a tappe e domande: presentati a Riccardo il 09/12 in chat, in attesa del suo sì.
+Aggiunta di Riccardo, 09/12: «anche pensare eventualmente come installare da-repl direttamente sul pbs come modulo». È un'ipotesi da valutare, non una decisione: vantaggi, rischi e domande presentati in chat lo stesso giorno insieme al resto (valutazione a tavolino, nessuna prova d'installazione su un PBS).
 - [ ] Risposte di Riccardo alle domande e sì al piano
+- [ ] T5 (ipotesi, da decidere) — DA-PXREPL installato sul PBS come modulo: prima una prova su un PBS di laboratorio, mai su quello di un cliente
 - [ ] T1 — Raccolta e cache (backend): tabelle nuove, giro periodico, rotte di lettura
 - [ ] T2 — Interfaccia: pagina PBS con datastore, job ed esiti (proposta oggetto per oggetto prima di scriverla)
 - [ ] T3 — Storico e avvisi (spazio che si riempie, job fallito, verify con errori, garbage collection ferma)
