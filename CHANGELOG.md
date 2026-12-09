@@ -5,6 +5,14 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.33.1] - 2026-12-09
+
+### Modifiche
+- **Backup PBS, caselle in testa con i numeri dei PBS** (Riccardo, 09/12: «le KPI completamente insensate»): PBS in linea, spazio usato sul totale dei datastore, backup riusciti e task non riusciti nelle ultime 24 ore, job di backup accesi (di Proxmox e di DA-PXREPL). Prima contavano solo i job di DA-PXREPL ed erano a zero dove i backup li fa Proxmox.
+
+### Correzioni
+- Nella panoramica i pulsanti «Job di backup», «Stato e ripristino» e «Avvisi e registri» ripetevano le schede appena sopra: restano solo «Nuovo backup PBS» e le notifiche.
+
 ## [3.33.0] - 2026-12-09
 
 ### Modifiche

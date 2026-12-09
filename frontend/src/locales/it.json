@@ -1871,6 +1871,16 @@
     "panAvvisiSu": "{n} con avvisi su {tot}",
     "panRiusciti": "{n} riusciti",
     "nessunPbs": "Nessun PBS registrato",
-    "panUltime24": "Task delle ultime 24 ore"
+    "panUltime24": "Task delle ultime 24 ore",
+    "kpiPbs": "PBS in linea",
+    "kpiPbsNota": "sui PBS registrati",
+    "kpiSpazio": "Spazio usato",
+    "kpiBackup": "Backup riusciti",
+    "kpi24": "ultime 24 ore",
+    "kpiRotti": "Task non riusciti",
+    "kpiAvvisi": "ultime 24 ore · {n} con avvisi",
+    "kpiJob": "Job di backup accesi",
+    "kpiJobNota": "{host} di Proxmox · {prodotto} di DA-PXREPL",
+    "kpiLetturaSpenta": "lettura dai PBS spenta"
   }
 }

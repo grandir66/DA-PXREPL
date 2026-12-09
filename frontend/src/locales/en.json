@@ -1871,6 +1871,16 @@
     "panAvvisiSu": "{n} with warnings out of {tot}",
     "panRiusciti": "{n} succeeded",
     "nessunPbs": "No PBS registered",
-    "panUltime24": "Tasks in the last 24 hours"
+    "panUltime24": "Tasks in the last 24 hours",
+    "kpiPbs": "PBS online",
+    "kpiPbsNota": "of the registered PBS",
+    "kpiSpazio": "Space used",
+    "kpiBackup": "Successful backups",
+    "kpi24": "last 24 hours",
+    "kpiRotti": "Failed tasks",
+    "kpiAvvisi": "last 24 hours · {n} with warnings",
+    "kpiJob": "Backup jobs on",
+    "kpiJobNota": "{host} Proxmox · {prodotto} DA-PXREPL",
+    "kpiLetturaSpenta": "reading from the PBS is off"
   }
 }

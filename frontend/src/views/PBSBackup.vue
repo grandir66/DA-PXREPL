@@ -7,25 +7,10 @@
     />
 
     <section class="pbs-stats">
-      <div class="pbs-stat">
-        <span class="pbs-stat-label">{{ t('pbsBackup.jobBackup') }}</span>
-        <span class="pbs-stat-val">{{ stats.total }}</span>
-      </div>
-      <div class="pbs-stat">
-        <span class="pbs-stat-label">{{ t('comune.attivi') }}</span>
-        <span class="pbs-stat-val text-success">{{ stats.active }}</span>
-      </div>
-      <div class="pbs-stat">
-        <span class="pbs-stat-label">{{ t('pbsBackup.pianificati') }}</span>
-        <span class="pbs-stat-val">{{ stats.scheduled }}</span>
-      </div>
-      <div class="pbs-stat">
-        <span class="pbs-stat-label">{{ t('pbsBackup.inCorso') }}</span>
-        <span class="pbs-stat-val text-warning">{{ stats.running }}</span>
-      </div>
-      <div class="pbs-stat">
-        <span class="pbs-stat-label">{{ t('pbsBackup.falliti') }}</span>
-        <span class="pbs-stat-val text-danger">{{ stats.failed }}</span>
+      <div v-for="k in kpi" :key="k.id" class="pbs-stat">
+        <span class="pbs-stat-label">{{ k.etichetta }}</span>
+        <span class="pbs-stat-val"><Icon v-if="k.icona" :name="k.icona" :size="18" /> {{ k.valore }}</span>
+        <span class="pbs-stat-nota">{{ k.nota }}</span>
       </div>
     </section>
 
@@ -42,6 +27,9 @@
         <PBSPanoramica
           class="mb-4"
           :job-prodotto="{ totale: stats.total, attivi: stats.active, falliti: stats.failed }"
+          :stato="statoPbs"
+          :host="jobHost"
+          :carico="caricoPbs"
           @nuovo="openCreateJob"
           @vai="activeTab = $event"
         />
@@ -132,6 +120,8 @@ import JobModal from '../components/jobs/JobModal.vue'
 import PBSJobHost from '../components/pbs/PBSJobHost.vue'
 import PBSPanoramica from '../components/pbs/PBSPanoramica.vue'
 import PBSStatoPanel from '../components/pbs/PBSStatoPanel.vue'
+import pbsStato, { type PBSJobHostRisposta, type PBSStato } from '../services/pbsStato'
+import { numero } from '../utils/formato'
 import backupJobsService, { type BackupJob } from '../services/backupJobs'
 import logsService, { type JobLog } from '../services/logs'
 import { useReplicationStore, type UnifiedJob } from '../stores/replication'
@@ -150,6 +140,56 @@ type TabId = 'overview' | 'jobs' | 'pbs' | 'logs'
 const activeTab = ref<TabId>('overview')
 const stats = ref({ total: 0, active: 0, running: 0, failed: 0, scheduled: 0 })
 const backupJobsRaw = ref<BackupJob[]>([])
+// Caselle in testa: numeri dei PBS, non dei soli job di DA-PXREPL (Riccardo, 09/12: «KPI completamente insensate»).
+const statoPbs = ref<PBSStato | null>(null)
+const jobHost = ref<PBSJobHostRisposta | null>(null)
+const caricoPbs = ref(false)
+
+async function caricaPbs() {
+  caricoPbs.value = true
+  await Promise.all([
+    pbsStato.stato().then(r => { statoPbs.value = r.data }).catch(() => { statoPbs.value = null }),
+    pbsStato.jobHost().then(r => { jobHost.value = r.data }).catch(() => { jobHost.value = null }),
+  ])
+  caricoPbs.value = false
+}
+
+function byteBreve(v: number): string {
+  const unita = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
+  let i = 0, n = v
+  while (n >= 1024 && i < unita.length - 1) { n /= 1024; i++ }
+  return numero(n, { maximumFractionDigits: n >= 100 ? 0 : 1 }) + ' ' + unita[i]
+}
+
+const kpi = computed(() => {
+  const s = statoPbs.value
+  const letto = !!s?.enabled
+  const nodi = s?.nodes || []
+  const ds = s?.datastores || []
+  const usato = ds.reduce((a, d) => a + (d.used || 0), 0)
+  const totale = ds.reduce((a, d) => a + (d.total || 0), 0)
+  let riusciti = 0, rotti = 0, avvisi = 0
+  for (const [tipo, c] of Object.entries(s?.tasks_24h || {})) {
+    if (tipo === 'reader') continue
+    if (tipo === 'backup') riusciti += c.success || 0
+    rotti += c.failed || 0
+    avvisi += c.warning || 0
+  }
+  const host = jobHost.value?.jobs || []
+  const spento = t('pbsStato.kpiLetturaSpenta')
+  return [
+    { id: 'pbs', etichetta: t('pbsStato.kpiPbs'), valore: s ? `${nodi.filter(n => n.is_online).length} / ${nodi.length}` : '—',
+      nota: t('pbsStato.kpiPbsNota'), icona: nodi.some(n => !n.is_online) ? 'alert-triangle' : '' },
+    { id: 'spazio', etichetta: t('pbsStato.kpiSpazio'), valore: letto && totale ? `${numero(usato * 100 / totale, { maximumFractionDigits: 0 })}%` : '—',
+      nota: letto && totale ? `${byteBreve(usato)} / ${byteBreve(totale)}` : spento, icona: letto && totale && usato / totale >= 0.85 ? 'alert-triangle' : '' },
+    { id: 'backup', etichetta: t('pbsStato.kpiBackup'), valore: letto ? String(riusciti) : '—', nota: letto ? t('pbsStato.kpi24') : spento, icona: '' },
+    { id: 'rotti', etichetta: t('pbsStato.kpiRotti'), valore: letto ? String(rotti) : '—',
+      nota: letto ? t('pbsStato.kpiAvvisi', { n: avvisi }) : spento, icona: letto && rotti ? 'x' : '' },
+    { id: 'job', etichetta: t('pbsStato.kpiJob'), valore: String(host.filter(j => j.enabled).length + stats.value.active),
+      nota: t('pbsStato.kpiJobNota', { host: host.filter(j => j.enabled).length, prodotto: stats.value.active }), icona: '' },
+  ]
+})
+
 const loadingJobs = ref(false)
 const logs = ref<JobLog[]>([])
 const loadingLogs = ref(false)
@@ -313,6 +353,7 @@ function statusBadge(s?: string) {
 }
 
 onMounted(async () => {
+  caricaPbs()
   await store.fetchNodes()
   applyRouteQuery()
   await reloadJobs()
@@ -346,10 +387,16 @@ onMounted(async () => {
   color: var(--color-text-secondary);
   text-transform: uppercase;
 }
+.pbs-stat-nota {
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
 .pbs-stat-val {
   font-size: 1.5rem;
   font-weight: 700;
-  font-family: var(--font-mono);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .pbs-tabs {
   display: flex;

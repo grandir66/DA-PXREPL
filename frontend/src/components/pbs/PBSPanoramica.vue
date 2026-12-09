@@ -1,10 +1,7 @@
 <template>
   <div class="pp">
     <div class="pp-comandi">
-      <button class="btn btn-primary" @click="emit('nuovo')"><Icon name="plus" :size="14" /> {{ t('pbsBackup.nuovo') }}</button>
-      <button class="btn btn-secondary" @click="emit('vai', 'jobs')">{{ t('pbsBackup.jobBackup') }}</button>
-      <button class="btn btn-secondary" @click="emit('vai', 'pbs')">{{ t('pbsStato.scheda') }}</button>
-      <button class="btn btn-secondary" @click="emit('vai', 'logs')">{{ t('pbsBackup.tLog') }}</button>
+      <button class="btn btn-primary" @click="emit('nuovo')">{{ t('pbsBackup.nuovo') }}</button>
       <router-link :to="{ name: 'settings' }" class="btn btn-secondary">{{ t('pbsBackup.smtp') }}</router-link>
       <span class="pp-spazio" />
       <span v-if="stato?.last_run?.quando" class="pp-muted">{{ t('pbsStato.aggiornato', { quando: dataOra(stato.last_run.quando) }) }}</span>
@@ -86,17 +83,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
 import LoadingState from '../ui/LoadingState.vue'
 import StatusPill, { type StatusTone } from '../ui/StatusPill.vue'
-import pbsStato, { type EsitoTask, type PBSJobHostRisposta, type PBSStato } from '../../services/pbsStato'
+import { type EsitoTask, type PBSJobHostRisposta, type PBSStato } from '../../services/pbsStato'
 import { dataOra, numero } from '../../utils/formato'
 
 // Riccardo, 09/12: la pagina d'ingresso riporta i dati generali di tutti i PBS registrati
 // (spazio, stato dei job) e i comandi, non solo i pulsanti.
-defineProps<{ jobProdotto: { totale: number; attivi: number; falliti: number } }>()
+const props = defineProps<{
+  jobProdotto: { totale: number; attivi: number; falliti: number }
+  stato: PBSStato | null; host: PBSJobHostRisposta | null; carico: boolean
+}>()
+const stato = computed(() => props.stato)
+const host = computed(() => props.host)
+const carico = computed(() => props.carico)
 const emit = defineEmits<{ (e: 'nuovo'): void; (e: 'vai', scheda: 'jobs' | 'pbs' | 'logs'): void }>()
 const { t } = useI18n()
 
@@ -107,9 +110,6 @@ const TIPI: Record<typeof GRUPPI[number], string[]> = {
 }
 type Conteggi = Record<EsitoTask, number>
 
-const stato = ref<PBSStato | null>(null)
-const host = ref<PBSJobHostRisposta | null>(null)
-const carico = ref(false)
 
 const datastoreDi = (id: number) => (stato.value?.datastores || []).filter(d => d.node_id === id)
 const erroreNodo = (nome: string) => stato.value?.last_run?.nodi?.[nome]?.errore || ''
@@ -148,15 +148,6 @@ function byte(v: number | null | undefined): string {
   return numero(n, { maximumFractionDigits: n >= 100 ? 0 : 1 }) + ' ' + unita[i]
 }
 
-onMounted(async () => {
-  carico.value = true
-  // Due letture indipendenti: se gli host non rispondono, lo stato dei PBS si vede lo stesso.
-  await Promise.all([
-    pbsStato.stato().then(r => { stato.value = r.data }).catch(() => { stato.value = null }),
-    pbsStato.jobHost().then(r => { host.value = r.data }).catch(() => { host.value = null }),
-  ])
-  carico.value = false
-})
 </script>
 
 <style scoped>
