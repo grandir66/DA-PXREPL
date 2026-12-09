@@ -5,6 +5,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.29.1] - 2026-12-09
+
+### Correzioni
+- **Esiti dei lavori: sync dei file, sync NAS e snapshot VM non mandavano l'esito** se il job aveva le notifiche su «mai» (e i successi con «solo errori»): quei tre lavori filtrano per modalità di notifica prima di arrivare al punto che manda l'esito. Ora l'esito al collettore parte sempre, prima dei filtri della mail. Trovato alla prima prova di Riccardo su una sync dei file a DTS.
+- **Il mittente in Graylog era sovrascritto** dalla sorgente del lavoro (a DTS «DTS-PX-UP:ZFS/vm-103-disk-0» al posto di `dapx-repl`): nel JSON i campi si chiamano ora `job_source` e `job_destination`.
+
 ## [3.29.0] - 2026-12-09
 
 L'esito di ogni lavoro, anche riuscito, al collettore dei backup di Domarc.

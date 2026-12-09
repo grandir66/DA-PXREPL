@@ -78,3 +78,26 @@ def test_api_nasce_spenta_e_vuole_codice_cliente(client, auth_headers):
                          "cliente_codice": "01234", "cliente_nome": "Cliente Prova"})
     assert r.status_code == 200 and r.json()["cliente_codice"] == "01234" and r.json()["stato"]["attivo"]
     esiti_syslog.applica({"enabled": False})
+
+
+def test_sync_file_con_notifiche_spente_manda_lo_stesso_l_esito():
+    """3.29.1: la sync dei file filtrava per notify_mode PRIMA di arrivare all'esito; con «never»
+    il successo non partiva (prova di Riccardo a DTS, 09/12)."""
+    from types import SimpleNamespace
+
+    from services.file_replication.file_replication_notifications import notify_file_replication_result
+
+    srv = _ricevitore()
+    try:
+        esiti_syslog.applica(_cfg(srv.getsockname()[1]))
+        job = SimpleNamespace(id=5, name="Documenti → NAS", notify_mode="never", source_paths=["/dati"],
+                              dest_staging_path="/copia", notify_subject=None)
+        ep = SimpleNamespace(name="srv-file")
+        asyncio.run(notify_file_replication_result(job=job, source=ep, dest=SimpleNamespace(name="nas"),
+                                                   status="success", duration=30))
+        d = json.loads(srv.recv(65535).decode().partition(" - ")[2])
+    finally:
+        esiti_syslog.applica({"enabled": False})
+        srv.close()
+    assert (d["job_type"], d["status"], d["job_source"]) == ("file_replication", "success", "srv-file")
+    assert "source" not in d  # il campo «source» di Graylog resta il mittente

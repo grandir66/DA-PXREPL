@@ -20,6 +20,13 @@ async def notify_nas_sync_result(
 ) -> None:
     """Invia notifica secondo job.notify_mode (never|failure|always|daily)."""
     mode = (job.notify_mode or "never").lower()
+    # L'esito al collettore dei backup parte SEMPRE, prima dei filtri della mail (3.29.1)
+    from services import esiti_syslog
+    esiti_syslog.registra(
+        job_name=job.name, status=status, source=source.name, destination=dest.name,
+        duration=duration, error=error, job_id=job.id, is_scheduled=is_scheduled,
+        transferred=(progress or {}).get("transferred_human"), job_type="nas_sync",
+    )
     if mode == "never":
         return
     if mode == "failure" and status != "failed":
@@ -47,6 +54,7 @@ async def notify_nas_sync_result(
             notify_mode=mode,
             transferred=(progress or {}).get("transferred_human"),
             job_type="nas_sync",
+            esito_registrato=True,
             source_node_name=source.name,
             dest_node_name=dest.name,
             notify_subject=job.notify_subject,

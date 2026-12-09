@@ -26,6 +26,13 @@ async def notify_file_replication_result(
     error: str | None = None,
     is_scheduled: bool = False,
 ) -> None:
+    # L'esito al collettore dei backup parte SEMPRE, prima dei filtri della mail (3.29.1)
+    from services import esiti_syslog
+    esiti_syslog.registra(
+        job_name=job.name, status=status, source=source.name, destination=dest.name,
+        duration=duration, error=error, job_id=job.id, is_scheduled=is_scheduled,
+        transferred=report_transferred_human(progress, total_bytes), job_type="file_replication",
+    )
     if job.notify_mode == "never":
         return
     if job.notify_mode == "failure" and status != "failed":
@@ -59,6 +66,7 @@ async def notify_file_replication_result(
             notify_mode=job.notify_mode or "daily",
             transferred=report_transferred_human(progress, total_bytes),
             job_type="file_replication",
+            esito_registrato=True,
             source_node_name=source.name,
             dest_node_name=dest.name,
             notify_subject=job.notify_subject,

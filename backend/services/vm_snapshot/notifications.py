@@ -67,6 +67,14 @@ async def notify_vm_snapshot_result(
     ``partial`` è trattato come esito da segnalare anche in modalità failure.
     """
     mode = (job.notify_mode or "never").lower()
+    # L'esito al collettore dei backup parte SEMPRE, prima dei filtri della mail (3.29.1)
+    from services import esiti_syslog
+    esiti_syslog.registra(
+        job_name=job.name,
+        status="failed" if status == "failed" else ("warning" if status == "partial" else "success"),
+        source=None, destination=f"snapshot {job.label}", duration=duration, error=error,
+        job_id=job.id, is_scheduled=is_scheduled, job_type="vm_snapshot",
+    )
     if mode == "never":
         return
     if mode == "failure" and status == "success":
@@ -94,6 +102,7 @@ async def notify_vm_snapshot_result(
             is_scheduled=is_scheduled,
             notify_mode=mode,
             job_type="vm_snapshot",
+            esito_registrato=True,
             vm_name=vm_name,
             vm_id=vm_id,
             notify_subject=job.notify_subject,

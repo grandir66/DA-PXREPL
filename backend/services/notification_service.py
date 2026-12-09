@@ -116,6 +116,7 @@ class NotificationService:
         vm_name: Optional[str] = None,
         vm_id: Optional[int] = None,
         notify_subject: Optional[str] = None,
+        esito_registrato: bool = False,
     ) -> Dict[str, Any]:
         """
         Invia notifica per un job completato su tutti i canali abilitati.
@@ -141,11 +142,12 @@ class NotificationService:
         # notify_mode: Radar vuole anche i successi che per mail vanno solo nel riepilogo.
         try:
             from services import esiti_syslog
-            esiti_syslog.registra(
-                job_name=job_name, status=status, source=source, destination=destination,
-                duration=duration, error=error, job_id=job_id, is_scheduled=is_scheduled,
-                transferred=transferred, job_type=job_type, vm_name=vm_name, vm_id=vm_id,
-            )
+            if not esito_registrato:
+                esiti_syslog.registra(
+                    job_name=job_name, status=status, source=source, destination=destination,
+                    duration=duration, error=error, job_id=job_id, is_scheduled=is_scheduled,
+                    transferred=transferred, job_type=job_type, vm_name=vm_name, vm_id=vm_id,
+                )
         except Exception as _exc:  # noqa: BLE001 - l'esito non ferma la notifica
             logger.debug(f"esito syslog non registrato: {_exc}")
         # Verifica notify_mode del job.
