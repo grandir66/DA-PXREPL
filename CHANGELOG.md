@@ -5,6 +5,8 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.38.0] - 2026-12-10
+
 ### Aggiunte
 - **Lotti di replica, interfaccia completa**: dal riquadro dei lotti si aggiungono VM a un lotto che c'è («Aggiungi VM»: destinazione, copie e pianificazione restano quelle del lotto, anche lato server), si cambiano nome, copie e pianificazione («Modifica») e si toglie una VM dal lotto lasciando i suoi job (`DELETE /api/replica-lotti/{id}/vm/{gruppo}`). Nell'elenco dei job, sotto il percorso, compare il nome del lotto.
 
