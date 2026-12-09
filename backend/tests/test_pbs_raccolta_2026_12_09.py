@@ -241,3 +241,25 @@ def test_pbs_nuovo_senza_task_i_primi_backup_arrivano_al_collettore(db, monkeypa
     _finto(monkeypatch, [_task(1, "backup", "Synology:vm/100", 1796814002, 1796814082, "OK")])
     r = asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, 15)))
     assert not r["primo_giro"] and len(mandati) == 1
+
+
+def test_il_nome_della_vm_accompagna_sempre_l_id(client, db, admin_user, monkeypatch):
+    """Riccardo, 09/12: «aggiungere sempre una colonna con il nome della vm e non il solo id»."""
+    from database import VirtualMachine
+    nodo = _nodo(db)
+    db.add(VirtualMachine(node_id=nodo.id, vmid=666, name="DA-GRAYLOG"))
+    db.commit()
+    assert pbs_raccolta.vm_del_task("Synology:vm/666/6B1934B5") == 666
+    assert pbs_raccolta.vm_del_task("Synology::ct/124") == 124 and pbs_raccolta.vm_del_task("Synology") is None
+    mandati = []
+    monkeypatch.setattr("services.esiti_syslog.registra", lambda **k: mandati.append(k) or True)
+    viste = _notifiche(monkeypatch)
+    _finto(monkeypatch, [_task(9, "prunejob", "Synology:p", 1796800000, 1796800006, "OK")])
+    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, 0)))
+    _finto(monkeypatch, [_task(1, "backup", "Synology:vm/666", 1796814002, 1796814082, "backup failed")])
+    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, 15)))
+    assert mandati[0]["vm_name"] == "DA-GRAYLOG" and mandati[0]["vm_id"] == 666 and "(DA-GRAYLOG)" in mandati[0]["job_name"]
+    assert "vm/666 (DA-GRAYLOG)" in viste[0]["job_name"]
+    r = client.post("/api/auth/login", json={"username": "admin", "password": "Admin123!"})
+    righe = client.get("/api/pbs/tasks?esito=failed", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
+    assert righe["items"][0]["vm_name"] == "DA-GRAYLOG" and righe["items"][0]["vm_id"] == 666

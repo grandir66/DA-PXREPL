@@ -153,7 +153,7 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th>{{ t('pbsStato.inizio') }}</th><th>{{ t('comune.tipo') }}</th><th>{{ t('pbsStato.oggetto') }}</th>
+              <th>{{ t('pbsStato.inizio') }}</th><th>{{ t('comune.tipo') }}</th><th>{{ t('pbsStato.oggetto') }}</th><th>{{ t('pbsStato.nomeVm') }}</th>
               <th>{{ t('pbsStato.durata') }}</th><th>{{ t('comune.stato') }}</th>
             </tr>
           </thead>
@@ -163,18 +163,19 @@
                 <td>{{ dataOra(k.started_at) }}</td>
                 <td>{{ te(`pbsStato.tipo.${k.worker_type}`) ? t(`pbsStato.tipo.${k.worker_type}`) : k.worker_type }}</td>
                 <td>{{ oggetto(k) }}</td>
+                <td>{{ k.vm_name || (k.vm_id != null ? t('pbsStato.nomeIgnoto') : '—') }}</td>
                 <td>{{ durata(k.duration_s) }}</td>
                 <td><StatusPill v-bind="pillEsito(k.esito)" /></td>
               </tr>
               <tr v-if="aperto === k.id">
-                <td colspan="5">
+                <td colspan="6">
                   <p class="ps-stato-testo">{{ k.status }}</p>
                   <pre v-if="logAperto" class="ps-log">{{ logAperto }}</pre>
                   <p v-else class="muted">{{ t('pbsStato.senzaLog') }}</p>
                 </td>
               </tr>
             </template>
-            <tr v-if="!task.length"><td colspan="5" class="empty-state-cell">{{ t('pbsStato.nessunTask') }}</td></tr>
+            <tr v-if="!task.length"><td colspan="6" class="empty-state-cell">{{ t('pbsStato.nessunTask') }}</td></tr>
           </tbody>
         </table>
         <div v-if="totaleTask > PAGINA" class="ps-pagine">

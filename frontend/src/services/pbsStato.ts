@@ -43,6 +43,8 @@ export interface PBSTask {
   node_name: string
   worker_type: string
   worker_id: string | null
+  vm_id: number | null
+  vm_name: string | null
   datastore: string | null
   started_at: string
   ended_at: string | null

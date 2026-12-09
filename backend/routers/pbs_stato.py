@@ -27,8 +27,11 @@ def _nodi(db: Session, user: User) -> Dict[int, Node]:
     return {n.id: n for n in nodi if check_node_access(user, n)}
 
 
-def _task(t: PBSTask, nodi: Dict[int, Node], con_log: bool = False) -> Dict[str, Any]:
+def _task(t: PBSTask, nodi: Dict[int, Node], con_log: bool = False,
+          nomi: Optional[Dict[int, str]] = None) -> Dict[str, Any]:
+    vmid = pbs_raccolta.vm_del_task(t.worker_id)
     d = {
+        "vm_id": vmid, "vm_name": (nomi or {}).get(vmid) if vmid is not None else None,
         "id": t.id, "node_id": t.node_id, "node_name": nodi[t.node_id].name, "upid": t.upid,
         "worker_type": t.worker_type, "worker_id": t.worker_id, "datastore": t.datastore,
         "user": t.utente, "started_at": _iso(t.started_at), "ended_at": _iso(t.ended_at),
@@ -103,7 +106,8 @@ async def tasks(
         q = q.filter(PBSTask.datastore == datastore)
     totale = q.count()
     righe = q.order_by(PBSTask.started_at.desc(), PBSTask.id.desc()).offset(offset).limit(limit).all()
-    return {"total": totale, "items": [_task(t, nodi) for t in righe]}
+    nomi = pbs_raccolta.nomi_vm(db)
+    return {"total": totale, "items": [_task(t, nodi, nomi=nomi) for t in righe]}
 
 
 @router.get("/tasks/{task_id}")
@@ -112,7 +116,7 @@ async def task(task_id: int, user: User = Depends(get_current_user), db: Session
     t = db.query(PBSTask).filter(PBSTask.id == task_id).first()
     if not t or t.node_id not in nodi:
         raise HTTPException(status_code=404, detail="Task non trovato")
-    return _task(t, nodi, con_log=True)
+    return _task(t, nodi, con_log=True, nomi=pbs_raccolta.nomi_vm(db))
 
 
 @router.get("/storico")

@@ -96,6 +96,29 @@ def datastore_del_task(task: Dict[str, Any]) -> Optional[str]:
     return testa or None
 
 
+_VM = re.compile(r"(?:^|:)(vm|ct)/(\d+)")
+
+
+def vm_del_task(worker_id: Optional[str]) -> Optional[int]:
+    """L'id della VM (o del container) di cui parla il task: «Synology:vm/422/…» → 422."""
+    m = _VM.search(worker_id or "")
+    return int(m.group(2)) if m else None
+
+
+def nomi_vm(db) -> Dict[int, str]:
+    """id → nome, dalla cache delle VM dei nodi (Riccardo, 09/12: mai il solo id)."""
+    from database import VirtualMachine  # noqa: PLC0415
+    return {vmid: nome for vmid, nome in db.query(VirtualMachine.vmid, VirtualMachine.name).all() if nome}
+
+
+def oggetto_con_nome(worker_id: Optional[str], nomi: Optional[Dict[int, str]]) -> str:
+    """«vm/422 (DA-SNS)»: l'oggetto del task col nome della VM accanto, se lo si conosce."""
+    testo = worker_id or ""
+    vmid = vm_del_task(testo)
+    nome = (nomi or {}).get(vmid) if vmid is not None else None
+    return f"{testo} ({nome})" if nome else testo
+
+
 def _data(epoch: Any) -> Optional[datetime]:
     try:
         return datetime.utcfromtimestamp(int(epoch)) if epoch else None
@@ -245,7 +268,7 @@ def _da_mandare(task) -> bool:
     return task.esito in ("warning", "failed") or task.worker_type in TIPI_RIUSCITI_AL_COLLETTORE
 
 
-def manda_esiti(node, finiti: List[Any]) -> int:
+def manda_esiti(node, finiti: List[Any], nomi: Optional[Dict[int, str]] = None) -> int:
     """Passa gli esiti al collettore dei backup (stesso canale e formato della 3.29.0)."""
     from services import esiti_syslog  # noqa: PLC0415
 
@@ -259,7 +282,8 @@ def manda_esiti(node, finiti: List[Any]) -> int:
             if t.esito != "success":
                 errore = (t.status or "") + (("\n" + t.log_coda) if t.log_coda else "")
             if esiti_syslog.registra(
-                    job_name=f"PBS {node.name}: {t.worker_type} {t.worker_id or ''}".strip(),
+                    job_name=f"PBS {node.name}: {t.worker_type} {oggetto_con_nome(t.worker_id, nomi)}".strip(),
+                    vm_id=vm_del_task(t.worker_id), vm_name=(nomi or {}).get(vm_del_task(t.worker_id)),
                     status=t.esito, job_type=f"pbs-{t.worker_type}", job_id=t.id,
                     duration=durata, ended_at=t.ended_at, source=node.name,
                     destination=t.datastore, error=errore, is_scheduled=True):
@@ -275,7 +299,7 @@ RIPETI_AVVISO_S = {"spazio": 7 * 86400, "pieno": 7 * 86400, "gc": 86400}
 _CHIAVE_AVVISI = "pbs_avvisi_inviati"
 
 
-def scrivi_nel_registro(node, finiti: List[Any]) -> None:
+def scrivi_nel_registro(node, finiti: List[Any], nomi: Optional[Dict[int, str]] = None) -> None:
     """Una riga per task finito nel registro dell'app: col syslog remoto acceso arriva a Wazuh.
 
     Riusciti a INFO, avvisi a WARNING, falliti a ERROR con le ultime righe del log del PBS.
@@ -284,7 +308,7 @@ def scrivi_nel_registro(node, finiti: List[Any]) -> None:
         if not _da_mandare(t):
             continue
         durata = int((t.ended_at - t.started_at).total_seconds()) if t.ended_at else 0
-        testa = f"PBS {node.name}: task {t.worker_type} {t.worker_id or ''} — {t.status} ({durata} s)"
+        testa = f"PBS {node.name}: task {t.worker_type} {oggetto_con_nome(t.worker_id, nomi)} — {t.status} ({durata} s)"
         if t.esito == "success":
             logger.info(testa)
         else:
@@ -312,7 +336,8 @@ def avvisi_di_stato(db, node, adesso: datetime) -> List[Tuple[str, str, str, str
     return out
 
 
-async def manda_avvisi(db, node, finiti: List[Any], adesso: datetime) -> int:
+async def manda_avvisi(db, node, finiti: List[Any], adesso: datetime,
+                       nomi: Optional[Dict[int, str]] = None) -> int:
     """Avvisi sui canali di notifica del prodotto. Torna quanti ne sono partiti.
 
     I task non riusciti di un giro vanno in un messaggio solo; gli avvisi di stato si ripetono
@@ -327,14 +352,14 @@ async def manda_avvisi(db, node, finiti: List[Any], adesso: datetime) -> int:
         falliti = sum(1 for t in rotti if t.esito == "failed")
         righe = []
         for t in rotti[:20]:
-            righe.append(f"• {t.worker_type} {t.worker_id or ''} — {t.status}")
+            righe.append(f"• {t.worker_type} {oggetto_con_nome(t.worker_id, nomi)} — {t.status}")
             if t.log_coda:
                 righe.extend("    " + r for r in t.log_coda.splitlines()[-5:])
         if len(rotti) > 20:
             righe.append(f"… e altri {len(rotti) - 20}")
         r = await notification_service.send_job_notification(
             job_name=f"PBS {node.name}: {len(rotti)} task non riusciti" if len(rotti) > 1
-            else f"PBS {node.name}: {rotti[0].worker_type} {rotti[0].worker_id or ''} non riuscito",
+            else f"PBS {node.name}: {rotti[0].worker_type} {oggetto_con_nome(rotti[0].worker_id, nomi)} non riuscito",
             status="failed" if falliti else "warning", source=node.name,
             destination=", ".join(sorted({t.datastore for t in rotti if t.datastore})) or "—",
             details="\n".join(righe), is_scheduled=True, notify_mode="always", job_type="backup",
@@ -432,11 +457,12 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
             letti += 1
         except Exception as e:  # noqa: BLE001 - il log è un di più
             logger.warning(f"PBS {node.name}: log del task non letto: {e}")
-    mandati = manda_esiti(node, finiti)
-    scrivi_nel_registro(node, finiti)
+    nomi = nomi_vm(db) if finiti else {}
+    mandati = manda_esiti(node, finiti, nomi)
+    scrivi_nel_registro(node, finiti, nomi)
     avvisi = 0
     try:
-        avvisi = await manda_avvisi(db, node, finiti, adesso)
+        avvisi = await manda_avvisi(db, node, finiti, adesso, nomi)
     except Exception as e:  # noqa: BLE001 - un avviso non partito non butta via il giro
         logger.warning(f"PBS {node.name}: avvisi non mandati: {e}")
 

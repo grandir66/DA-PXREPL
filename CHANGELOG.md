@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.31.1] - 2026-12-09
+
+### Modifiche
+- **Stato PBS: il nome della VM accanto all'id.** Nell'elenco dei task c'è la colonna «Nome VM»; lo stesso nome compare negli avvisi, nelle righe del registro e negli esiti verso il collettore (`vm_name`, `vm_id`). Riccardo, 09/12: «aggiungere sempre una colonna con il nome della vm e non il solo id». Il nome viene dalla cache delle VM dei nodi: per una VM che non esiste più su nessun nodo si legge «nome non noto».
+
 ## [3.31.0] - 2026-12-09
 
 Avvisi sui PBS e righe dei task nel registro, pronte per il syslog remoto.
