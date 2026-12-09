@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.38.1] - 2026-12-10
+
+### Correzioni
+- **Backup PBS, «Backup trovati» non si apriva**: la scheda aspettava il PBS a ogni apertura, e a Domarc il PBS ha impiegato 75 secondi a elencare i backup dalla sua API più 56 dal nodo. Ora il server dà subito l'ultimo elenco letto (tenuto anche su disco, in `pbs_inventario_cache.json` accanto al database, così sopravvive al riavvio) e lo rilegge dietro le quinte; la scheda scrive quando è stato letto e, mentre rilegge, lo dice e si aggiorna da sola. Solo la prima lettura in assoluto resta in attesa (`backend/services/pbs_service.py`, `frontend/src/components/pbs/PBSInventoryPanel.vue`).
+
 ## [3.38.0] - 2026-12-10
 
 ### Aggiunte

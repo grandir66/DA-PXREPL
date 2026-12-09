@@ -4,6 +4,7 @@ Permette backup e restore di VM attraverso PBS per replica di filesystem non sup
 """
 
 import asyncio
+import os
 from typing import Optional, Dict, List, Tuple, Any
 import logging
 import json
@@ -28,6 +29,39 @@ INVENTORY_CACHE_TTL_SEC = 300
 INVENTORY_MIN_REFRESH_SEC = 60
 INVENTORY_PVESH_TIMEOUT_SEC = 45
 _INVENTORY_LOCKS: Dict[str, asyncio.Lock] = {}
+_INVENTORY_IN_CORSO: set = set()
+_INVENTORY_TASKS: set = set()
+_INVENTORY_DISCO_LETTO = False
+
+
+def _file_inventario() -> str:
+    from database import get_default_db_path
+    return os.path.join(os.path.dirname(get_default_db_path()), "pbs_inventario_cache.json")
+
+
+def _carica_da_disco() -> None:
+    global _INVENTORY_DISCO_LETTO
+    if _INVENTORY_DISCO_LETTO:
+        return
+    _INVENTORY_DISCO_LETTO = True
+    try:
+        with open(_file_inventario(), encoding="utf-8") as f:
+            for k, (ts, entries) in json.load(f).items():
+                _INVENTORY_CACHE.setdefault(k, (float(ts), entries))
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        logger.warning("Inventario PBS: copia su disco non leggibile: %s", e)
+
+
+def _salva_su_disco() -> None:
+    try:
+        percorso = _file_inventario()
+        with open(percorso + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({k: [ts, e] for k, (ts, e) in _INVENTORY_CACHE.items()}, f)
+        os.replace(percorso + ".tmp", percorso)
+    except Exception as e:
+        logger.warning("Inventario PBS: copia su disco non scritta: %s", e)
 
 
 def inventory_cache_key(
@@ -497,33 +531,67 @@ class PBSService:
             getattr(pve_node, "id", None) if pve_node else None,
             pbs_storage,
         )
-        def _dalla_cache() -> Optional[List[Dict]]:
-            if key not in _INVENTORY_CACHE:
-                return None
-            ts, cached = _INVENTORY_CACHE[key]
-            eta = time.time() - ts
-            if eta < (INVENTORY_MIN_REFRESH_SEC if force_refresh else INVENTORY_CACHE_TTL_SEC):
-                return filter_inventory_by_vmid(cached, vm_id) if vm_id is not None else cached
-            return None
+        # 10/12/2026: a Domarc il PBS ha impiegato 75 s a elencare i backup dalla sua API e
+        # altri 56 s da pvesh. Nessuna pagina può aspettarlo: si serve subito l'ultimo elenco
+        # salvato (anche su disco, sopravvive al riavvio) e lo si rilegge dietro le quinte.
+        _carica_da_disco()
+        ha = _INVENTORY_CACHE.get(key)
+        if ha is not None:
+            eta = time.time() - ha[0]
+            if eta >= (INVENTORY_MIN_REFRESH_SEC if force_refresh else INVENTORY_CACHE_TTL_SEC):
+                self._rileggi_in_fondo(key, pbs_node, datastore, pve_node, pbs_storage)
+            return filter_inventory_by_vmid(ha[1], vm_id) if vm_id is not None else ha[1]
+        # mai letto: la prima volta si aspetta, tutti la stessa lettura
+        await self._rileggi(key, pbs_node, datastore, pve_node, pbs_storage)
+        entries = _INVENTORY_CACHE[key][1]
+        return filter_inventory_by_vmid(entries, vm_id) if vm_id is not None else entries
 
-        entries = _dalla_cache()
-        if entries is not None:
-            return entries
-        if vm_id is not None:
-            return await self.list_inventory_backups(
-                pbs_node=pbs_node, datastore=datastore, vm_id=vm_id,
-                pve_node=pve_node, pbs_storage=pbs_storage,
-            )
+    async def _rileggi(self, key: str, pbs_node: Any, datastore: str, pve_node: Any, pbs_storage: Optional[str]) -> None:
+        inizio = time.time()
         async with _INVENTORY_LOCKS.setdefault(key, asyncio.Lock()):
-            entries = _dalla_cache()          # l'ha appena letta la richiesta davanti
-            if entries is not None:
-                return entries
-            entries = await self.list_inventory_backups(
-                pbs_node=pbs_node, datastore=datastore, vm_id=None,
-                pve_node=pve_node, pbs_storage=pbs_storage,
-            )
-            _INVENTORY_CACHE[key] = (time.time(), entries)
-            return entries
+            if key in _INVENTORY_CACHE and _INVENTORY_CACHE[key][0] >= inizio:
+                return                      # l'ha appena riletta la richiesta davanti
+            _INVENTORY_IN_CORSO.add(key)
+            try:
+                entries = await self.list_inventory_backups(
+                    pbs_node=pbs_node, datastore=datastore, vm_id=None,
+                    pve_node=pve_node, pbs_storage=pbs_storage,
+                )
+                if entries or key not in _INVENTORY_CACHE:   # una lettura vuota non cancella l'elenco buono
+                    _INVENTORY_CACHE[key] = (time.time(), entries)
+                    _salva_su_disco()
+                logger.info("Inventario PBS %s: %s backup letti in %.0f s", key, len(entries), time.time() - inizio)
+            finally:
+                _INVENTORY_IN_CORSO.discard(key)
+
+    def _rileggi_in_fondo(self, key: str, pbs_node: Any, datastore: str, pve_node: Any, pbs_storage: Optional[str]) -> None:
+        if key in _INVENTORY_IN_CORSO:
+            return
+        _INVENTORY_IN_CORSO.add(key)
+        # copia dei soli campi che servono: la sessione del database si chiude con la richiesta
+        from types import SimpleNamespace
+        campi_pbs = ("id", "name", "hostname", "pbs_username", "pbs_password", "pbs_fingerprint")
+        campi_pve = ("id", "name", "hostname", "ssh_port", "ssh_user", "ssh_key_path")
+        p = SimpleNamespace(**{c: getattr(pbs_node, c, None) for c in campi_pbs})
+        v = SimpleNamespace(**{c: getattr(pve_node, c, None) for c in campi_pve}) if pve_node else None
+
+        async def _giro():
+            try:
+                await self._rileggi(key, p, datastore, v, pbs_storage)
+            except Exception as e:
+                logger.warning("Inventario PBS %s: rilettura non riuscita: %s", key, e)
+            finally:
+                _INVENTORY_IN_CORSO.discard(key)
+
+        t = asyncio.create_task(_giro())
+        _INVENTORY_TASKS.add(t)
+        t.add_done_callback(_INVENTORY_TASKS.discard)
+
+    def inventory_info(self, pbs_node: Any, datastore: str, pve_node: Any = None, pbs_storage: Optional[str] = None) -> Dict[str, Any]:
+        """Quando è stato letto l'elenco servito e se lo si sta rileggendo."""
+        key = inventory_cache_key(int(pbs_node.id), datastore, getattr(pve_node, "id", None) if pve_node else None, pbs_storage)
+        ha = _INVENTORY_CACHE.get(key)
+        return {"letto_il": int(ha[0]) if ha else None, "in_aggiornamento": key in _INVENTORY_IN_CORSO}
 
     async def list_inventory_vm_summaries(
         self,

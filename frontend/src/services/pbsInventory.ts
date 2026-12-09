@@ -26,6 +26,9 @@ export interface PBSVmListResponse {
   vms: PBSVmSummary[]
   vm_count: number
   total_versions: number
+  /** quando è stato letto dal PBS l'elenco servito (secondi) */
+  letto_il?: number | null
+  in_aggiornamento?: boolean
 }
 
 export interface PBSVmVersionsResponse {

@@ -1347,7 +1347,9 @@
     "segnStorage": "es. PBS-BACK",
     "titoloRipristino": "Ripristino da PBS — {nome}",
     "confRipristino": "Avviare il ripristino di {nome}?",
-    "confRipristinoDel": "Avviare il ripristino di {nome} del {quando}?"
+    "confRipristinoDel": "Avviare il ripristino di {nome} del {quando}?",
+    "elencoDelle": "Elenco letto dal PBS il {quando}.",
+    "staRileggendo": "sto rileggendo dal PBS, può volerci qualche minuto"
   },
   "pbsBackup": {
     "sottotitolo": "Protezione delle VM su Proxmox Backup Server: job pianificati, inventario e ripristino",

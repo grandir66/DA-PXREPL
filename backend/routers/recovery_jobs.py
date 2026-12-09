@@ -360,6 +360,7 @@ async def list_pbs_backup_vms(
         "vms": vms,
         "vm_count": len(vms),
         "total_versions": total_versions,
+        **pbs_service.inventory_info(node, ds, pve_node, storage_name),
     }
 
 

@@ -46,7 +46,7 @@
         </div>
         <div class="form-group filter-actions">
           <label>&nbsp;</label>
-          <button class="btn btn-primary" :disabled="!filters.pbsNodeId || loading" @click="loadBackups">
+          <button class="btn btn-primary" :disabled="!filters.pbsNodeId || loading" @click="loadBackups()">
             {{ loading ? t('comune.caricamento') : t('pbs.aggiornaElenco') }}
           </button>
         </div>
@@ -65,6 +65,10 @@
         <div v-if="!filters.pbsNodeId" class="empty-state">{{ t('pbsInv.pSelNodo') }}</div>
         <div v-else-if="loading" class="empty-state">{{ t('comune.caricamento') }}</div>
         <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
+        <p v-if="lettoIl" class="text-secondary text-sm">
+          {{ t('pbs.elencoDelle', { quando: formatBackupTime(lettoIl) }) }}
+          <strong v-if="inAggiornamento"> ↻ {{ t('pbs.staRileggendo') }}</strong>
+        </p>
         <div v-else-if="vmSummaries.length === 0" class="empty-state">{{ t('pbsInv.pNessuno') }}</div>
         <template v-else>
           <div class="mb-4">
@@ -164,7 +168,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import StatusPill, { type StatusTone } from '../ui/StatusPill.vue'
 import pbsStato, { type EsitoTask } from '../../services/pbsStato'
 import Icon from '../ui/Icon.vue'
@@ -205,6 +209,9 @@ const vmVersionsErrors = ref<Record<number, string>>({})
 const loadingVmids = ref<Set<number>>(new Set())
 const totalVersions = ref(0)
 const datastoreLabel = ref('')
+const lettoIl = ref<number | null>(null)
+const inAggiornamento = ref(false)
+let ritenta: ReturnType<typeof setTimeout> | null = null
 const loading = ref(false)
 const error = ref('')
 const search = ref('')
@@ -316,25 +323,32 @@ async function loadVmVersions(vmid: number) {
   }
 }
 
-async function loadBackups() {
+/** Il PBS può metterci minuti: il server dà subito l'ultimo elenco salvato e lo rilegge
+ *  dietro le quinte; finché rilegge, si richiede ogni 15 secondi senza toccare la vista. */
+async function loadBackups(silenzioso = false) {
   if (!filters.pbsNodeId) return
-  loading.value = true
-  error.value = ''
+  if (ritenta) { clearTimeout(ritenta); ritenta = null }
+  if (!silenzioso) { loading.value = true; error.value = '' }
   try {
-    const res = await pbsInventoryService.listVmSummaries(filters.pbsNodeId, inventoryParams(true))
+    const res = await pbsInventoryService.listVmSummaries(filters.pbsNodeId, inventoryParams(!silenzioso))
     vmSummaries.value = res.data.vms || []
     totalVersions.value = res.data.total_versions || 0
     datastoreLabel.value = res.data.datastore || filters.datastore || ''
-    vmVersions.value = {}
-    expandedVmids.value = new Set()
-    loadStatoVm()
+    lettoIl.value = res.data.letto_il ?? null
+    inAggiornamento.value = !!res.data.in_aggiornamento
+    if (!silenzioso) {
+      vmVersions.value = {}
+      expandedVmids.value = new Set()
+      loadStatoVm()
+    }
+    if (inAggiornamento.value) ritenta = setTimeout(() => loadBackups(true), 15000)
   } catch (e) {
-    error.value = errorMessage(e)
-    vmSummaries.value = []
+    if (!silenzioso) { error.value = errorMessage(e); vmSummaries.value = [] }
   } finally {
-    loading.value = false
+    if (!silenzioso) loading.value = false
   }
 }
+onBeforeUnmount(() => { if (ritenta) clearTimeout(ritenta) })
 
 function backupId(b: PBSBackupEntry) {
   return b.restore_path || b.backup_id || b['backup-id'] || b.volid || ''
