@@ -5,6 +5,8 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.35.0] - 2026-12-09
+
 ### Aggiunte
 - **«Riporta la replica a qui»** nel pannello «Copie sulla destinazione»: riporta tutti i dischi della replica a una copia (`zfs rollback -r`). Prima una prova a vuoto elenca coi nomi gli snapshot che si perdono, poi serve la conferma scritta `RIPORTA`. Rifiuta se la replica è accesa, se c'è una corsa o un ritorno all'originale aperto, se uno snapshot più recente ha un clone (una VM di prova). I job di replica della VM vengono spenti e segnati «replica completa richiesta»: la corsa successiva rifarebbe la destinazione da zero, cancellando la copia a cui si è tornati (`POST /api/sync-jobs/{id}/copie/riporta`, `backend/services/copie_replica.py`, `frontend/src/components/jobs/CopieDestinazione.vue`).
 
