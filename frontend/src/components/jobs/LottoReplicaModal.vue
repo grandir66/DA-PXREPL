@@ -100,7 +100,7 @@
         </tbody>
       </table>
       <p v-if="righe.length" class="lr-somma">
-        {{ t('lotto.somma', { vm: righe.length, dischi: totaleDischi, spazio: dimensione(totaleSpazio) }) }}
+        {{ t('lotto.somma', { vm: righe.length, dischi: totaleDischi, spazio: dimensione(totaleSpazio), dove: `${nomeDest} · ${[f.dest_pool, f.dest_subfolder].filter(Boolean).join('/')}` }) }}
         <strong v-if="bloccate"> ✖ {{ t('lotto.bloccate', { n: bloccate }) }}</strong>
       </p>
     </section>
@@ -324,6 +324,9 @@ watch(() => props.visible, v => {
 .lr-tabella { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.82rem; }
 .lr-tabella th, .lr-tabella td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--color-border); vertical-align: top; }
 .lr-id { width: 110px; }
+.lr-tabella th:nth-child(5), .lr-tabella td:nth-child(5) { width: 30%; }
+.lr-tabella td:nth-child(5) .form-input { width: 100%; min-width: 220px; }
+.lr-tabella td:nth-child(2), .lr-tabella td:nth-child(3) { white-space: nowrap; }
 .lr-bloccata td:first-child { border-left: 4px solid currentColor; }
 .lr-problema { font-weight: 700; }
 .lr-avviso { font-style: italic; }

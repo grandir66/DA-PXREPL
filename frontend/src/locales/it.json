@@ -1970,7 +1970,7 @@
     "colEsito": "Controllo",
     "aPosto": "a posto",
     "togli": "Togli dal lotto",
-    "somma": "{vm} VM, {dischi} dischi, {spazio} da copiare la prima volta",
+    "somma": "{vm} VM, {dischi} dischi, {spazio} da copiare la prima volta su {dove}",
     "bloccate": "{n} VM con un problema: correggere o togliere",
     "crea": "Crea il lotto ({n} VM)",
     "creato": "Lotto creato: {n} VM",

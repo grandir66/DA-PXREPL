@@ -1970,7 +1970,7 @@
     "colEsito": "Check",
     "aPosto": "ok",
     "togli": "Remove from batch",
-    "somma": "{vm} VMs, {dischi} disks, {spazio} to copy the first time",
+    "somma": "{vm} VMs, {dischi} disks, {spazio} to copy the first time to {dove}",
     "bloccate": "{n} VMs with a problem: fix or remove",
     "crea": "Create batch ({n} VMs)",
     "creato": "Batch created: {n} VMs",
