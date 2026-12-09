@@ -62,13 +62,13 @@
         <span class="badge badge-purple">{{ t('pbs.vmDate', { vm: filteredVmSummaries.length, date: totalVersions }) }}</span>
       </div>
       <div class="card-body">
-        <div v-if="!filters.pbsNodeId" class="empty-state">{{ t('pbsInv.pSelNodo') }}</div>
-        <div v-else-if="loading" class="empty-state">{{ t('comune.caricamento') }}</div>
-        <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
         <p v-if="lettoIl" class="text-secondary text-sm">
           {{ t('pbs.elencoDelle', { quando: formatBackupTime(lettoIl) }) }}
           <strong v-if="inAggiornamento"> ↻ {{ t('pbs.staRileggendo') }}</strong>
         </p>
+        <div v-if="!filters.pbsNodeId" class="empty-state">{{ t('pbsInv.pSelNodo') }}</div>
+        <div v-else-if="loading" class="empty-state">{{ t('comune.caricamento') }}</div>
+        <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
         <div v-else-if="vmSummaries.length === 0" class="empty-state">{{ t('pbsInv.pNessuno') }}</div>
         <template v-else>
           <div class="mb-4">

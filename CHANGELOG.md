@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.38.2] - 2026-12-10
+
+### Correzioni
+- **Backup PBS, elenco delle VM sparito con la 3.38.1**: la riga con l'ora dell'elenco era finita in mezzo alla catena che decide cosa mostrare, e le righe delle VM non comparivano più (restava solo «113 VM»). Spostata sopra (`frontend/src/components/pbs/PBSInventoryPanel.vue`).
+
 ## [3.38.1] - 2026-12-10
 
 ### Correzioni
