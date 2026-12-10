@@ -473,3 +473,16 @@ Riccardo, 10/12: «Quanto spazio avevi dato a RustFS? Ho l'impressione che potre
 - Proposta come sessione a parte (scheda «Progetto RustFS distribuito e immutabile fra i siti»): parte solo se la avvia Riccardo.
 - Il RustFS di prova dentro l'LXC 332 non è la base di questo lavoro: va tolto dall'appliance.
 
+## 2026-12-10 — Server da-rustfs su DA-PX-04
+
+Riccardo, 10/12: «installiamo un server da-rustfs sul nodo px-04 e diamogli 200GB di spazio e registralo in da-repl».
+
+- [x] LXC **333 `da-rustfs`** su DA-PX-04 (Debian 12, non privilegiato, 2 core, 2 GB, avvio automatico, `vmbr_int` VLAN 4): disco di sistema 8 GB, disco dati **200 GB** a parte montato in `/srv/rustfs` (pool `zfs`). Il disco pieno ferma RustFS, non l'appliance.
+- [x] RustFS 1.0.7 (lo stesso programma della prova, copiato dall'LXC 332) come servizio systemd `rustfs`, utente `rustfs`, API sulla 9000, console sulla 9001, dati in `/srv/rustfs/dati`. Chiavi generate sul posto in `/etc/rustfs/rustfs.env` (640, mai stampate).
+- [x] Bucket `da-repl` creato con versioni e blocco degli oggetti accesi; in DA-PXREPL di Domarc endpoint id 5 «DA-RUSTFS» (destinazione S3, 192.168.4.197:9000, http), «Prova» riuscita.
+- [ ] **Indirizzo preso dal DHCP (192.168.4.197)**: va fissato (prenotazione o indirizzo statico), altrimenti l'endpoint si perde se cambia.
+- [ ] Durata del blocco e scadenza delle versioni vecchie non impostate: le decide Riccardo (dalla scheda dell'endpoint).
+- [ ] Chiavi da mettere in `domarc.kdbx` (voce `app/da-rustfs/…`): lo fa Riccardo, oggi stanno solo sull'LXC 333 e cifrate nel database di DA-PXREPL.
+- [ ] Traffico in chiaro (http) e console 9001 aperta sulla VLAN 4: da decidere se mettere TLS e chiudere la console.
+- [ ] Nessun job punta ancora a «DA-RUSTFS»: il job «test» resta spento e punta al RustFS di prova. RustFS di prova (18 GB nell'LXC 332) ancora da togliere.
+
