@@ -55,6 +55,7 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
   il bucket: da decidere con Riccardo se rifarlo prima di creare i job. A DTS nessun job verso S3 ancora.
 - [x] 3.39.6 (10/12, Riccardo: «aggiungi la voce NAS→S3 nel menu Nuovo job»): voce a sé, wizard con solo i bucket.
 - [x] **DTS alla 3.39.6 dal 10/12** (Riccardo: «Sì, aggiorna DTS»): snapshot `pre-pxrepl-3396-20261210` dell'LXC 124 su DTS-PX-04, nessuna corsa in piedi, health healthy, nessun errore.
+- [x] 10/12 (Riccardo: «togli gli snapshot vecchi dell'LXC 124»): tolti da DTS-PX-04 `pre-pxrepl-3285-20261126`, `-3300-`, `-3320-` e `-3330-20261209`. Restano i due di oggi, `pre-pxrepl-3395-20261210` e `pre-pxrepl-3396-20261210`.
 - [-] Nel menu «Nuovo job» la copia verso S3 si fa dalla voce NAS→NAS (poi la riga dice «NAS→S3»): poco
   chiaro, Riccardo ha chiesto quale tipo usare. Da valutare una voce «NAS→S3» a sé.
 - [ ] Da decidere: i bucket li crea il prodotto (col blocco acceso) o Riccardo dal fornitore.
