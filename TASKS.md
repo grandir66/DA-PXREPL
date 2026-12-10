@@ -1,6 +1,24 @@
 # TASKS — DA-PXREPL
 
 
+## 2026-12-10 — Copia dei file dei NAS verso uno storage S3 (valutazione, niente codice)
+
+Riccardo, 10/12: valutare replica/backup dei file oggi in sync fra due NAS verso uno storage
+esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con la nostra interfaccia sopra.
+
+- [x] Valutati restic, Kopia, rustic, Duplicati, Borg, Plakar, rclone, e gli strumenti dei NAS (HBS 3, Hyper Backup).
+- Proposta (da approvare): tappa 1 `rclone` NAS→S3 con versioni del bucket e Object Lock
+  (`--s3-object-lock-mode`, `--s3-object-lock-retain-until-date`; ripristino a una data con
+  `--s3-version-at`): riusa `backend/services/nas_sync/engine_rclone.py`, serve solo l'endpoint di tipo S3.
+  Tappa 2, solo se servono deduplica e cifratura: Kopia come secondo motore (Object Lock nativo,
+  `--retention-mode COMPLIANCE` + `kopia maintenance set --extend-object-locks true`); vuole la
+  cartella del NAS montata sull'appliance, da provare nell'LXC.
+- Scartati: restic e rustic (non mettono né rinnovano il blocco), Borg (niente S3), Duplicati
+  (blocco remoto solo dalla 2.3.0 di aprile 2026, motore e console suoi), Plakar (giovane).
+- [ ] Da Riccardo: fornitore S3, quanti dati e quanto cambiano, giorni di blocco, se i file devono
+  essere cifrati dal fornitore, per chi (Domarc o clienti).
+- Zona rossa quando si fa: le chiavi S3 sono segreti (cifrate come le password degli endpoint).
+
 ## 2026-12-10 — Verifica di tutte le pagine a Domarc: interfaccia, wizard, dati, lentezze
 
 Riccardo, 10/12: «cerca a fondo eventuali problemi, sia di interfaccia che dei wizard e delle repliche, in ogni modulo e menu… apri pure la copia di Domarc, fai uno snapshot prima, applica i cambiamenti necessari». Snapshot `pre-verifica-20261210` dell'LXC 332 su DA-PX-04.
