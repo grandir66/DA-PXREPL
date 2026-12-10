@@ -53,3 +53,5 @@ nata su un ramo 35 commit indietro non arrivò mai su `main`.
 
 - Stato: **manutenzione**.
 - Prossimo passo (25/11): lavorare gli altri rimedi della valutazione di sicurezza; leggere la corsa delle 18:00 di DTS (potatura dei `__replicate_` della 3.28.2 mai vista girare); rifare la replica 103 → 9103 del 3CX e riaccendere il job 2; accendere il syslog verso Wazuh dopo il rilascio del modulo `da-pxrepl`; traduzione: backend (P6), e-mail (P7), rilettura a schermo (P8). Elenco completo in `TASKS.md`.
+
+**3.39.7 (10/12)**: vista del bucket nella finestra «Ripristina» dei job verso S3 e ripristino di un file solo (`frontend/src/components/nas-sync/BucketBrowser.vue`, rotte `/api/nas-sync/{id}/bucket`). **Domarc alla 3.39.7, DTS alla 3.39.6.** Mai vista a schermo: manca un job verso S3. Aperti in TASKS.md, sezione «Vista del bucket».

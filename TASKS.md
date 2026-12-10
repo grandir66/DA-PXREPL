@@ -443,3 +443,13 @@ Misura del 10/12, sola lettura, dall'LXC 124 di DTS (3.33.0): conteggio con `fin
   - `*.lnk` è escluso senza che si veda (collegamenti degli utenti non copiati);
   - nel passo finale le cartelle già fatte sono escluse per nome senza `/` iniziale: una sottocartella con lo stesso nome dentro una cartella nuova verrebbe saltata (`backend/services/nas_sync/execution.py`, `_step_exclude_lines`).
 
+## 2026-12-10 — Vista del bucket e ripristino di file singoli
+
+Riccardo, 10/12: «Sì, parti dalla vista del bucket» e «servirà per fare il restore di singoli file o di singole cartelle».
+
+- [x] 3.39.7: nella finestra «Ripristina» la vista del bucket (cartelle, file con dimensione e data, versioni di un file); si ripristina la cartella in cui ci si trova o il solo file spuntato; «Ripristina questa» su una versione imposta il ripristino a quella data. Rilasciata e installata a Domarc (snapshot `pre-pxrepl-3397-20261210` dell'LXC 332). Cancello verde (683 prove, lint, build).
+- [x] Elenco e versioni provati contro il RustFS di prova di Domarc (bucket `prova-dapx`): cartelle, file e versione letti giusti.
+- [ ] **Non vista a schermo**: a Domarc non c'è nessun job verso S3, quindi il pulsante «Ripristina» non compare. Da guardare al primo job verso un bucket (a DTS c'è l'endpoint «S3-IDRIVE» ma nessun job, e DTS è alla 3.39.6).
+- [ ] Non provati: il ripristino vero di un file solo (`rclone copyto`) e di una versione precisa (data della versione + 1 s con `--s3-version-at`).
+- [ ] Da fare dopo: più file spuntati insieme (oggi uno solo, oppure la cartella); una vista del bucket anche fuori dal ripristino; la cifratura (`crypt` di rclone, zona rossa, da progettare).
+
