@@ -1502,6 +1502,7 @@
     "catAiuto": "Scansione du via SSH per le dimensioni delle cartelle e la stima dei tempi",
     "parziale": "Alcuni dati non sono stati caricati: vedi quello che c'è.",
     "catCorso": "Catalogo du in corso…",
+    "attesaS3": "in attesa di S3",
     "catAssente": "Catalogo du assente",
     "avvio": "Avvio…",
     "erroreAvvio": "Avvio del job non riuscito",

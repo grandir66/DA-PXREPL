@@ -1502,6 +1502,7 @@
     "catAiuto": "du scan over SSH for folder sizes and time estimates",
     "parziale": "Some data could not be loaded: showing what is available.",
     "catCorso": "du catalogue in progress…",
+    "attesaS3": "waiting for S3",
     "catAssente": "No du catalogue",
     "avvio": "Starting…",
     "erroreAvvio": "Could not start the job",

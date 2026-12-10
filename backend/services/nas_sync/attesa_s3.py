@@ -22,7 +22,18 @@ CHIAVE = "attesa_s3"
 # Attese fra un tentativo e il successivo, in minuti; dopo l'ultima si resta lì.
 ATTESE_MIN = (5, 15, 30, 60)
 
-# Frasi di rclone / Go / S3 che vogliono dire «il servizio non risponde adesso».
+# Frasi della libreria S3 di rclone: vengono solo dal lato S3. Provato il 10/12 sull'LXC 332
+# di Domarc con porta chiusa, host spento e nome inesistente: sempre «RequestError: send request failed».
+_SEGNI_S3 = (
+    "requesterror: send request failed",
+    "serviceunavailable",
+    "slowdown",
+    "requesttimeout",
+    "internalerror",
+)
+
+# Errori di rete generici: valgono solo se nel testo c'è l'indirizzo dell'S3, perché
+# gli stessi errori li dà anche un NAS sorgente spento.
 _SEGNI_RETE = (
     "dial tcp",
     "connection refused",
@@ -33,13 +44,6 @@ _SEGNI_RETE = (
     "context deadline exceeded",
     "network is unreachable",
     "no route to host",
-    "eof",
-    "serviceunavailable",
-    "service unavailable",
-    "slowdown",
-    "requesttimeout",
-    "internalerror",
-    "status code: 500",
     "status code: 502",
     "status code: 503",
     "status code: 504",
@@ -66,12 +70,15 @@ def ore_avviso() -> float:
         return 6.0
 
 
-def e_blocco_s3(testo_errore: str) -> bool:
+def e_blocco_s3(testo_errore: str, host_s3: str | None = None) -> bool:
     """True se l'errore è di rete o del servizio S3 e conviene riprovare."""
     t = (testo_errore or "").lower()
     if any(s in t for s in _SEGNI_DEFINITIVI):
         return False
-    return any(s in t for s in _SEGNI_RETE)
+    if any(s in t for s in _SEGNI_S3):
+        return True
+    host = (host_s3 or "").strip().lower()
+    return bool(host) and host in t and any(s in t for s in _SEGNI_RETE)
 
 
 def attesa(run_state: dict) -> dict | None:

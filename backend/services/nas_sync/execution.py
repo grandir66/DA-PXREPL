@@ -504,7 +504,7 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         duration = int((datetime.utcnow() - started).total_seconds())
         err_text = str(exc)
         job = db.query(NasSyncJob).filter(NasSyncJob.id == job_id).first()
-        if job and dest and dest.endpoint_type == FileEndpointType.S3 and attesa_s3.e_blocco_s3(err_text):
+        if job and dest and dest.endpoint_type == FileEndpointType.S3 and attesa_s3.e_blocco_s3(err_text, dest.host):
             await _metti_in_attesa_s3(db, job, source, dest, log_row, err_text, duration)
             return
         if job:

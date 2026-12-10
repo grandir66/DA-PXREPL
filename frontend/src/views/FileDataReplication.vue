@@ -137,8 +137,14 @@ function nasStatusTone(job: NasSyncJob): string {
   const s = nasDisplayStatus(job)
   if (s === 'running' || s === 'catalogo' || s === 'cancelling') return 'text-warning'
   if (s === 'failed') return 'text-danger'
+  if (s === 'waiting_s3') return 'text-warning'
   if (s === 'success') return 'text-success'
   return ''
+}
+/** S3 non raggiungibile: il job riprova da solo (backend nas_sync/attesa_s3.py). */
+function nasStatusLabel(job: NasSyncJob): string {
+  const s = nasDisplayStatus(job)
+  return s === 'waiting_s3' ? t('fileDati.attesaS3') : s
 }
 function nasStatusSummary(job: NasSyncJob): string {
   const p = nasProgress.value[job.id]
@@ -165,6 +171,7 @@ function nasStatusSummary(job: NasSyncJob): string {
 }
 function nasShowLastRunError(job: NasSyncJob): boolean {
   if (!job.last_run_error || nasIsBusy(job)) return false
+  if (job.current_status === 'waiting_s3') return true
   if (catalogFresherThanLastRun(job)) return false
   return job.current_status === 'failed' || job.last_run_status === 'failed'
 }
@@ -524,7 +531,7 @@ const vClickOutside = {
                   </small>
                 </td>
                 <td class="fr-job-status">
-                  <span class="fr-status-badge" :class="nasStatusTone(job)">{{ nasDisplayStatus(job) }}</span>
+                  <span class="fr-status-badge" :class="nasStatusTone(job)">{{ nasStatusLabel(job) }}</span>
                   <span
                     v-if="nasStatusSummary(job)" class="fr-status-line"
                     :class="{ 'text-warning': !job.catalog_has_du && sourceHasSsh(job) && !nasIsBusy(job) }"
