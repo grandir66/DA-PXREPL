@@ -554,7 +554,7 @@ Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli 
 - [x] VM 111 WIN11-TEMPLATE creata su DA-PX-04 (UEFI+TPM 2.0, q35, 4 vCPU, 8 GB, 120 GB su `zfs`, vmbr_int VLAN 4, virtio-win 0.1.285 in ide0)
 - [ ] ISO Windows 11 su `VMBACK:iso/` (manca) e collegarla a ide2
 - [x] ISO Windows11_Client_x64_it-it_26300_9457.iso su VMBACK, setup avviato (10/12)
-- [ ] installazione da noVNC (Riccardo; account locale **adminDA**, password da mettere in `domarc.kdbx`), driver virtio, guest agent, applicativi base (elenco da Riccardo)
+- [ ] installazione da noVNC (Riccardo; account locale **adminDA**, voce `kdbx:macchine/win11-template/admin-locale` creata il 10/12, password da aggiungere da DA-Link), driver virtio, guest agent, applicativi base (elenco da Riccardo)
 - [ ] sysprep /generalize /oobe /shutdown (+ unattend.xml?), poi `qm template 111`
 - 2026-12-10 Riccardo: agent nel template **Wazuh, ESET, Zabbix**; cloni in dominio **domarc.it** con **naming standard**; accesso da thin client o altri sistemi (RDP).
 - [ ] naming standard e OU di destinazione (da Riccardo); account di join al dominio in `domarc.kdbx`
