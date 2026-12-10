@@ -95,7 +95,7 @@
                   :title="t('jobModale.aggiorna')"
                   :aria-label="t('jobModale.aggiorna')"
                 >
-                  <Icon name="refresh-cw" :size="15" />
+                  <Icon name="refresh" :size="15" />
                 </button>
               </div>
 

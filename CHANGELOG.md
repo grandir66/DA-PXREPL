@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.42.1] - 2026-12-10
+
+### Correzioni
+- Finestre dei job viste a Domarc: i passi degli snapshot e delle repliche file dati mostravano il numero due volte («1 1. Origine»), perché le etichette avevano già il numero davanti (`frontend/src/locales/it.json`, `en.json`); il pulsante che rilegge le VM e quello di ricontrollo del lotto mostravano un «?» al posto dell'icona, perché `refresh-cw` non è nella mappa delle icone (`JobModal.vue`, `LottoReplicaModal.vue`).
+
 ## [3.42.0] - 2026-12-10
 
 ### Modifiche

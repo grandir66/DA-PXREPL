@@ -69,7 +69,7 @@
     <section class="lr-blocco">
       <h3>3 · {{ t('lotto.passoAnteprima') }}</h3>
       <button class="btn btn-secondary btn-sm" :disabled="!pronto || lavora" @click="anteprima">
-        <Icon :name="righe.length ? 'refresh-cw' : 'eye'" :size="14" />
+        <Icon :name="righe.length ? 'refresh' : 'eye'" :size="14" />
         {{ righe.length ? t('lotto.ricontrolla') : t('lotto.mostraAnteprima') }}
       </button>
       <span v-if="vecchia && righe.length" class="lr-avviso"> ▲ {{ t('lotto.daRicontrollare') }}</span>
