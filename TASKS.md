@@ -462,7 +462,14 @@ Riccardo, 10/12: «Quanto spazio avevi dato a RustFS? Ho l'impressione che potre
 
 - RustFS di prova sta **dentro** l'LXC 332 (`/opt/rustfs-prova`, porta 9100, lanciato a mano, non è un servizio) e non aveva nessun limite: divideva i 20 GB del disco dell'appliance. Il job «test» (id 2, `/BACKUP_APPARATI` e `/MANUALI` da `domarc_syn` 192.168.4.22) lo ha portato al 100% alle 16:15 circa: 15 GB di copie più 3,7 GB di caricamenti a pezzi rimasti a metà.
 - [x] 10/12: fermato rclone, disco dell'LXC 332 portato da 20 a 40 GB (`pct resize 332 rootfs +20G`, pool `zfs` con 1,33 TB liberi), servizio riavviato perché il job era rimasto «in corso» a vuoto; ora è «in pausa». Database integro (`quick_check` ok).
-- [ ] **Il job «test» è attivo alle 02:00**: se riparte riempie anche i 20 GB nuovi. Da decidere con Riccardo: spegnerlo, oppure dare a RustFS un disco suo.
+- [x] 10/12 (Riccardo: «Sì, spegnilo»): job «test» spento dalla rotta dell'app e tolto dallo scheduler. Si riaccende quando RustFS ha un disco suo.
 - [ ] Difetti del prodotto emersi: una copia che riempie il disco dell'appliance non viene fermata né segnalata; a disco pieno il job resta «in corso» e «Accendi/Spegni» dà errore.
 - [ ] RustFS di prova va spostato fuori dall'appliance (un LXC o un disco suo) o tolto: i dati hanno il blocco di 2 giorni solo per l'API, i file sul disco si possono cancellare.
+
+## 2026-12-10 — RustFS distribuito
+
+- Riccardo, 10/12: «vorrei costruire un'infrastruttura RustFS distribuita tra i miei host Proxmox, compreso a casa e anche in OVH, per tenere sincronizzati degli storage immutabili». E poi: «non tantissimo spazio, solo per la parte di file importanti».
+- Da progettare, niente installato. Primo passo: verificare sulla documentazione cosa RustFS sa fare fra siti lontani (un cluster unico esteso su WAN di solito non regge: più probabile un'installazione per sito con replica dei bucket, o allineamento con rclone da DA-PXREPL), come restano versioni e blocco su ogni copia, quanti nodi e dischi servono. Poi le domande a Riccardo in una raffica.
+- Proposta come sessione a parte (scheda «Progetto RustFS distribuito e immutabile fra i siti»): parte solo se la avvia Riccardo.
+- Il RustFS di prova dentro l'LXC 332 non è la base di questo lavoro: va tolto dall'appliance.
 
