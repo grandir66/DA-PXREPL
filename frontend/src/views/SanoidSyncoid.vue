@@ -5,6 +5,14 @@
       :subtitle="t('sanoid.sottotitolo')"
       icon="archive"
     >
+      <template v-if="toolStatus" #summary>
+        <SummaryStrip :items="[
+          { label: t('sanoid.aggiornati'), value: toolStatus.summary.ok },
+          { label: t('sanoid.obsoleti'), value: toolStatus.summary.outdated, tone: toolStatus.summary.outdated > 0 ? 'warn' : '' },
+          { label: t('sanoid.mancanti'), value: toolStatus.summary.missing, tone: toolStatus.summary.missing > 0 ? 'err' : '' },
+          { label: t('sanoid.offline'), value: toolStatus.summary.offline, tone: toolStatus.summary.offline > 0 ? 'warn' : '' },
+        ]" />
+      </template>
       <template #actions>
         <button class="btn btn-secondary btn-sm" @click="loadToolStatus(true)" :disabled="toolsLoading">
           <Icon name="refresh" :size="14" :class="{ spin: toolsLoading }" />
@@ -45,13 +53,6 @@
       </div>
     </div>
 
-    <div v-if="toolStatus" class="summary-grid">
-      <div class="summary-card ok"><span class="num">{{ toolStatus.summary.ok }}</span><span class="lbl">{{ t('sanoid.aggiornati') }}</span></div>
-      <div class="summary-card warn"><span class="num">{{ toolStatus.summary.outdated }}</span><span class="lbl">{{ t('sanoid.obsoleti') }}</span></div>
-      <div class="summary-card danger"><span class="num">{{ toolStatus.summary.missing }}</span><span class="lbl">{{ t('sanoid.mancanti') }}</span></div>
-      <div class="summary-card muted"><span class="num">{{ toolStatus.summary.offline }}</span><span class="lbl">{{ t('sanoid.offline') }}</span></div>
-    </div>
-
     <div class="card" v-if="toolStatus">
       <div class="card-header">
         <h3>{{ t('sanoid.nodi') }}</h3>
@@ -75,7 +76,7 @@
               <td>{{ formatToolVersion(row.sanoid_installed, row.sanoid_version) }}</td>
               <td>{{ formatToolVersion(row.syncoid_installed, row.syncoid_version) }}</td>
               <td>
-                <span class="badge" :class="toolStatusClass(row.status)">{{ toolStatusLabel(row.status) }}</span>
+                <StatusPill :label="toolStatusLabel(row.status)" :tone="toolStatusTone(row.status)" />
                 <span v-if="row.error" class="text-secondary text-xs block">{{ row.error }}</span>
               </td>
               <td v-if="authStore.isOperator">
@@ -100,6 +101,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import PageHeader from '../components/ui/PageHeader.vue'
+import SummaryStrip from '../components/ui/SummaryStrip.vue'
+import StatusPill, { type StatusTone } from '../components/ui/StatusPill.vue'
 import Icon from '../components/ui/Icon.vue'
 import nodesService, { type SanoidSyncoidStatusResponse } from '../services/nodes'
 import { useAuthStore } from '../stores/auth'
@@ -144,14 +147,13 @@ const formatUpstreamTime = (iso: string) => {
   }
 }
 
-const toolStatusClass = (status: string) => {
+const toolStatusTone = (status: string): StatusTone => {
   switch (status) {
-    case 'ok': return 'badge-success'
-    case 'outdated': return 'badge-warning'
-    case 'missing': return 'badge-danger'
-    case 'offline': return 'badge-secondary'
-    case 'error': return 'badge-danger'
-    default: return 'badge-secondary'
+    case 'ok': return 'success'
+    case 'outdated': return 'warning'
+    case 'missing': return 'danger'
+    case 'error': return 'danger'
+    default: return 'neutral'
   }
 }
 

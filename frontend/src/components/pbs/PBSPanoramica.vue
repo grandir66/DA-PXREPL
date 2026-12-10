@@ -161,7 +161,7 @@ function byte(v: number | null | undefined): string {
 .pp-testa h3 { margin: 0; font-size: 1.1rem; }
 .pp-ds { display: grid; grid-template-columns: 160px minmax(180px, 320px) 1fr; gap: var(--space-4); align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--color-border); }
 .pp-barra { position: relative; height: 26px; background: var(--color-bg-body); border: 1px solid var(--color-border-hover); border-radius: var(--radius-md); overflow: hidden; }
-.pp-barra-piena { height: 100%; background: var(--color-text-secondary); }
+.pp-barra-piena { height: 100%; background: var(--color-navy-muted); }
 .pp-barra-testo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; text-shadow: 0 0 4px var(--color-bg-body), 0 0 2px var(--color-bg-body); }
 .pp-numeri { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-4); }
 .pp-numeri-job { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--space-4); }

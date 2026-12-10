@@ -5,6 +5,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.41.1] - 2026-12-10
+
+### Correzioni
+- **Ritocchi dopo la prima occhiata a Domarc alla 3.41.0**: nel Cluster le intestazioni delle colonne numeriche erano allineate a sinistra e in grigio sulla fascia navy (regole locali della pagina che scavalcavano quelle comuni); nella panoramica PBS la percentuale dentro la barra dello spazio non si leggeva sul riempimento scuro; i pulsanti e i campi non ereditavano il font, e l'elenco delle VM nella finestra del job restava in Arial (`frontend/src/style.css`).
+- Sanoid / Syncoid: riepilogo su una riga e stati con segno al posto dei quattro riquadri; margini più stretti in Aggiornamenti, Backup configurazione e nel corpo delle finestre.
+
 ## [3.41.0] - 2026-12-10
 
 ### Modifiche

@@ -255,12 +255,11 @@ onUnmounted(() => {
 
 <style scoped>
 .updates-page {
- padding: 2rem;
  max-width: 900px;
 }
 
 .page-header {
- margin-bottom: 2rem;
+ margin-bottom: var(--space-3);
 }
 
 .page-header h2 {
@@ -271,7 +270,7 @@ onUnmounted(() => {
  background: var(--bg-surface);
  border: 1px solid var(--border-color);
  border-radius: 8px;
- margin-bottom: 1.5rem;
+ margin-bottom: var(--space-4);
 }
 
 .card-header {
@@ -288,7 +287,7 @@ onUnmounted(() => {
 }
 
 .card-body {
- padding: 1.5rem;
+ padding: var(--space-4);
 }
 
 .version-info {
@@ -358,7 +357,7 @@ onUnmounted(() => {
  border: 1px solid var(--color-warning-fg);
  border-radius: 4px;
  padding: 1rem;
- margin-bottom: 1.5rem;
+ margin-bottom: var(--space-4);
 }
 
 .warning-box ul {

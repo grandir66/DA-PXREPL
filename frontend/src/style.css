@@ -157,6 +157,15 @@ body {
   min-height: 100vh;
 }
 
+/* Pulsanti, campi ed elenchi non ereditano il font dal browser: senza questa
+   regola le liste fatte di <button> (scelta della VM nel wizard) restano in Arial. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 #app {
   width: 100%;
   min-height: 100vh;

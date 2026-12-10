@@ -89,7 +89,7 @@ function close() {
 }
 
 .modal-body {
-  padding: 1.5rem;
+  padding: var(--space-4);
   overflow-y: auto;
 }
 

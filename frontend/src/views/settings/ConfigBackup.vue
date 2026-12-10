@@ -427,7 +427,6 @@ onMounted(() => {
 
 <style scoped>
 .config-backup-page {
- padding: 2rem;
  max-width: 1000px;
 }
 
@@ -460,7 +459,7 @@ onMounted(() => {
 }
 
 .card-body {
- padding: 1.5rem;
+ padding: var(--space-4);
 }
 
 .system-info-grid {

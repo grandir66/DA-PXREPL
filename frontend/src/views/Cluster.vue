@@ -1243,9 +1243,6 @@ const getNetworkTopology = (nodeName: string) => {
 .cluster-status-badge.status-initialized { background: var(--color-success-dim); color: var(--color-success-fg); border: 1px solid var(--color-success); }
 .cluster-status-badge.status-warning { background: var(--color-warning-dim); color: var(--color-warning-fg); border: 1px solid var(--color-warning-fg); }
 .cluster-status-badge.status-not-configured { background: var(--color-bg-element); color: var(--color-info-fg); border: 1px solid var(--color-border); }
-.data-table { width: 100%; border-collapse: collapse; }
-.data-table th { text-align: left; padding: 4px 10px; color: var(--text-secondary); border-bottom: 2px solid var(--border-color); font-size: 0.85rem; }
-.data-table td { padding: 4px 10px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
 .cluster-status-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 16px; }
 .status-item { display: flex; flex-direction: column; background: var(--bg-secondary); padding: 12px; border-radius: 6px; }
 .status-item .label { font-size: var(--t-small); color: var(--text-secondary); text-transform: uppercase; }
