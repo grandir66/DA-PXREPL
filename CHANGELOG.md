@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.40.1] - 2026-12-10
+
+### Correzioni
+- **Repliche dati verso S3 con S3 fermo**: rclone ritentava ogni file per oltre 9 minuti (provato a Domarc fermando RustFS) prima che il job entrasse in attesa. Ora prima di ogni passo si apre una connessione verso l'S3: se non risponde il job va «in attesa di S3» in pochi secondi. Ripetizioni di rclone ridotte (3 tentativi, 5 a basso livello) per i blocchi a metà corsa.
+
 ## [3.40.0] - 2026-12-10
 
 ### Aggiunte

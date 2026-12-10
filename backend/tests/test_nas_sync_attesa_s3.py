@@ -50,3 +50,9 @@ def test_ripetizioni_rclone_solo_verso_s3():
     kw = dict(delete_on_dest=False, size_only=False, bandwidth_limit_kb=None, filter_file=None)
     assert "--retries" in build_rclone_cmd("a:x", "b:y", verso_s3=True, **kw)
     assert "--retries" not in build_rclone_cmd("a:x", "b:y", verso_s3=False, **kw)
+
+
+def test_s3_raggiungibile_porta_chiusa():
+    import asyncio
+    assert not asyncio.run(a.s3_raggiungibile("127.0.0.1", 9, 2))
+    assert a.e_blocco_s3("RequestError: send request failed — S3 10.0.0.1:9000 non raggiungibile")

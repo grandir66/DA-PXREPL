@@ -12,6 +12,7 @@ avviso di ritorno in pari quando una corsa riesce dopo un'attesa avvisata.
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import os
 from datetime import datetime, timedelta
@@ -134,3 +135,22 @@ def durata_testo(dal_iso: str, adesso: datetime) -> str:
     if minuti < 60:
         return f"{minuti} min"
     return f"{minuti // 60} h {minuti % 60:02d} min"
+
+
+async def s3_raggiungibile(host: str, porta: int, attesa_sec: float = 10.0) -> bool:
+    """Apre e chiude una connessione TCP verso l'S3.
+
+    Prova del 10/12 a Domarc: con RustFS fermo rclone ritentava ogni file per oltre
+    9 minuti prima di arrendersi; il controllo prima di ogni passo fa entrare il job
+    in attesa in pochi secondi.
+    """
+    try:
+        _, scrittore = await asyncio.wait_for(asyncio.open_connection(host, porta), attesa_sec)
+    except (OSError, asyncio.TimeoutError):
+        return False
+    scrittore.close()
+    try:
+        await scrittore.wait_closed()
+    except OSError:
+        pass
+    return True

@@ -113,7 +113,7 @@ def build_rclone_cmd(
     else:
         # Blocchi brevi di S3 (10/12/2026): rclone riprova da solo prima di arrendersi;
         # quelli lunghi li gestisce l'attesa del job (services/nas_sync/attesa_s3.py).
-        cmd.extend(["--retries", "5", "--retries-sleep", "30s", "--low-level-retries", "20"])
+        cmd.extend(["--retries", "3", "--retries-sleep", "20s", "--low-level-retries", "5"])
     if delete_on_dest:
         cmd.append("--delete-after")
     else:
@@ -257,6 +257,16 @@ async def run_rclone_step(
         bucket = (dest.base_path or "").strip().strip("/")
         if not bucket_valido(bucket):
             raise EngineError("Endpoint S3 senza un nome di bucket valido")
+        from services.nas_sync.attesa_s3 import s3_raggiungibile
+
+        extra = dest.extra_config or {}
+        porta = int(dest.port or (443 if extra.get("use_https", True) else 80))
+        if not await s3_raggiungibile(dest.host, porta):
+            # La frase «RequestError: send request failed» è quella di rclone: la
+            # riconosce attesa_s3.e_blocco_s3 e il job va «in attesa di S3».
+            raise EngineError(
+                f"RequestError: send request failed — S3 {dest.host}:{porta} non raggiungibile"
+            )
         dest_parts = [p for p in (dest_base_path.strip("/"), rel) if p]
         dest_remote = f"{dest_name}:{bucket}/" + "/".join(dest_parts)
     else:
