@@ -2,6 +2,7 @@
 import axios from 'axios'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BucketBrowser from './BucketBrowser.vue'
 import FolderBrowser from '../file-replication/FolderBrowser.vue'
 import { fileEndpointsApi, type FileEndpoint } from '../../services/fileEndpoints'
 import { nasSyncApi, type NasSyncJob, type StatoRipristino } from '../../services/nasSync'
@@ -15,6 +16,7 @@ const dueCifre = (n: number) => String(n).padStart(2, '0')
 const form = reactive({
   cartella: props.job.source_paths[0] || '',
   sottocartella: '',
+  file: '',
   endpoint_id: props.job.source_endpoint_id as number | null,
   dest: [] as string[],
   nuova: `ripristino-${oggi.getFullYear()}${dueCifre(oggi.getMonth() + 1)}${dueCifre(oggi.getDate())}`,
@@ -63,6 +65,7 @@ async function avvia(provaAVuoto: boolean) {
     await nasSyncApi.avviaRipristino(props.job.id, {
       cartella: form.cartella,
       sottocartella: form.sottocartella,
+      file: form.file,
       endpoint_id: form.endpoint_id,
       dest_path: destinazione.value,
       alla_data: form.quando === 'data' ? new Date(form.data).toISOString() : null,
@@ -80,6 +83,19 @@ async function avvia(provaAVuoto: boolean) {
   } finally {
     invio.value = false
   }
+}
+
+const cosa = computed(() => {
+  const base = [form.cartella.replace(/\/+$/, ''), form.sottocartella].filter(Boolean).join('/')
+  return form.file ? t('nasRipristino.cosaFile', { nome: `${base}/${form.file}` }) : t('nasRipristino.cosaCartella', { nome: base })
+})
+
+// Scelta di una versione dalla vista: ripristino «com'era a quella data».
+function versioneScelta(iso: string) {
+  if (!stato.value.a_data_disponibile) return
+  const d = new Date(iso)
+  form.quando = 'data'
+  form.data = `${d.getFullYear()}-${dueCifre(d.getMonth() + 1)}-${dueCifre(d.getDate())}T${dueCifre(d.getHours())}:${dueCifre(d.getMinutes())}:${dueCifre(d.getSeconds())}`
 }
 
 async function ferma() {
@@ -108,14 +124,21 @@ onBeforeUnmount(() => {
         <p class="text-muted">{{ t('nasRipristino.intro') }}</p>
         <div class="form-group">
           <label>{{ t('nasRipristino.cartella') }}</label>
-          <select v-model="form.cartella" class="form-input">
+          <select v-model="form.cartella" class="form-input" @change="form.sottocartella = ''; form.file = ''">
             <option v-for="p in job.source_paths" :key="p" :value="p">{{ p }}</option>
           </select>
         </div>
         <div class="form-group">
-          <label>{{ t('nasRipristino.sottocartella') }}</label>
-          <input v-model="form.sottocartella" class="form-input" placeholder="Contratti/2026" />
-          <small class="text-muted">{{ t('nasRipristino.sottocartellaNota') }}</small>
+          <label>{{ t('nasRipristino.sfoglia') }}</label>
+          <BucketBrowser
+            v-model:sotto="form.sottocartella"
+            v-model:file="form.file"
+            :job-id="job.id"
+            :cartella="form.cartella"
+            @versione="versioneScelta"
+          />
+          <small class="text-muted">{{ t('nasRipristino.sfogliaNota') }}</small>
+          <p class="riepilogo"><strong>{{ cosa }}</strong></p>
         </div>
         <div class="form-group">
           <label>{{ t('nasRipristino.quando') }}</label>
@@ -131,6 +154,7 @@ onBeforeUnmount(() => {
             v-if="form.quando === 'data'"
             v-model="form.data"
             type="datetime-local"
+            step="1"
             class="form-input mt-2"
           />
           <small v-if="!stato.a_data_disponibile" class="text-muted">{{ t('nasRipristino.aDataManca') }}</small>

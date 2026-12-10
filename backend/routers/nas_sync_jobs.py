@@ -441,6 +441,7 @@ async def avvia_ripristino(
             job, bucket_ep, nas,
             cartella=str(body.get("cartella") or ""),
             sottocartella=str(body.get("sottocartella") or ""),
+            file=str(body.get("file") or ""),
             dest_path=str(body.get("dest_path") or ""),
             alla_data=alla_data,
             prova_a_vuoto=prova,
@@ -449,6 +450,65 @@ async def avvia_ripristino(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     ripristino.avvia(job_id, cmd, cfg_path, descrizione, prova)
     return {"ok": True, "descrizione": descrizione}
+
+
+def _bucket_del_job(db: Session, job_id: int):
+    from database import FileEndpointType
+    from services.file_replication.browser_factory import get_browser
+
+    job = db.query(NasSyncJob).filter(NasSyncJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job non trovato")
+    ep = db.query(FileEndpoint).filter(FileEndpoint.id == job.dest_endpoint_id).first()
+    if not ep or ep.endpoint_type != FileEndpointType.S3:
+        raise HTTPException(status_code=400, detail="Il job non scrive su un bucket S3")
+    return job, get_browser(ep)
+
+
+@router.get("/{job_id}/bucket")
+async def sfoglia_bucket(
+    job_id: int,
+    cartella: str,
+    sotto: str = "",
+    continua: Optional[str] = None,
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """Cartelle e file che il job ha nel bucket, sotto una sua cartella. Sola lettura."""
+    from services.nas_sync import ripristino
+
+    job, browser = _bucket_del_job(db, job_id)
+    try:
+        prefisso = ripristino.percorso_nel_bucket(job, cartella, sotto)
+        return await browser.elenca(prefisso, continua)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 — il motivo del servizio va a schermo
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.get("/{job_id}/bucket/versioni")
+async def versioni_nel_bucket(
+    job_id: int,
+    cartella: str,
+    file: str,
+    sotto: str = "",
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """Le versioni che il bucket tiene di un file. Sola lettura."""
+    from services.nas_sync import ripristino
+
+    job, browser = _bucket_del_job(db, job_id)
+    if not file or "/" in file:
+        raise HTTPException(status_code=400, detail="Nome del file non valido")
+    try:
+        chiave = ripristino.percorso_nel_bucket(job, cartella, sotto) + "/" + file
+        return await browser.versioni_file(chiave)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @router.post("/{job_id}/ripristino/ferma")

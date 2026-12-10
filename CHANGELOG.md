@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.39.7] - 2026-12-10
+
+### Aggiunte
+- **Ripristino dal bucket, vista del bucket**: nella finestra «Ripristina» al posto della sottocartella scritta a mano c'è la vista di quello che il job ha nel bucket: si entra nelle cartelle, si vedono i file con dimensione e data, e per ogni file le versioni che il bucket tiene. Si ripristina la cartella in cui ci si trova oppure il solo file spuntato; «Ripristina questa» su una versione imposta il ripristino a quella data. La vista è in sola lettura e non esce dalle cartelle del job (`frontend/src/components/nas-sync/BucketBrowser.vue`, rotte `/api/nas-sync/{id}/bucket` e `/bucket/versioni`).
+
 ## [3.39.6] - 2026-12-10
 
 ### Aggiunte

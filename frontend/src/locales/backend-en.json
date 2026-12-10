@@ -1,4 +1,7 @@
 {
+  "La cartella non è fra quelle del job": "The folder is not one of the job's folders",
+  "Nome del file da ripristinare non valido": "Invalid name for the file to restore",
+  "Nome del file non valido": "Invalid file name",
   "API endpoint not found": "API endpoint not found",
   "Accesso negato": "Access denied",
   "Accesso negato a questo nodo": "Access denied to this node",

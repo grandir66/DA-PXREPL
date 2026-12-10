@@ -61,6 +61,14 @@ def _pulito(percorso: str) -> str:
     return sanitize_path("/" + testo).strip("/") if testo else ""
 
 
+def percorso_nel_bucket(job: NasSyncJob, cartella: str, sotto: str = "") -> str:
+    """Chiave, dentro il bucket, di una cartella del job o di qualcosa che ci sta sotto."""
+    if cartella not in (job.source_paths or []):
+        raise ValueError("La cartella non è fra quelle del job")
+    parti = [p for p in ((job.dest_base_path or "").strip("/"), cartella.strip("/"), _pulito(sotto)) if p]
+    return "/".join(parti)
+
+
 def prepara(
     job: NasSyncJob,
     bucket_ep: FileEndpoint,
@@ -71,6 +79,7 @@ def prepara(
     dest_path: str,
     alla_data: Optional[datetime],
     prova_a_vuoto: bool,
+    file: str = "",
 ) -> tuple[list[str], str, str]:
     """Controlla la richiesta e compone il comando. Solleva ValueError con una frase da mostrare."""
     if bucket_ep.endpoint_type != FileEndpointType.S3:
@@ -90,15 +99,23 @@ def prepara(
             "Il ripristino a una data richiede un rclone più recente di quello installato sull'appliance"
         )
 
-    parti = [p for p in ((job.dest_base_path or "").strip("/"), cartella.strip("/"), _pulito(sottocartella)) if p]
-    da = f"{bucket}/" + "/".join(parti)
+    da = f"{bucket}/" + percorso_nel_bucket(job, cartella, sottocartella)
+    # Un file solo (Riccardo, 10/12/2026: «il restore di singoli file o di singole cartelle»).
+    nome_file = (file or "").strip()
+    if nome_file and ("/" in nome_file or nome_file in (".", "..")):
+        raise ValueError("Nome del file da ripristinare non valido")
     share, sub = parse_synology_share_path("/" + dest)
     verso = f"{share}/{sub}" if sub else share
 
     # build_rclone_config dà i nomi «sorgente» al NAS e «destinazione» al bucket: qui si copia al contrario.
     cfg_path, nome_nas, nome_bucket = build_rclone_config(nas, bucket_ep)
+    if nome_file:
+        da = f"{da}/{nome_file}"
+        verbo, arrivo = "copyto", f"{verso}/{nome_file}"
+    else:
+        verbo, arrivo = "copy", verso
     cmd = [
-        "rclone", "copy", f"{nome_bucket}:{da}", f"{nome_nas}:{verso}",
+        "rclone", verbo, f"{nome_bucket}:{da}", f"{nome_nas}:{arrivo}",
         "--create-empty-src-dirs", "--modify-window", "2s",
         "--use-json-log", "--stats", "5s", "-v",
     ]

@@ -2075,7 +2075,22 @@
     "erroreModifica": "Batch not changed",
     "confermaStacca": "Remove VM {id} {nome} from batch “{lotto}”? Its jobs stay, on their own: no replica is deleted."
   },
+  "bucket": {
+    "carico": "Reading the bucket…",
+    "vuoto": "The bucket has nothing here.",
+    "versioni": "Versions",
+    "chiudiVersioni": "Close",
+    "unaVersione": "The bucket keeps a single version of this file.",
+    "cancellato": "deleted",
+    "attuale": "current",
+    "usaVersione": "Restore this one",
+    "altri": "Show more"
+  },
   "nasRipristino": {
+    "sfoglia": "What to restore",
+    "sfogliaNota": "Open a folder to restore only that one. Tick a file to restore only that file. “Versions” shows a file's earlier copies.",
+    "cosaCartella": "Restoring the folder {nome}, with everything in it",
+    "cosaFile": "Restoring only the file {nome}",
     "titolo": "Restore from the bucket: {nome}",
     "intro": "Brings a folder copied to the bucket back to a NAS. It is always a copy: nothing is deleted on the NAS and nothing changes in the bucket.",
     "cartella": "Job folder",

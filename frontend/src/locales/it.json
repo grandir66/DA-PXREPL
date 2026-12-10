@@ -2075,7 +2075,22 @@
     "erroreModifica": "Lotto non modificato",
     "confermaStacca": "Togliere la VM {id} {nome} dal lotto «{lotto}»? I suoi job restano, per conto loro: nessuna replica viene cancellata."
   },
+  "bucket": {
+    "carico": "Leggo dal bucket…",
+    "vuoto": "Qui il bucket non ha niente.",
+    "versioni": "Versioni",
+    "chiudiVersioni": "Chiudi",
+    "unaVersione": "Il bucket tiene una sola versione di questo file.",
+    "cancellato": "cancellato",
+    "attuale": "attuale",
+    "usaVersione": "Ripristina questa",
+    "altri": "Mostra altri"
+  },
   "nasRipristino": {
+    "sfoglia": "Cosa ripristinare",
+    "sfogliaNota": "Entra in una cartella per ripristinare solo quella. Spunta un file per ripristinare solo quel file. «Versioni» mostra le copie precedenti di un file.",
+    "cosaCartella": "Si ripristina la cartella {nome}, con tutto quello che contiene",
+    "cosaFile": "Si ripristina il solo file {nome}",
     "titolo": "Ripristina dal bucket: {nome}",
     "intro": "Riporta su un NAS una cartella copiata nel bucket. È sempre una copia: sul NAS non si cancella niente e nel bucket non cambia niente.",
     "cartella": "Cartella del job",

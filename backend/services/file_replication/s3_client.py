@@ -297,3 +297,59 @@ class S3Browser:
                         is_excluded=False, selectable=True,
                     ))
         return sorted(voci, key=lambda e: e.name.lower())
+
+    async def elenca(self, prefisso: str, continua: Optional[str] = None) -> dict:
+        """Cartelle e file subito sotto un prefisso (sola lettura), a pagine di 1000."""
+        prefisso = prefisso.strip("/")
+        prefisso = f"{prefisso}/" if prefisso else ""
+        query = {"list-type": "2", "delimiter": "/", "prefix": prefisso, "max-keys": "1000"}
+        if continua:
+            query["continuation-token"] = continua
+        r = await self._chiama("GET", query)
+        if r.status_code != 200:
+            raise RuntimeError(f"Elenco del bucket non riuscito: {self._errore(r)}")
+        cartelle: list[str] = []
+        file: list[dict] = []
+        prossima: Optional[str] = None
+        for el in ElementTree.fromstring(r.text):
+            nome = _senza_spazio_nomi(el.tag)
+            campi = {_senza_spazio_nomi(sub.tag): (sub.text or "") for sub in el}
+            if nome == "CommonPrefixes" and campi.get("Prefix"):
+                cartelle.append(campi["Prefix"][len(prefisso):].strip("/"))
+            elif nome == "Contents" and campi.get("Key"):
+                breve = campi["Key"][len(prefisso):]
+                if breve and not breve.endswith("/"):
+                    file.append({
+                        "nome": breve,
+                        "byte": int(campi.get("Size") or 0),
+                        "modificato": campi.get("LastModified") or None,
+                    })
+            elif nome == "NextContinuationToken" and el.text:
+                prossima = el.text
+        cartelle.sort(key=str.lower)
+        file.sort(key=lambda f: f["nome"].lower())
+        return {"cartelle": cartelle, "file": file, "continua": prossima}
+
+    async def versioni_file(self, chiave: str) -> list[dict]:
+        """Le versioni di un file tenute dal bucket, dalla più recente."""
+        chiave = chiave.strip("/")
+        r = await self._chiama("GET", {"versions": "", "prefix": chiave, "max-keys": "1000"})
+        if r.status_code != 200:
+            raise RuntimeError(f"Lettura delle versioni non riuscita: {self._errore(r)}")
+        voci: list[dict] = []
+        for el in ElementTree.fromstring(r.text):
+            nome = _senza_spazio_nomi(el.tag)
+            if nome not in ("Version", "DeleteMarker"):
+                continue
+            campi = {_senza_spazio_nomi(sub.tag): (sub.text or "") for sub in el}
+            if campi.get("Key") != chiave:
+                continue  # il prefisso prende anche «file.txt.bak»
+            voci.append({
+                "id": campi.get("VersionId") or "",
+                "attuale": campi.get("IsLatest") == "true",
+                "cancellato": nome == "DeleteMarker",
+                "byte": int(campi.get("Size") or 0),
+                "modificato": campi.get("LastModified") or None,
+            })
+        voci.sort(key=lambda v: v["modificato"] or "", reverse=True)
+        return voci

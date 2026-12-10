@@ -64,6 +64,26 @@ export interface StatoRipristino {
   errore?: string | null
 }
 
+export interface FileBucket {
+  nome: string
+  byte: number
+  modificato: string | null
+}
+
+export interface ElencoBucket {
+  cartelle: string[]
+  file: FileBucket[]
+  continua: string | null
+}
+
+export interface VersioneBucket {
+  id: string
+  attuale: boolean
+  cancellato: boolean
+  byte: number
+  modificato: string | null
+}
+
 export interface NasSyncStats {
   total: number
   active: number
@@ -91,6 +111,10 @@ export const nasSyncApi = {
   statoRipristino: (id: number) => apiClient.get<StatoRipristino>(`/nas-sync/${id}/ripristino`),
   avviaRipristino: (id: number, data: Record<string, unknown>) =>
     apiClient.post(`/nas-sync/${id}/ripristino`, data),
+  sfogliaBucket: (id: number, params: { cartella: string; sotto: string; continua?: string | null }) =>
+    apiClient.get<ElencoBucket>(`/nas-sync/${id}/bucket`, { params }),
+  versioniBucket: (id: number, params: { cartella: string; sotto: string; file: string }) =>
+    apiClient.get<VersioneBucket[]>(`/nas-sync/${id}/bucket/versioni`, { params }),
   fermaRipristino: (id: number) => apiClient.post(`/nas-sync/${id}/ripristino/ferma`),
   capabilities: (endpointId: number) =>
     apiClient.get<EndpointCapabilities>(`/nas-sync/endpoints/${endpointId}/capabilities`),
