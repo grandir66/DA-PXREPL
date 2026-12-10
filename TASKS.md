@@ -1,7 +1,7 @@
 # TASKS — DA-PXREPL
 
 
-## 2026-12-10 — Interfaccia più compatta e da lavoro (revisione, niente codice ancora)
+## 2026-12-10 — Interfaccia più compatta e da lavoro (3.41.0 e 3.41.1 a Domarc)
 
 Riccardo: «meno giocosa e più pratica: meno spazi, più voci collassate, pulsanti più
 piccoli con simboli invece del testo che va a capo; le righe delle tabelle allungano
@@ -37,16 +37,29 @@ segno) c'è solo nelle schede PBS. Font Inter e tema scuro, non quelli del march
    numero, colonna Temp tolta se è tutta N/D); Cluster (schede colorate → tabella dei
    nodi con riga espandibile); Snapshot VM e Repliche file dati (icone + ⋯).
 7. Stato sempre con `StatusPill` (✓ ▲ ✕ ●), al posto di `success`, `idle`, `parziale`.
-8. Da decidere: tema scuro attuale o tema del marchio (chiaro, Signika).
+8. Tema: Riccardo, 10/12: «Chiaro del marchio» (fondo `#EDEDED`, Signika, menu navy,
+   primario ciano con testo navy). Riccardo, 10/12: «mi raccomando anche la lingua
+   inglese»: ogni testo nuovo in `it.json` ed `en.json`.
 
-**Piano, livello leggero** (proposto, non avviato):
+**Piano, livello leggero**:
 - [x] Revisione e misure (10/12)
-- [ ] Sì di Riccardo sulla proposta e sul tema
-- [ ] Tappa 1: base comune, pulsanti, striscia, `PageHeader`, menu «⋯» (tocca tutte le pagine)
-- [ ] Tappa 2: Macchine virtuali, Nodi, Repliche (`JobsList`), Cluster
-- [ ] Tappa 3: Snapshot VM, Repliche file dati, Sync NAS, Backup host, PBS, Impostazioni, Registri
-- [ ] `npm run lint` + `build:check`, una schermata a 1920 per pagina a Domarc, rilascio
-  (DTS solo quando lo dice Riccardo)
+- [x] Sì di Riccardo sulla proposta e sul tema (10/12, «Chiaro del marchio»)
+- [x] Tappa 1: base comune (`style.css`, `StatusPill`, `PageHeader` su una riga con «ⓘ»,
+  `SummaryStrip`, `RowMenu` «⋯», menu laterale navy, Signika in `src/assets/fonts`)
+- [x] Tappa 2: Macchine virtuali (raggruppate per nodo, gruppi chiusi), Nodi, Repliche
+  (`JobsList`), Cluster (tabella dei nodi)
+- [x] Tappa 3: Snapshot VM, Repliche file dati, Backup host, Backup PBS, Sanoid, Dashboard,
+  Aggiornamenti; Impostazioni, Registri, Migrazioni solo coi colori e i margini comuni
+- [x] lint e build verdi, 3.41.0 rilasciata e messa a Domarc, ogni pagina guardata a
+  1920 il 10/12; quattro difetti visti a schermo corretti nella 3.41.1 (intestazioni del
+  Cluster, barra dello spazio PBS, font dei pulsanti, riquadri di Sanoid), riguardati.
+  Snapshot `pre-ui-chiara-20261210` dell'LXC 332 su 192.168.40.4, da togliere.
+- [ ] DTS: solo quando lo dice Riccardo.
+- [ ] Da fare in un secondo giro (non visti o non toccati): le finestre dei wizard
+  (`JobModal`, `NasSyncJobModal`, `VmSnapshotJobModal`: righe dell'elenco VM a fondo
+  grigio, ancora fitte di testo), le sottopagine di Impostazioni, la console dei
+  Registri (chiara ma con le colonne larghe), `NasSync.vue` e `FileReplication.vue`
+  (non raggiungibili dal menu), la lingua inglese guardata a schermo.
 
 
 ## 2026-12-10 — Copia dei file dei NAS verso uno storage S3 (valutazione, niente codice)
