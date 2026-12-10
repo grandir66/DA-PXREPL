@@ -12,8 +12,6 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ### Correzioni
 - **Repliche dati**: nel passo finale le cartelle già copiate erano escluse per nome a qualunque livello; una sottocartella con lo stesso nome dentro una cartella nuova veniva saltata. Ora l'esclusione vale solo al primo livello.
-
-### Correzioni
 - **Ripristino dal bucket**: le due scelte «com'è adesso» e «com'era a una data» stanno una sotto l'altra invece che attaccate all'etichetta.
 
 ## [3.39.1] - 2026-12-10
