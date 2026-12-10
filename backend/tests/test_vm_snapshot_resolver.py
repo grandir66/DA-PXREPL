@@ -71,3 +71,18 @@ def test_static_target_missing_from_index_is_warning():
 
 def test_no_selectors_no_targets_empty():
     assert apply_selectors(INDEX, [], {}) == []
+
+
+def test_selettori_non_prendono_repliche_e_template():
+    """10/12/2026: uno snapshot Proxmox su una replica rompe la replica
+    successiva, un template non si fotografa. Da tag o da nodo non entrano;
+    una scelta esplicita resta."""
+    indice = INDEX + [
+        {"node_id": 2, "node_name": "px2", "vmid": 20100, "name": "web01-replica", "vm_type": "qemu",
+         "status": "stopped", "tags": ["prod"], "has_pvesr": False, "is_replica": True, "is_template": False},
+        {"node_id": 2, "node_name": "px2", "vmid": 9000, "name": "tmpl", "vm_type": "qemu",
+         "status": "stopped", "tags": ["prod"], "has_pvesr": False, "is_replica": False, "is_template": True},
+    ]
+    assert _vmids(apply_selectors(indice, [], {"tags": ["prod"]})) == [(1, 100), (1, 101), (2, 201)]
+    assert _vmids(apply_selectors(indice, [], {"node_ids": [2]})) == [(2, 200), (2, 201)]
+    assert _vmids(apply_selectors(indice, [{"node_id": 2, "vmid": 20100}], {})) == [(2, 20100)]

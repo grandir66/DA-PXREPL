@@ -8,7 +8,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from database import Node, NodeType
+from database import Node, NodeType, RecoveryJob, SyncJob
 from services.pve_sr_discovery import (
     _find_node_by_pve_name,
     fetch_cluster_replication_config,
@@ -37,6 +37,7 @@ async def fetch_cluster_vm_index(db: Session) -> list[dict]:
         .all()
     )
     index: list[dict] = []
+    repliche = _repliche_registrate(db)
     seen: set[tuple[int, int]] = set()
     covered_pve_names: set[str] = set()
     pvesr_vmids: set[int] = set()
@@ -90,10 +91,31 @@ async def fetch_cluster_vm_index(db: Session) -> list[dict]:
                     "status": vm.get("status") or "unknown",
                     "tags": _parse_tags(vm.get("tags")),
                     "has_pvesr": vmid in pvesr_vmids,
+                    "is_template": bool(vm.get("template")),
+                    "is_replica": key in repliche,
                 }
             )
     index.sort(key=lambda item: (item["node_name"], item["vmid"]))
     return index
+
+
+def _repliche_registrate(db: Session) -> set[tuple[int, int]]:
+    """(nodo di destinazione, id) delle VM che sono la replica di un job.
+
+    Uno snapshot Proxmox su una replica lascia sul disco di destinazione uno
+    snapshot che la sorgente non ha, e la replica successiva si ferma o lo
+    cancella. Nel wizard degli snapshot le repliche non si scelgono (10/12/2026).
+    """
+    esito: set[tuple[int, int]] = set()
+    for j in db.query(SyncJob).filter(SyncJob.register_vm == True).all():  # noqa: E712
+        vmid = j.dest_vm_id or j.vm_id
+        if vmid and j.dest_node_id:
+            esito.add((j.dest_node_id, int(vmid)))
+    for j in db.query(RecoveryJob).all():
+        vmid = j.dest_vm_id or j.vm_id
+        if vmid and j.dest_node_id:
+            esito.add((j.dest_node_id, int(vmid)))
+    return esito
 
 
 def _matches_covered(node: Node, covered_name: str) -> bool:
@@ -146,6 +168,9 @@ def apply_selectors(index: list[dict], targets: list[dict], selectors: dict) -> 
             if tags and not (tags & set(vm.get("tags") or [])):
                 continue
             if node_ids and vm["node_id"] not in node_ids:
+                continue
+            # Repliche e template non entrano da soli da un tag o da un nodo.
+            if vm.get("is_replica") or vm.get("is_template"):
                 continue
             resolved[key] = {**vm, "source": "selector"}
 

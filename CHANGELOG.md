@@ -5,6 +5,15 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.38.7] - 2026-12-10
+
+### Modifiche
+- **Snapshot VM, repliche e template**: nel wizard le VM che sono la replica di un job e i template restano in elenco, segnati, ma non si possono spuntare, e non entrano più da soli da un selettore per tag o per nodo. Uno snapshot Proxmox su una replica lascia sul disco di destinazione uno snapshot che la sorgente non ha, e la replica successiva si ferma. Un job esistente che le ha già scelte a mano non cambia (`backend/services/vm_snapshot/resolver.py`).
+- **Migrazioni, storage di destinazione**: si sceglie dall'elenco degli storage del nodo di destinazione (facoltativo). Il server lo sapeva già usare, mancava nel modulo.
+
+### Sicurezza
+- **Migrazioni**: il nome dello storage di destinazione entrava com'era nel comando lanciato sul nodo. Ora passa dal controllo dei nomi di storage (`argomenti_sicuri.id_storage`), e nello spostamento vale anche un nome semplice, non solo la forma `storage:volume`.
+
 ## [3.38.6] - 2026-12-10
 
 I difetti dei wizard rimasti dal giro a Domarc.

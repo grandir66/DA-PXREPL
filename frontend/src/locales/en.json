@@ -1144,6 +1144,8 @@
     "confElimina": "Delete pvesr job {id} from Proxmox?"
   },
   "migrazioni": {
+    "storageDest": "Destination storage (optional)",
+    "storageDestNota": "Empty: same storage name as the source when moving, the node's first disk storage when copying.",
     "quando": "When",
     "stessoNodo": "Source and destination are the same node: pick two different ones.",
     "serveNome": "To create the job: enter a name.",
@@ -1217,6 +1219,9 @@
     "confElimina": "Delete job “{nome}”? Existing snapshots stay on the VMs."
   },
   "snapJob": {
+    "replica": "replica",
+    "replicaAiuto": "This is a job's replica: a snapshot here would break the next replication. It cannot be picked.",
+    "templateAiuto": "A template cannot be snapshotted. It cannot be picked.",
     "rAltre": "and {n} more",
     "modifica": "Edit snapshot job",
     "nuovo": "New snapshot job",

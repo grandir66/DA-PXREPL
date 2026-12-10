@@ -115,7 +115,14 @@ function toggleTarget(vm: VmIndexEntry) {
   }
 }
 
-function toggleNodeAll(vms: VmIndexEntry[]) {
+// Repliche e template non si fotografano: uno snapshot sulla replica rompe la
+// replica successiva (10/12/2026). Restano in elenco, segnati e non spuntabili.
+function nonSceglibile(vm: VmIndexEntry) {
+  return !!(vm.is_replica || vm.is_template)
+}
+
+function toggleNodeAll(tutte: VmIndexEntry[]) {
+  const vms = tutte.filter((vm) => !nonSceglibile(vm))
   const allSelected = vms.every((vm) => selectedKeys.value.has(targetKey(vm)))
   if (allSelected) {
     const keys = new Set(vms.map(targetKey))
@@ -315,7 +322,7 @@ onMounted(loadIndex)
               <label class="checkbox-label">
                 <input
                   type="checkbox"
-                  :checked="vms.every((vm) => selectedKeys.has(`${vm.node_id}:${vm.vmid}`))"
+                  :checked="vms.some((vm) => !nonSceglibile(vm)) && vms.filter((vm) => !nonSceglibile(vm)).every((vm) => selectedKeys.has(`${vm.node_id}:${vm.vmid}`))"
                   @change="toggleNodeAll(vms)"
                 />
                 <strong>{{ nodeName }}</strong> ({{ t('snapJob.nVm', { n: vms.length }) }})
@@ -329,10 +336,13 @@ onMounted(loadIndex)
               <input
                 type="checkbox"
                 :checked="selectedKeys.has(`${vm.node_id}:${vm.vmid}`)"
+                :disabled="nonSceglibile(vm) && !selectedKeys.has(`${vm.node_id}:${vm.vmid}`)"
                 @change="toggleTarget(vm)"
               />
               <code>{{ vm.vmid }}</code> {{ vm.name }}
               <span class="badge vm-type">{{ vm.vm_type === 'lxc' ? 'CT' : 'VM' }}</span>
+              <span v-if="vm.is_replica" class="badge badge-off" :title="t('snapJob.replicaAiuto')">{{ t('snapJob.replica') }}</span>
+              <span v-if="vm.is_template" class="badge badge-off" :title="t('snapJob.templateAiuto')">template</span>
               <span class="badge" :class="vm.status === 'running' ? 'badge-ok' : 'badge-off'">
                 {{ vm.status }}
               </span>

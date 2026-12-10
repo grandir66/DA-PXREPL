@@ -11,6 +11,7 @@ import json
 import time
 from datetime import datetime
 
+from services import argomenti_sicuri
 from services.ssh_service import ssh_service, SSHResult
 from services.logging_config import get_logger, get_operation_logger, OperationLogger
 
@@ -135,10 +136,12 @@ class MigrationService:
         if hw_config and "storage" in hw_config:
             storage_map = hw_config["storage"]
             # Prendi il primo storage specificato (qm migrate supporta un solo --storage)
+            # Il valore arriva dall'utente ed entra in un comando ssh: si accetta
+            # solo un nome di storage (10/12/2026, prima entrava com'era).
             for disk, new_storage in storage_map.items():
-                if ":" in new_storage:
-                    storage_name = new_storage.split(":")[0]
-                    migrate_options.append(f"--storage {storage_name}")
+                storage_name = str(new_storage or "").split(":")[0]
+                if storage_name:
+                    migrate_options.append(f"--storage {argomenti_sicuri.id_storage(storage_name)}")
                     break
         
         # Per migrazione "copy" (non move), dobbiamo prima clonare, poi migrare
@@ -696,6 +699,8 @@ class MigrationService:
                 elif new_storage:
                     dest_storage = new_storage
                     break
+            if dest_storage:
+                dest_storage = argomenti_sicuri.id_storage(dest_storage)
         
         # Se non specificato, trova uno storage che supporta 'images'
         if not dest_storage:

@@ -16,10 +16,8 @@ Riccardo, 10/12: «cerca a fondo eventuali problemi, sia di interfaccia che dei 
   - Snapshot VM mostra il cron grezzo («0 3 * * *») dove le altre pagine scrivono «Giornaliero · 03:00». Nodi: la versione del PBS è scritta per esteso e sfonda la colonna. Repliche a 1568 px: tabella e quarta casella tagliate a destra (a 1920 non guardato).
   - [x] **Wizard percorsi a schermo il 10/12 (Riccardo: «Sì, i wizard»), fino all'ultimo passo senza creare job; corretti con la 3.38.5**: ordine delle VM per id (replica, backup PBS, migrazioni), passo «Registrazione VM» tolto dal solo backup PBS, parentesi nel riepilogo degli snapshot e «Avanti» che saltava a sinistra, «Avanti» della replica di file senza nome né endpoint. Il lotto di repliche è a posto (VM in ordine, storage a elenco, le VM del nodo di destinazione spariscono dalla scelta).
   - [x] **3.38.6 (10/12, Riccardo: «Sistema anche i difetti dei wizard rimasti»)**: snapshot VM con orario a riquadri, riepilogo con id e nome, avviso sull'etichetta solo con VM in comune; wizard di replica e backup PBS con riepilogo, avviso di doppione, datastore proposti, PBS unico già scelto, passi numerati 1-4, «—» al posto di «0 B»; migrazioni con orario a riquadri e motivo del pulsante spento; endpoint senza nome col suo indirizzo; sigle al posto dei pallini nel menu «Nuovo job».
-  - Rimasti, servono una decisione o una prova che non ho:
-    - Snapshot VM: si possono ancora scegliere le repliche spente e i template (per escluderli serve sapere dal server quali VM sono repliche; oggi l'indice non lo dice).
-    - Migrazione: manca la scelta dello storage di destinazione (il server oggi prende `hw_config.storage`, va progettato).
-    - Replica di file: passi delle cartelle mai percorsi, i due endpoint di Domarc (172.16.1.x) non sono mai stati provati.
+  - [x] **3.38.7 (10/12, Riccardo: «Sistema anche i tre punti rimasti aperti»)**: repliche e template non spuntabili nel wizard degli snapshot e fuori dai selettori; storage di destinazione nel modulo di migrazione, col nome controllato prima di entrare nel comando.
+  - [!] Replica di file, passi delle cartelle: **non percorribili a Domarc**. I due endpoint registrati (172.16.1.120 e 172.16.1.125) dall'LXC 332 non rispondono su nessuna porta (5001, 8080, 22): l'LXC ha solo la rete 192.168.4.0/24. Serve un NAS vero raggiungibile, o togliere i due endpoint di prova: lo decide Riccardo.
   - Non guardata: la pagina in inglese.
 
 ## 2026-12-10 — PX-NAS: poco spazio visibile per le repliche, e spazio da liberare

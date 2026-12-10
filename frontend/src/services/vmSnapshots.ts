@@ -23,6 +23,8 @@ export interface VmIndexEntry {
   status: string
   tags: string[]
   has_pvesr: boolean
+  is_template?: boolean
+  is_replica?: boolean
   source?: 'static' | 'selector'
   warning?: string | null
 }

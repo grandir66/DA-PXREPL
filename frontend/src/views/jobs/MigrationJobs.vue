@@ -126,6 +126,16 @@
         </div>
       </div>
       <div class="form-group">
+        <label>{{ t('migrazioni.storageDest') }}</label>
+        <StoragePicker
+          v-model="form.dest_storage"
+          :node-id="form.dest_node_id || null"
+          :node-name="pveNodes.find(n => n.id === form.dest_node_id)?.name"
+          type="any"
+        />
+        <small class="text-muted">{{ t('migrazioni.storageDestNota') }}</small>
+      </div>
+      <div class="form-group">
         <label>{{ t('migrazioni.quando') }}</label>
         <ScheduleEditor v-model="scheduleConfig" @cron="form.schedule = $event || ''" />
       </div>
@@ -153,6 +163,7 @@ import nodesService, { type Node } from '../../services/nodes'
 import vmsService, { type VM } from '../../services/vms'
 import { useI18n } from 'vue-i18n'
 import ScheduleEditor from '../../components/jobs/ScheduleEditor.vue'
+import StoragePicker from '../../components/jobs/StoragePicker.vue'
 import type { ScheduleConfig } from '../../services/schedule'
 import { cronToHuman } from '../../utils/cronHuman'
 
@@ -177,6 +188,7 @@ const form = ref({
   migration_type: 'copy',
   dest_vm_id: undefined as number | undefined,
   schedule: '',
+  dest_storage: '' as string | null,
 })
 
 const scheduleConfig = ref<ScheduleConfig>({ kind: 'manual' })
@@ -248,6 +260,7 @@ function openCreateModal() {
     migration_type: 'copy',
     dest_vm_id: undefined,
     schedule: '',
+    dest_storage: '',
   }
   scheduleConfig.value = { kind: 'manual' }
   sourceVms.value = []
@@ -267,6 +280,7 @@ async function submitCreate() {
       migration_type: form.value.migration_type,
     }
     if (form.value.dest_vm_id) payload.dest_vm_id = form.value.dest_vm_id
+    if (form.value.dest_storage?.trim()) payload.hw_config = { storage: { tutti: form.value.dest_storage.trim() } }
     if (form.value.schedule?.trim()) payload.schedule = form.value.schedule.trim()
     await migrationJobsService.createJob(payload)
     toast.success(t('migrazioni.creato'))
