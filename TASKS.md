@@ -505,4 +505,9 @@ Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli 
 - [ ] ISO Windows 11 su `VMBACK:iso/` (manca) e collegarla a ide2
 - [ ] installazione da noVNC (Riccardo), driver virtio, guest agent, applicativi base (elenco da Riccardo)
 - [ ] sysprep /generalize /oobe /shutdown (+ unattend.xml?), poi `qm template 111`
+- 2026-12-10 Riccardo: agent nel template **Wazuh, ESET, Zabbix**; cloni in dominio **domarc.it** con **naming standard**; accesso da thin client o altri sistemi (RDP).
+- [ ] naming standard e OU di destinazione (da Riccardo); account di join al dominio in `domarc.kdbx`
+- [ ] agent senza identità nel template: Wazuh installato senza registrazione (niente `client.keys`, si registra al primo avvio col nome nuovo), Zabbix agent 2 con `HostnameItem=system.hostname`, ESET Management Agent con rilevamento dei cloni in ESET PROTECT
+- [ ] RDP acceso con NLA, utenti del dominio nel gruppo Desktop remoto
+- [ ] unattend.xml: lingua it-IT, fuso Europe/Rome, nome macchina e join a domarc.it al primo avvio
 - Nota: Proxmox avvisa di problemi noti con virtio-win 0.1.285: se i driver danno noie usare la 0.1.271.
