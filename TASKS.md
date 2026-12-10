@@ -45,6 +45,10 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
 - [ ] Riccardo, 10/12: «le credenziali di config dell'object storage devono essere impostabili». Oggi
   indirizzo, regione e chiavi si mettono e si cambiano nell'endpoint, una volta per bucket. Da chiarire se
   intende un «account S3» unico (servizio e chiavi una volta sola) da cui scegliere o creare i bucket.
+- Riccardo, 10/12: «ogni cliente avrà delle credenziali specifiche e uno o più bucket». Oggi regge: ogni
+  installazione ha i suoi endpoint; con più bucket le stesse chiavi si riscrivono per ogni endpoint.
+- [ ] Nel menu «Nuovo job» la copia verso S3 si fa dalla voce NAS→NAS (poi la riga dice «NAS→S3»): poco
+  chiaro, Riccardo ha chiesto quale tipo usare. Da valutare una voce «NAS→S3» a sé.
 - [ ] Da decidere: i bucket li crea il prodotto (col blocco acceso) o Riccardo dal fornitore.
 - [ ] Cifratura prima dell'uscita (Riccardo: «eventualmente»): `crypt` di rclone, da decidere.
 - Risposte di Riccardo, 10/12: fornitori Wasabi, IDrive, RustFS, MinIO o altri; qualche tera; giorni di
