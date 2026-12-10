@@ -54,6 +54,7 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
   copie non sono immutabili e non c'è ripristino a una data. Il blocco di solito si accende solo creando
   il bucket: da decidere con Riccardo se rifarlo prima di creare i job. A DTS nessun job verso S3 ancora.
 - [x] 3.39.6 (10/12, Riccardo: «aggiungi la voce NAS→S3 nel menu Nuovo job»): voce a sé, wizard con solo i bucket.
+- [x] **DTS alla 3.39.6 dal 10/12** (Riccardo: «Sì, aggiorna DTS»): snapshot `pre-pxrepl-3396-20261210` dell'LXC 124 su DTS-PX-04, nessuna corsa in piedi, health healthy, nessun errore.
 - [-] Nel menu «Nuovo job» la copia verso S3 si fa dalla voce NAS→NAS (poi la riga dice «NAS→S3»): poco
   chiaro, Riccardo ha chiesto quale tipo usare. Da valutare una voce «NAS→S3» a sé.
 - [ ] Da decidere: i bucket li crea il prodotto (col blocco acceso) o Riccardo dal fornitore.
