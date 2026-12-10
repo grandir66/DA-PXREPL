@@ -64,7 +64,7 @@ const destEndpoints = computed(() =>
   endpoints.value.filter((e) => {
     if (e.role !== 'destination' && e.role !== 'both') return false
     const caps = endpointCaps.value[e.id]
-    return !!caps && (caps.rsync_dest || caps.smb)
+    return !!caps && (caps.rsync_dest || caps.smb || !!caps.s3)
   }),
 )
 
@@ -80,6 +80,19 @@ const destEndpointType = computed(
   () => endpoints.value.find((e) => e.id === form.dest_endpoint_id)?.endpoint_type || null,
 )
 
+const versoS3 = computed(() => destEndpointType.value === 's3')
+const cartellaBucket = computed({
+  get: () => form.dest_base_path.replace(/^\/+/, ''),
+  set: (v: string) => {
+    form.dest_base_path = '/' + v.trim().replace(/^\/+|\/+$/g, '')
+  },
+})
+watch(versoS3, (s3, prima) => {
+  if (isEdit.value) return
+  if (s3) form.dest_base_path = '/'
+  else if (prima) form.dest_base_path = '/share/DATI'
+})
+
 const destBasePaths = computed({
   get: () => (form.dest_base_path ? [form.dest_base_path] : []),
   set: (paths: string[]) => {
@@ -91,6 +104,7 @@ const engineHint = computed(() => {
   const src = endpointCaps.value[form.source_endpoint_id ?? -1]
   const dst = endpointCaps.value[form.dest_endpoint_id ?? -1]
   if (!src || !dst) return ''
+  if (dst.s3) return t('nasJob.usaS3')
   if (form.sync_method === 'auto') {
     if (src.rsync_source && dst.rsync_dest)
       return t('nasJob.usaRsync')
@@ -132,7 +146,8 @@ function loadFromJob(job: NasSyncJob) {
   form.source_endpoint_id = job.source_endpoint_id
   form.dest_endpoint_id = job.dest_endpoint_id
   form.source_paths = compactSourcePaths([...(job.source_paths || [])])
-  form.dest_base_path = normalizeQnapStagingPath(job.dest_base_path)
+  form.dest_base_path =
+    job.resolved_engine === 'rclone_s3' ? job.dest_base_path : normalizeQnapStagingPath(job.dest_base_path)
   form.sync_method = job.sync_method || 'auto'
   form.delete_on_dest = job.delete_on_dest
   form.rclone_size_only = Boolean(job.rclone_size_only)
@@ -310,7 +325,12 @@ onMounted(loadEndpoints)
           </select>
           <small v-if="isEdit" class="text-muted">{{ t('fileJob.epDestFisso') }}</small>
         </div>
-        <div class="form-group">
+        <div v-if="versoS3" class="form-group">
+          <label>{{ t('nasJob.cartellaBucket') }}</label>
+          <input v-model="cartellaBucket" class="form-input" placeholder="nas-ufficio" />
+          <small class="text-muted">{{ t('nasJob.cartellaBucketNota') }}</small>
+        </div>
+        <div v-else class="form-group">
           <label>{{ t('nasJob.percorsoBase') }}</label>
           <FolderBrowser
             v-model="destBasePaths"
@@ -326,7 +346,7 @@ onMounted(loadEndpoints)
           </small>
         </div>
         <FileReplPathMapping
-          v-if="form.source_paths.length"
+          v-if="form.source_paths.length && !versoS3"
           class="mt-2"
           show-header
           :source-paths="form.source_paths"
@@ -339,7 +359,7 @@ onMounted(loadEndpoints)
       <div v-show="step === 4" class="modal-body">
         <div class="engine-panel">
           <h4>{{ t('nasJob.motore') }}</h4>
-          <select v-model="form.sync_method" class="form-input">
+          <select v-if="!versoS3" v-model="form.sync_method" class="form-input">
             <option value="auto">{{ t('nasJob.mAuto') }}</option>
             <option value="direct_rsync">{{ t('nasJob.mRsync') }}</option>
             <option value="rclone_smb">{{ t('nasJob.mRclone') }}</option>

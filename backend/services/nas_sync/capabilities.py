@@ -6,6 +6,7 @@ from database import FileEndpoint, FileEndpointType
 
 ENGINE_DIRECT = "direct_rsync"
 ENGINE_RCLONE = "rclone_smb"
+ENGINE_RCLONE_S3 = "rclone_s3"
 
 _SSH_CAPABLE = (FileEndpointType.SYNOLOGY, FileEndpointType.QNAP, FileEndpointType.LINUX)
 _SMB_CAPABLE = (FileEndpointType.SYNOLOGY, FileEndpointType.QNAP, FileEndpointType.WINDOWS)
@@ -40,10 +41,19 @@ def resolve_capabilities(ep: FileEndpoint) -> dict:
     if not smb:
         reasons["smb"] = "Endpoint senza share SMB."
 
+    s3 = ep.endpoint_type == FileEndpointType.S3
+    if s3:
+        reasons = {
+            "rsync_source": "Un bucket S3 fa solo da destinazione.",
+            "rsync_dest": "Su un bucket S3 si scrive con rclone, non con rsync.",
+            "smb": "Un bucket S3 non ha share SMB.",
+        }
+
     return {
         "rsync_source": rsync_source,
         "rsync_dest": rsync_dest,
         "smb": smb,
+        "s3": s3,
         "reasons": reasons,
     }
 
@@ -54,6 +64,16 @@ def resolve_engine(sync_method: str, source: FileEndpoint, dest: FileEndpoint) -
     dst_caps = resolve_capabilities(dest)
     direct_ok = src_caps["rsync_source"] and dst_caps["rsync_dest"]
     rclone_ok = src_caps["smb"] and dst_caps["smb"]
+
+    if src_caps["s3"]:
+        raise ValueError("Un bucket S3 non può fare da origine.")
+    if dst_caps["s3"]:
+        # Verso un bucket c'è un solo motore, qualunque metodo sia scelto.
+        if not src_caps["smb"]:
+            raise ValueError("La copia verso S3 legge l'origine via SMB: questo endpoint non ha share SMB.")
+        return ENGINE_RCLONE_S3, (
+            "rclone verso S3: i dati passano dall'appliance; versioni e blocco li tiene il bucket."
+        )
 
     if sync_method == ENGINE_DIRECT:
         if not direct_ok:

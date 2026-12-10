@@ -5,6 +5,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunte
+- **Repliche dati verso un bucket S3**: un endpoint può essere un bucket compatibile S3 (Wasabi, IDrive e2, MinIO, RustFS…), solo come destinazione. Il job copia le cartelle del NAS nel bucket con rclone; versioni e immutabilità le tiene il bucket, così una copia non si può cancellare nemmeno da un'appliance compromessa. «Prova» sull'endpoint dice se il bucket ha le versioni accese e quale blocco degli oggetti (Object Lock) ha; da lì si impostano modo e giorni del blocco predefinito. I controlli preliminari del job segnalano un bucket senza versioni o senza blocco. Il blocco per singolo file di rclone non si usa perché la versione 1.60 dei pacchetti Debian non lo ha (`backend/services/file_replication/s3_client.py`, `backend/services/nas_sync/engine_rclone.py`). Non ancora provato contro un bucket vero; manca il ripristino dall'interfaccia.
+
 ## [3.38.7] - 2026-12-10
 
 ### Modifiche

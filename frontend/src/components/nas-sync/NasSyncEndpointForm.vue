@@ -34,7 +34,34 @@ const form = reactive({
   rsync_user: '',
   rsync_password: '',
   rsync_port: 873,
+  region: '',
+  blocco_modo: 'COMPLIANCE',
+  blocco_giorni: 30,
 })
+
+const eS3 = computed(() => form.endpoint_type === 's3')
+const bloccoInCorso = ref(false)
+
+async function impostaBlocco() {
+  const id = props.endpoint?.id
+  if (!id) return
+  if (!window.confirm(t('nasEndpoint.s3Conferma', { modo: form.blocco_modo, giorni: form.blocco_giorni }))) return
+  bloccoInCorso.value = true
+  errorMsg.value = ''
+  try {
+    await fileEndpointsApi.impostaBloccoS3(id, form.blocco_modo, form.blocco_giorni)
+    await testConnection()
+  } catch (e: unknown) {
+    if (axios.isAxiosError(e)) {
+      const detail = e.response?.data?.detail
+      errorMsg.value = typeof detail === 'string' ? detail : e.message
+    } else {
+      errorMsg.value = e instanceof Error ? e.message : t('endpoint.provaFallita')
+    }
+  } finally {
+    bloccoInCorso.value = false
+  }
+}
 
 const saving = ref(false)
 const testing = ref(false)
@@ -62,6 +89,7 @@ function resetForm() {
   form.rsync_user = ''
   form.rsync_password = ''
   form.rsync_port = 873
+  form.region = ''
   testMsg.value = ''
   testOk.value = null
   errorMsg.value = ''
@@ -87,6 +115,7 @@ function loadFromEndpoint(ep: FileEndpoint) {
     rsync_module?: string
     rsync_user?: string
     rsync_port?: number
+    region?: string
   }
   form.verify_ssl = Boolean(extra.verify_ssl)
   form.use_https = Boolean(extra.use_https)
@@ -95,6 +124,7 @@ function loadFromEndpoint(ep: FileEndpoint) {
   form.rsync_user = extra.rsync_user ?? ''
   form.rsync_port = extra.rsync_port ?? 873
   form.rsync_password = ''
+  form.region = extra.region ?? ''
   testMsg.value = ep.last_test_message || ''
   testOk.value = ep.last_test_status === 'success' ? true : ep.last_test_status === 'failed' ? false : null
   errorMsg.value = ''
@@ -125,10 +155,12 @@ function onTypeChange() {
     qnap: { port: 8080, protocol: 'api' },
     linux: { port: 22, protocol: 'ssh' },
     windows: { port: 445, protocol: 'smb' },
+    s3: { port: 443, protocol: 's3' },
   }
   const d = defaults[form.endpoint_type]!
   form.port = d.port
   form.protocol = d.protocol
+  if (eS3.value) form.role = 'destination'
 }
 
 async function save() {
@@ -155,6 +187,14 @@ async function save() {
         ...(form.endpoint_type === 'qnap' ? { use_https: form.use_https } : {}),
       }
     }
+    if (eS3.value) {
+      const existingExtra =
+        isEdit.value && props.endpoint ? { ...(props.endpoint.extra_config || {}) } : {}
+      payload.extra_config = { ...existingExtra, region: form.region.trim() || 'us-east-1' }
+      payload.base_path = form.base_path.trim()
+      payload.host = form.host.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '')
+      payload.role = 'destination'
+    }
     if (form.password) payload.password = form.password
 
     let data: FileEndpoint
@@ -169,7 +209,7 @@ async function save() {
       payload.password = form.password
       ;({ data } = await fileEndpointsApi.create(payload))
     }
-    if (form.endpoint_type !== 'windows') {
+    if (form.endpoint_type !== 'windows' && !eS3.value) {
       await nasSyncApi.setRsyncConfig(data.id, {
         ssh_port: form.ssh_port || null,
         rsync_module: form.rsync_module || null,
@@ -243,20 +283,21 @@ async function testConnection() {
           <option value="qnap">QNAP QuTS hero</option>
           <option value="linux">{{ t('endpoint.linux') }}</option>
           <option value="windows">Windows (SMB)</option>
+          <option value="s3">{{ t('nasEndpoint.s3Tipo') }}</option>
         </select>
       </div>
       <div class="form-group">
         <label>{{ t('comune.ruolo') }}</label>
-        <select v-model="form.role" class="form-input">
+        <select v-model="form.role" class="form-input" :disabled="eS3">
           <option value="source">{{ t('endpoint.rOrigine') }}</option>
           <option value="destination">{{ t('nasEndpoint.rDest') }}</option>
           <option value="both">{{ t('endpoint.rEntrambi') }}</option>
         </select>
       </div>
       <div class="form-group">
-        <label>{{ t('comune.host') }}</label>
-        <input v-model="form.host" class="form-input" placeholder="192.168.1.10" required />
-        <small class="text-muted">{{ t('endpoint.hostNota') }}</small>
+        <label>{{ eS3 ? t('nasEndpoint.s3Servizio') : t('comune.host') }}</label>
+        <input v-model="form.host" class="form-input" :placeholder="eS3 ? 's3.eu-central-1.wasabisys.com' : '192.168.1.10'" required />
+        <small class="text-muted">{{ eS3 ? t('nasEndpoint.s3ServizioNota') : t('endpoint.hostNota') }}</small>
       </div>
       <div class="form-group">
         <label>{{ t('comune.porta') }}</label>
@@ -269,11 +310,11 @@ async function testConnection() {
         </small>
       </div>
       <div class="form-group">
-        <label>{{ t('endpoint.utente') }}</label>
+        <label>{{ eS3 ? t('nasEndpoint.s3Chiave') : t('endpoint.utente') }}</label>
         <input v-model="form.username" class="form-input" required />
       </div>
       <div class="form-group">
-        <label>{{ t('comune.password') }}</label>
+        <label>{{ eS3 ? t('nasEndpoint.s3Segreto') : t('comune.password') }}</label>
         <input
           v-model="form.password"
           type="password"
@@ -281,7 +322,40 @@ async function testConnection() {
           :placeholder="isEdit ? t('endpoint.nonCambiare') : ''"
         />
       </div>
-      <fieldset v-if="form.endpoint_type !== 'windows'" class="span-2 caps-box">
+      <template v-if="eS3">
+        <div class="form-group">
+          <label>{{ t('nasEndpoint.s3Bucket') }}</label>
+          <input v-model="form.base_path" class="form-input" placeholder="copie-nas" required />
+          <small class="text-muted">{{ t('nasEndpoint.s3BucketNota') }}</small>
+        </div>
+        <div class="form-group">
+          <label>{{ t('nasEndpoint.s3Regione') }}</label>
+          <input v-model="form.region" class="form-input" placeholder="us-east-1" />
+        </div>
+        <fieldset v-if="isEdit" class="span-2 caps-box">
+          <legend>{{ t('nasEndpoint.s3Blocco') }}</legend>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>{{ t('nasEndpoint.s3Modo') }}</label>
+              <select v-model="form.blocco_modo" class="form-input">
+                <option value="COMPLIANCE">{{ t('nasEndpoint.s3Compliance') }}</option>
+                <option value="GOVERNANCE">{{ t('nasEndpoint.s3Governance') }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>{{ t('nasEndpoint.s3Giorni') }}</label>
+              <input v-model.number="form.blocco_giorni" type="number" min="1" max="36500" class="form-input" />
+            </div>
+          </div>
+          <small class="text-muted">{{ t('nasEndpoint.s3BloccoNota') }}</small>
+          <div class="mt-2">
+            <button type="button" class="btn btn-secondary" :disabled="bloccoInCorso" @click="impostaBlocco">
+              {{ t('nasEndpoint.s3Imposta') }}
+            </button>
+          </div>
+        </fieldset>
+      </template>
+      <fieldset v-if="form.endpoint_type !== 'windows' && !eS3" class="span-2 caps-box">
         <legend>{{ t('nasEndpoint.ssh') }}</legend>
         <div class="form-group">
           <label>{{ t('nasEndpoint.portaSsh') }}</label>
@@ -289,7 +363,7 @@ async function testConnection() {
           <small class="text-muted">{{ t('nasEndpoint.sshNota') }}</small>
         </div>
       </fieldset>
-      <fieldset v-if="form.role !== 'source'" class="span-2 caps-box">
+      <fieldset v-if="form.role !== 'source' && !eS3" class="span-2 caps-box">
         <legend>{{ t('nasEndpoint.rsync') }}</legend>
         <div class="grid-2">
           <div class="form-group">
@@ -348,7 +422,7 @@ async function testConnection() {
           {{ testing ? t('endpoint.provaInCorso') : t('endpoint.prova') }}
         </button>
       </div>
-      <p v-if="caps" class="span-2 caps-badges">
+      <p v-if="caps && !eS3" class="span-2 caps-badges">
         <span class="badge" :class="caps.rsync_source ? 'badge-ok' : 'badge-off'"
               :title="caps.reasons.rsync_source || ''">{{ t('nasEndpoint.rsyncOrigine') }} {{ caps.rsync_source ? '✓' : '✗' }}</span>
         <span class="badge" :class="caps.rsync_dest ? 'badge-ok' : 'badge-off'"

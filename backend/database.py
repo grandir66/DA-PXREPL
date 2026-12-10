@@ -131,6 +131,7 @@ class FileEndpointType(str, enum.Enum):
     QNAP = "qnap"
     LINUX = "linux"
     WINDOWS = "windows"
+    S3 = "s3"  # bucket compatibile S3: solo destinazione, host=servizio, base_path=bucket
 
 
 class FileEndpointRole(str, enum.Enum):

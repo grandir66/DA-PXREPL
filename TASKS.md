@@ -15,7 +15,18 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
   cartella del NAS montata sull'appliance, da provare nell'LXC.
 - Scartati: restic e rustic (non mettono né rinnovano il blocco), Borg (niente S3), Duplicati
   (blocco remoto solo dalla 2.3.0 di aprile 2026, motore e console suoi), Plakar (giovane).
-- [ ] Da Riccardo: fornitore S3, quanti dati e quanto cambiano, giorni di blocco, se i file devono
+- [x] Tappa 1 scritta il 10/12 (su `main`, non rilasciata): endpoint di tipo S3 (`s3_client.py`, firma SigV4
+  nostra), motore `rclone_s3`, «Prova» che legge versioni e blocco, blocco predefinito impostabile
+  dall'endpoint, controlli preliminari, modulo e wizard. Prove mirate verdi, lint e tipi verdi.
+- [ ] **Non provato contro un bucket vero** (sul Mac non c'è rclone, non c'è un bucket di prova): serve un
+  bucket con Object Lock e le sue chiavi (in `domarc.kdbx`, le inserisce Riccardo dall'interfaccia), poi
+  rilascio e prova a Domarc. A Domarc rclone è 1.60.1: da vedere se carica su un bucket col blocco predefinito.
+- [ ] Ripristino dall'interfaccia (a una data, `--s3-version-at`: serve rclone più recente della 1.60) e
+  regola di scadenza delle versioni vecchie sul bucket, altrimenti lo spazio cresce sempre.
+- [ ] Cifratura prima dell'uscita (Riccardo: «eventualmente»): `crypt` di rclone, da decidere.
+- Risposte di Riccardo, 10/12: fornitori Wasabi, IDrive, RustFS, MinIO o altri; qualche tera; giorni di
+  blocco da impostare; per Domarc e per i clienti.
+- [ ] Da Riccardo (resta): fornitore S3, quanti dati e quanto cambiano, giorni di blocco, se i file devono
   essere cifrati dal fornitore, per chi (Domarc o clienti).
 - Zona rossa quando si fa: le chiavi S3 sono segreti (cifrate come le password degli endpoint).
 

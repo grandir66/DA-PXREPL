@@ -9,7 +9,7 @@ export interface NasSyncJob {
   source_paths: string[]
   dest_base_path: string
   sync_method: 'auto' | 'direct_rsync' | 'rclone_smb'
-  resolved_engine?: 'direct_rsync' | 'rclone_smb' | null
+  resolved_engine?: 'direct_rsync' | 'rclone_smb' | 'rclone_s3' | null
   engine_reason?: string | null
   delete_on_dest: boolean
   rclone_size_only?: boolean
@@ -49,6 +49,7 @@ export interface EndpointCapabilities {
   rsync_source: boolean
   rsync_dest: boolean
   smb: boolean
+  s3?: boolean
   reasons: Record<string, string>
 }
 

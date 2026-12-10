@@ -17,6 +17,7 @@ from typing import Callable, Optional
 from database import FileEndpoint, FileEndpointType
 from services.file_replication.endpoint_crypto import decrypt_password
 from services.file_replication.path_utils import parse_synology_share_path
+from services.file_replication.s3_client import bucket_valido
 from services.nas_sync.engine_direct_rsync import (
     EngineCancelled,
     EngineError,
@@ -42,13 +43,29 @@ def build_rclone_config(source: FileEndpoint, dest: FileEndpoint) -> tuple[str, 
     spass = decrypt_password(source.password_enc or "")
     dpass = decrypt_password(dest.password_enc or "")
     if not spass or not dpass:
-        raise EngineError("Password mancante su endpoint sorgente o destinazione (SMB)")
+        raise EngineError("Password o chiave segreta mancante su endpoint sorgente o destinazione")
 
     fd, cfg_path = tempfile.mkstemp(prefix="dapx-nas2-rclone-", suffix=".conf")
     os.close(fd)
     os.chmod(cfg_path, 0o600)
 
     def _section(name: str, ep: FileEndpoint, password: str) -> str:
+        if ep.endpoint_type == FileEndpointType.S3:
+            extra = ep.extra_config or {}
+            schema = "https" if extra.get("use_https", True) else "http"
+            porta = int(ep.port or 443)
+            host = ep.host if porta in (80, 443) else f"{ep.host}:{porta}"
+            return "\n".join([
+                f"[{name}]",
+                "type = s3",
+                "provider = Other",
+                f"access_key_id = {ep.username}",
+                f"secret_access_key = {password}",
+                f"endpoint = {schema}://{host}",
+                f"region = {extra.get('region') or 'us-east-1'}",
+                "force_path_style = true",
+                "no_check_bucket = true",
+            ]) + "\n"
         lines = [
             f"[{name}]",
             "type = smb",
@@ -77,19 +94,22 @@ def build_rclone_cmd(
     bandwidth_limit_kb: int | None,
     filter_file: str | None,
     extra_excludes: list[str] | None = None,
+    verso_s3: bool = False,
 ) -> list[str]:
     cmd = [
         "rclone",
         "sync" if delete_on_dest else "copy",
         src_remote_path,
         dest_remote_path,
-        "--create-empty-src-dirs",
         "--modify-window", "2s",
         "--fast-list",
         "--use-json-log",
         "--stats", "5s",
         "-v",
     ]
+    if not verso_s3:
+        # In un bucket le cartelle vuote non esistono.
+        cmd.insert(4, "--create-empty-src-dirs")
     if delete_on_dest:
         cmd.append("--delete-after")
     else:
@@ -170,9 +190,17 @@ async def run_rclone_step(
     share, subpath = parse_synology_share_path(src_path)
     src_remote = f"{src_name}:{share}/{subpath}" if subpath else f"{src_name}:{share}"
     rel = src_path.strip("/")
-    dest_share, dest_sub = parse_synology_share_path("/" + dest_base_path.strip("/"))
-    dest_parts = [p for p in (dest_sub, rel) if p]
-    dest_remote = f"{dest_name}:{dest_share}/" + "/".join(dest_parts)
+    verso_s3 = dest.endpoint_type == FileEndpointType.S3
+    if verso_s3:
+        bucket = (dest.base_path or "").strip().strip("/")
+        if not bucket_valido(bucket):
+            raise EngineError("Endpoint S3 senza un nome di bucket valido")
+        dest_parts = [p for p in (dest_base_path.strip("/"), rel) if p]
+        dest_remote = f"{dest_name}:{bucket}/" + "/".join(dest_parts)
+    else:
+        dest_share, dest_sub = parse_synology_share_path("/" + dest_base_path.strip("/"))
+        dest_parts = [p for p in (dest_sub, rel) if p]
+        dest_remote = f"{dest_name}:{dest_share}/" + "/".join(dest_parts)
     cmd = build_rclone_cmd(
         src_remote,
         dest_remote,
@@ -181,6 +209,7 @@ async def run_rclone_step(
         bandwidth_limit_kb=bandwidth_limit_kb,
         filter_file=filter_file,
         extra_excludes=extra_excludes,
+        verso_s3=verso_s3,
     )
     env = {**os.environ, "RCLONE_CONFIG": cfg_path}
     logger.info("nas_sync rclone: %s %s -> %s", cmd[1], src_remote, dest_remote)

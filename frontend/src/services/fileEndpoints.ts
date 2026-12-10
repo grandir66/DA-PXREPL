@@ -3,7 +3,7 @@ import apiClient from './api'
 export interface FileEndpoint {
   id: number
   name: string
-  endpoint_type: 'synology' | 'qnap' | 'linux' | 'windows'
+  endpoint_type: 'synology' | 'qnap' | 'linux' | 'windows' | 's3'
   role: string
   host: string
   port: number
@@ -37,6 +37,8 @@ export const fileEndpointsApi = {
   list: (role?: string) =>
     apiClient.get<FileEndpoint[]>('/file-endpoints', { params: role ? { role } : {} }),
   get: (id: number) => apiClient.get<FileEndpoint>(`/file-endpoints/${id}`),
+  impostaBloccoS3: (id: number, modo: string, giorni: number) =>
+    apiClient.put<Record<string, unknown>>(`/file-endpoints/${id}/s3-blocco`, { modo, giorni }),
   create: (data: Record<string, unknown>) => apiClient.post<FileEndpoint>('/file-endpoints', data),
   update: (id: number, data: Record<string, unknown>) =>
     apiClient.put<FileEndpoint>(`/file-endpoints/${id}`, data),

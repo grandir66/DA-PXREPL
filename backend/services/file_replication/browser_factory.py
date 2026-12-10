@@ -6,6 +6,7 @@ from database import FileEndpoint, FileEndpointType
 from services.file_replication.endpoint_crypto import decrypt_password
 from services.file_replication.linux_browser import LinuxSshBrowser
 from services.file_replication.qnap_client import QnapClient
+from services.file_replication.s3_client import S3Browser
 from services.file_replication.smb_browser import SmbBrowser
 from services.file_replication.synology_client import SynologyClient
 
@@ -16,6 +17,7 @@ def default_port(endpoint_type: FileEndpointType) -> int:
         FileEndpointType.QNAP: 8080,
         FileEndpointType.LINUX: 22,
         FileEndpointType.WINDOWS: 445,
+        FileEndpointType.S3: 443,
     }[endpoint_type]
 
 
@@ -25,6 +27,7 @@ def default_protocol(endpoint_type: FileEndpointType) -> str:
         FileEndpointType.QNAP: "api",
         FileEndpointType.LINUX: "ssh",
         FileEndpointType.WINDOWS: "smb",
+        FileEndpointType.S3: "s3",
     }[endpoint_type]
 
 
@@ -66,5 +69,17 @@ def get_browser(endpoint: FileEndpoint):
             password,
             endpoint.domain,
             endpoint.base_path,
+        )
+    if et == FileEndpointType.S3:
+        extra = endpoint.extra_config or {}
+        return S3Browser(
+            endpoint.host,
+            endpoint.port or 443,
+            endpoint.username,
+            password,
+            endpoint.base_path or "",
+            region=str(extra.get("region") or "us-east-1"),
+            use_https=bool(extra.get("use_https", True)),
+            verify_ssl=bool(extra.get("verify_ssl", True)),
         )
     raise ValueError(f"tipo endpoint non supportato: {et}")

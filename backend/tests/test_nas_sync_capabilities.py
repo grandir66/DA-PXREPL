@@ -45,6 +45,7 @@ def test_windows_is_smb_only():
         "rsync_source": False,
         "rsync_dest": False,
         "smb": True,
+        "s3": False,
         "reasons": caps["reasons"],
     }
     assert "rsync" in caps["reasons"]["rsync_source"].lower()

@@ -112,10 +112,10 @@ def _validate_endpoints(db: Session, source_id: int, dest_id: int) -> tuple[File
     if not dest:
         raise HTTPException(status_code=400, detail="Endpoint destinazione non trovato")
     caps = resolve_capabilities(dest)
-    if not caps["rsync_dest"] and not caps["smb"]:
+    if not caps["rsync_dest"] and not caps["smb"] and not caps["s3"]:
         raise HTTPException(
             status_code=400,
-            detail="L'endpoint destinazione non ha capacità valide (né rsync né SMB)",
+            detail="L'endpoint destinazione non ha capacità valide (né rsync, né SMB, né S3)",
         )
     return source, dest
 

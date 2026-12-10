@@ -1638,7 +1638,10 @@
     "usaRclone": "Verrà usato rclone SMB (ripiego):",
     "cartelleNota": "Scegli le cartelle di origine. La loro struttura viene replicata sotto il percorso base di destinazione. {a}, {b}, {c} e le cartelle di sistema sono sempre escluse dalla copia (nessuno storico dall'origine).",
     "esclusioniNota": "Esclusioni automatiche (non si possono togliere): {elenco}, cestini e cartelle di sistema. Lo storico si configura solo con gli snapshot del NAS di destinazione.",
-    "rcloneNota": "rclone usa {a} e {b} per fare meno chiamate SMB sulle cartelle con molti file."
+    "rcloneNota": "rclone usa {a} e {b} per fare meno chiamate SMB sulle cartelle con molti file.",
+    "usaS3": "Verrà usato rclone verso S3: i dati passano dall'appliance, versioni e blocco li tiene il bucket.",
+    "cartellaBucket": "Cartella nel bucket",
+    "cartellaBucketNota": "Facoltativa. Le cartelle scelte finiscono qui sotto con il loro percorso."
   },
   "nasEndpoint": {
     "rDest": "Destinazione",
@@ -1651,7 +1654,23 @@
     "utenteRsync": "Utente rsync",
     "passwordRsync": "Password rsync",
     "rsyncOrigine": "rsync in origine",
-    "rsyncDest": "rsync in destinazione"
+    "rsyncDest": "rsync in destinazione",
+    "s3Tipo": "Bucket S3 (Wasabi, IDrive e2, MinIO…)",
+    "s3Servizio": "Indirizzo del servizio S3",
+    "s3ServizioNota": "Solo il nome, senza https://. Una porta diversa da 443 va nel campo accanto.",
+    "s3Chiave": "Chiave di accesso",
+    "s3Segreto": "Chiave segreta",
+    "s3Bucket": "Bucket",
+    "s3BucketNota": "Deve esistere già. Per avere copie immutabili va creato con il blocco degli oggetti (Object Lock) acceso.",
+    "s3Regione": "Regione",
+    "s3Blocco": "Blocco degli oggetti (immutabilità)",
+    "s3Modo": "Modo",
+    "s3Compliance": "Compliance: nessuno può togliere il blocco",
+    "s3Governance": "Governance: chi ha il permesso può toglierlo",
+    "s3Giorni": "Giorni di blocco",
+    "s3BloccoNota": "Vale per i file caricati da ora in poi: per quei giorni nessuna versione si può cancellare o sovrascrivere, e lo spazio si paga fino alla scadenza. «Prova» mostra il blocco che il bucket ha adesso.",
+    "s3Imposta": "Imposta il blocco sul bucket",
+    "s3Conferma": "Impostare sul bucket il blocco {modo} di {giorni} giorni? I file caricati da ora non si potranno cancellare prima."
   },
   "nasLog": {
     "attesa": "In attesa dei dati dal motore…",

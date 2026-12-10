@@ -8,7 +8,8 @@ import shutil
 
 from database import FileEndpoint
 from services.file_replication.endpoint_crypto import decrypt_password
-from services.nas_sync.capabilities import ENGINE_DIRECT, resolve_engine
+from services.file_replication.browser_factory import get_browser
+from services.nas_sync.capabilities import ENGINE_DIRECT, ENGINE_RCLONE_S3, resolve_engine
 from services.nas_sync.engine_direct_rsync import build_ssh_argv
 
 
@@ -63,6 +64,35 @@ async def run_preflight(
             "message": "rclone presente sul server dapx" if has_rclone else "rclone non installato",
             "hint": None if has_rclone else "Installare con: apt install rclone",
         })
+        if engine == ENGINE_RCLONE_S3:
+            try:
+                stato = await get_browser(dest).stato_bucket()
+            except Exception as exc:
+                checks.append({
+                    "check": "s3_bucket", "ok": False,
+                    "message": f"Bucket non raggiungibile: {exc}",
+                    "hint": "Verifica indirizzo del servizio, regione, chiavi e nome del bucket.",
+                })
+                return checks
+            checks.append({"check": "s3_bucket", "ok": True, "message": "Bucket raggiungibile", "hint": None})
+            ok = stato["versioni"] == "attive"
+            checks.append({
+                "check": "s3_versioni", "ok": ok,
+                "message": f"Versioni del bucket: {stato['versioni']}",
+                "hint": None if ok else "Senza versioni una modifica o una cancellazione sovrascrive la copia: accendile sul bucket.",
+            })
+            ok = bool(stato["blocco"] and stato["modo"])
+            checks.append({
+                "check": "s3_blocco", "ok": ok,
+                "message": (
+                    f"Blocco degli oggetti: {stato['modo']} per {stato['giorni']} giorni"
+                    if ok else "Blocco degli oggetti assente o senza durata predefinita"
+                ),
+                "hint": None if ok else (
+                    "Il bucket va creato con Object Lock acceso; la durata si imposta dall'endpoint. "
+                    "Senza blocco le copie non sono immutabili."
+                ),
+            })
         return checks
 
     argv, env = build_ssh_argv(source)

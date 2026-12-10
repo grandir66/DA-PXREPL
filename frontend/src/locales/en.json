@@ -1638,7 +1638,10 @@
     "usaRclone": "rclone SMB will be used (fallback):",
     "cartelleNota": "Select the source folders. Their structure is replicated under the destination base path. {a}, {b}, {c} and system folders are always excluded from the sync (no history from the source).",
     "esclusioniNota": "Automatic exclusions (cannot be turned off): {elenco}, recycle bins and system folders. History is configured only with the destination NAS's snapshots.",
-    "rcloneNota": "rclone uses {a} and {b} to reduce SMB calls on folders with many files."
+    "rcloneNota": "rclone uses {a} and {b} to reduce SMB calls on folders with many files.",
+    "usaS3": "rclone to S3 will be used: data goes through the appliance, the bucket keeps versions and lock.",
+    "cartellaBucket": "Folder in the bucket",
+    "cartellaBucketNota": "Optional. The chosen folders end up below it with their path."
   },
   "nasEndpoint": {
     "rDest": "Destination",
@@ -1651,7 +1654,23 @@
     "utenteRsync": "rsync user",
     "passwordRsync": "rsync password",
     "rsyncOrigine": "rsync as source",
-    "rsyncDest": "rsync as destination"
+    "rsyncDest": "rsync as destination",
+    "s3Tipo": "S3 bucket (Wasabi, IDrive e2, MinIO…)",
+    "s3Servizio": "S3 service address",
+    "s3ServizioNota": "Name only, without https://. A port other than 443 goes in the next field.",
+    "s3Chiave": "Access key",
+    "s3Segreto": "Secret key",
+    "s3Bucket": "Bucket",
+    "s3BucketNota": "It must already exist. For immutable copies it has to be created with Object Lock enabled.",
+    "s3Regione": "Region",
+    "s3Blocco": "Object Lock (immutability)",
+    "s3Modo": "Mode",
+    "s3Compliance": "Compliance: nobody can remove the lock",
+    "s3Governance": "Governance: users with the permission can remove it",
+    "s3Giorni": "Lock days",
+    "s3BloccoNota": "It applies to files uploaded from now on: for those days no version can be deleted or overwritten, and the space is billed until expiry. “Test” shows the lock the bucket has now.",
+    "s3Imposta": "Set the lock on the bucket",
+    "s3Conferma": "Set the {modo} lock of {giorni} days on the bucket? Files uploaded from now on cannot be deleted before that."
   },
   "nasLog": {
     "attesa": "Waiting for data from the engine…",
