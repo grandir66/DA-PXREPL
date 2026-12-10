@@ -449,7 +449,10 @@ Riccardo, 10/12: «Sì, parti dalla vista del bucket» e «servirà per fare il 
 
 - [x] 3.39.7: nella finestra «Ripristina» la vista del bucket (cartelle, file con dimensione e data, versioni di un file); si ripristina la cartella in cui ci si trova o il solo file spuntato; «Ripristina questa» su una versione imposta il ripristino a quella data. Rilasciata e installata a Domarc (snapshot `pre-pxrepl-3397-20261210` dell'LXC 332). Cancello verde (683 prove, lint, build).
 - [x] Elenco e versioni provati contro il RustFS di prova di Domarc (bucket `prova-dapx`): cartelle, file e versione letti giusti.
-- [ ] **Non vista a schermo**: a Domarc non c'è nessun job verso S3, quindi il pulsante «Ripristina» non compare. Da guardare al primo job verso un bucket (a DTS c'è l'endpoint «S3-IDRIVE» ma nessun job, e DTS è alla 3.39.6).
-- [ ] Non provati: il ripristino vero di un file solo (`rclone copyto`) e di una versione precisa (data della versione + 1 s con `--s3-version-at`).
+- [x] Vista a schermo a Domarc il 10/12 (Riccardo: «Sì, crea la prova») sul job di prova «Prova vista bucket» (id 1, spento, senza orario, verso il RustFS di prova, cartella `prova-vista-bucket`): cartelle, file, due versioni di `contratto.txt`, «Ripristina questa» mette la data, la riga dice cosa si ripristina.
+- [x] **3.39.8**: il ripristino di un file solo «a una data» con `rclone copyto` non copiava niente e dava 0 (rclone 1.60.1). Ora `copy` della cartella con `--include`. Misurato contro RustFS con rclone a mano: adesso → versione due, alla data della vecchia + 1 s → versione uno.
+- [ ] Non provato: il ripristino lanciato dalla finestra fino a un NAS. A Domarc i soli NAS registrati sono quelli di DTS (172.16.1.120 e .125): non ci si scrive per una prova.
+- [ ] Da togliere quando non serve più: il job di prova id 1 a Domarc e lo snapshot `pre-pxrepl-3397-20261210` dell'LXC 332. I file di prova nel bucket hanno il blocco di 2 giorni.
+- [ ] Piccolo: scelta una versione e poi cambiata cartella, la data resta impostata.
 - [ ] Da fare dopo: più file spuntati insieme (oggi uno solo, oppure la cartella); una vista del bucket anche fuori dal ripristino; la cifratura (`crypt` di rclone, zona rossa, da progettare).
 
