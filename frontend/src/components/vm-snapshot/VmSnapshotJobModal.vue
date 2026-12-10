@@ -426,7 +426,7 @@ onMounted(loadIndex)
 
       <div v-show="step === 4" class="modal-body">
         <ul class="summary-list">
-          <li><strong>{{ preview.length }}</strong> {{ t('snapJob.rSelezionate', { n: form.targets.length }) }}<span v-if="form.sel_tags.length || form.sel_node_ids.length"> {{ t('snapJob.rSelettori') }} {{ form.sel_tags.length ? 'tag: ' + form.sel_tags.join(', ') : '' }} {{ form.sel_node_ids.length ? t('snapJob.rNodi') : '' }}</span>
+          <li><strong>{{ preview.length }}</strong> {{ t('snapJob.rSelezionate', { n: form.targets.length }) }}<span v-if="form.sel_tags.length || form.sel_node_ids.length"> {{ t('snapJob.rSelettori') }} {{ form.sel_tags.length ? 'tag: ' + form.sel_tags.join(', ') : '' }} {{ form.sel_node_ids.length ? t('snapJob.rNodi') : '' }}</span>)
           </li>
           <li><i18n-t keypath="snapJob.rLabel" tag="span"><template #label><code>{{ form.label }}</code></template><template #n><strong>{{ form.keep }}</strong></template></i18n-t></li>
           <li>RAM/vmstate: <strong>{{ form.include_vmstate ? t('snapJob.siQemu') : 'No' }}</strong></li>
@@ -479,6 +479,7 @@ onMounted(loadIndex)
 }
 .modal-head, .modal-foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; gap: 12px; }
 .foot-hint { color: #f1c40f; font-size: .8rem; margin-right: auto; }
+.modal-foot .btn-primary:only-child, .modal-foot .btn-primary:first-child { margin-left: auto; }
 .req { color: #e74c3c; }
 .modal-body { padding: 0 20px 16px; }
 .modal-error { padding: 0 20px 12px; color: var(--danger, #e74c3c); font-size: .875rem; }

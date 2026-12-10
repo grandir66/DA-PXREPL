@@ -322,7 +322,7 @@ onMounted(loadEndpoints)
 
       <footer class="modal-foot">
         <button v-if="step > 1" type="button" class="btn btn-secondary" @click="step--">{{ t('comune.indietro') }}</button>
-        <button v-if="step < 4" type="button" class="btn btn-primary" @click="step++">{{ t('comune.avanti') }}</button>
+        <button v-if="step < 4" type="button" class="btn btn-primary" :disabled="step === 1 && (!form.name.trim() || !form.source_endpoint_id)" @click="step++">{{ t('comune.avanti') }}</button>
         <button
           v-else
           type="button"

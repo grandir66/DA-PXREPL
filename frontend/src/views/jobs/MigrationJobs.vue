@@ -214,7 +214,7 @@ async function onSourceChange() {
       vmid: Number(v.vmid),
       name: v.name || `VM-${v.vmid}`,
       type: v.type || 'qemu',
-    }))
+    })).sort((a, b) => a.vmid - b.vmid)
   } catch (e) {
     toast.error(t('migrazioni.erroreVm'), errorMessage(e))
   } finally {

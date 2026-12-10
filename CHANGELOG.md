@@ -5,6 +5,16 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.38.5] - 2026-12-10
+
+Giro sui wizard a Domarc (snapshot VM, backup PBS, migrazione, replica di file, lotto di repliche), percorsi fino all'ultimo passo senza creare job.
+
+### Correzioni
+- **Wizard di replica e di backup PBS, migrazioni**: l'elenco delle VM del nodo è in ordine di id (prima usciva nell'ordine in cui il nodo le restituiva: 101, 332, 514, 104…).
+- **Backup verso PBS**: il passo «Registrazione VM» non compare più. Il solo backup non crea nessuna VM sulla destinazione, e il passo chiedeva id, nome, storage e rete di una replica che non esiste. L'etichetta dei dischi dice «Dischi da salvare» e il campo `keep_last` si chiama «Copie da tenere».
+- **Snapshot VM, riepilogo**: mancava la parentesi di chiusura («1 VM scelte (1 esplicite»). Al primo passo «Avanti» resta a destra anche quando sparisce l'avviso (prima saltava a sinistra).
+- **Replica di file (NAS→NAS e QNAP WORM)**: «Avanti» al primo passo si accende solo con nome ed endpoint di origine scelti; prima si arrivava al passo delle cartelle senza endpoint.
+
 ## [3.38.4] - 2026-12-10
 
 Seguito del giro di verifica a Domarc: le letture dai nodi che rallentavano la pagina Repliche e il wizard degli snapshot.

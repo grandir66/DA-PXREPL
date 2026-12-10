@@ -18,6 +18,7 @@
           :class="{ active: currentStep === i, done: i < currentStep }"
           @click="goTo(i)"
           :disabled="!canJumpTo(i)"
+          v-show="!passoSaltato(i)"
         >
           <span class="jm-step-num">{{ i + 1 }}</span>
           <span class="jm-step-label">{{ t(`jobModale.passo.${s.id}`) }}</span>
@@ -120,7 +121,7 @@
             </div>
 
             <div class="field field-full" v-if="form.vm_id">
-              <label>{{ t('jobModale.dischi') }}</label>
+              <label>{{ form.kind === 'backup_pbs' ? t('jobModale.dischiBackup') : t('jobModale.dischi') }}</label>
               <div v-if="loadingDisks" class="jm-empty">{{ t('jobModale.caricoDischi') }}</div>
               <table v-else-if="vmDisks.length" class="jm-disks">
                 <thead>
@@ -415,7 +416,7 @@
                 </select>
               </div>
               <div class="field">
-                <label>keep_last</label>
+                <label>{{ t('jobModale.copieDaTenere') }}</label>
                 <input v-model.number="form.keep_last" type="number" min="1" class="form-input" />
               </div>
             </template>
@@ -841,9 +842,10 @@ const syncoidDestPreview = computed(() => {
 })
 
 const filteredVMs = computed(() => {
-  const list = form.value.source_node_id
+  const list = (form.value.source_node_id
     ? store.vmsByNode(form.value.source_node_id)
     : []
+  ).slice().sort((a, b) => Number(a.vmid) - Number(b.vmid))
   const q = vmFilter.value.trim().toLowerCase()
   if (!q) return list.slice(0, 50)
   return list
@@ -942,15 +944,24 @@ function canJumpTo(i: number) {
   return canAdvance.value
 }
 
+// Il solo backup verso PBS non crea nessuna VM sulla destinazione: il passo
+// «Registrazione VM» non lo riguarda e si salta (10/12/2026).
+function passoSaltato(i: number) {
+  return steps[i]?.id === 'reg' && form.value.kind === 'backup_pbs'
+}
 function next() {
   if (!canAdvance.value) return
-  currentStep.value = Math.min(steps.length - 1, currentStep.value + 1)
+  let i = Math.min(steps.length - 1, currentStep.value + 1)
+  if (passoSaltato(i)) i += 1
+  currentStep.value = i
 }
 function prev() {
-  currentStep.value = Math.max(0, currentStep.value - 1)
+  let i = Math.max(0, currentStep.value - 1)
+  if (passoSaltato(i)) i -= 1
+  currentStep.value = i
 }
 function goTo(i: number) {
-  if (canJumpTo(i)) currentStep.value = i
+  if (canJumpTo(i) && !passoSaltato(i)) currentStep.value = i
 }
 
 async function reloadVMs() {

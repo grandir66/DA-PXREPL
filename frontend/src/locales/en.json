@@ -440,6 +440,8 @@
     "aggiorna": "↻ Refresh",
     "nessunaVm": "No VMs found. Refresh or select another node.",
     "dischi": "Disks to replicate",
+    "dischiBackup": "Disks to back up",
+    "copieDaTenere": "Copies to keep",
     "caricoDischi": "Loading disks…",
     "disco": "Disk",
     "datasetVolume": "Dataset / volume",

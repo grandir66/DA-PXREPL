@@ -440,6 +440,8 @@
     "aggiorna": "↻ Aggiorna",
     "nessunaVm": "Nessuna VM trovata. Aggiorna o seleziona un altro nodo.",
     "dischi": "Dischi da replicare",
+    "dischiBackup": "Dischi da salvare",
+    "copieDaTenere": "Copie da tenere",
     "caricoDischi": "Caricamento dei dischi…",
     "disco": "Disco",
     "datasetVolume": "Dataset / volume",
