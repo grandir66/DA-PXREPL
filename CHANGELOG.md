@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.43.0] - 2026-12-11
+
+### Novità
+- **Dashboard rifatta** (Riccardo, 10/12: esiti dei job dei 14 giorni con una barra per job, e i dati del menù Nodi, VM, storage e job sotto gli occhi). In testata i KPI su una riga: nodi in linea, VM accese, job attivi, esecuzioni riuscite e fallite in 14 giorni, repliche in ritardo, job in corso, storage oltre l'85%; un clic porta al riquadro. Sotto: **Job degli ultimi 14 giorni**, una riga per job raggruppata per tipo (repliche, repliche via PBS, backup PBS, snapshot, sync NAS/S3, repliche dati, backup degli host, migrazioni) con 14 caselle (✓ tutto riuscito, ✕ almeno una fallita, ▲ avviso o non conclusa, ● in corso, vuota se non è partito; il dettaglio passando sopra), ultima e prossima esecuzione e il filtro «Solo con problemi»; **Nodi** con stato, CPU e RAM di adesso, spazio, VM accese e versione; **Storage** dei nodi e datastore PBS dal più pieno (▲ oltre l'85%, ✕ oltre il 95%); **Macchine virtuali** con le colonne replica, backup e snapshot e il filtro «Solo non protette». Prende il posto dei riquadri «Salute delle repliche» e «Prestazioni». I dati dei job vengono da una rotta nuova in sola lettura, `GET /api/dashboard/esiti-recenti` (`backend/services/esiti_recenti.py`): elenca i job di ogni tipo con la prossima corsa e le esecuzioni dal registro, e scarta le righe «backup» che un ripristino via PBS scrive col proprio id, che altrimenti finirebbero sul job di backup con lo stesso numero. Un utente limitato a certi nodi vede solo i job di quei nodi. Testi in italiano e inglese (`frontend/src/views/Dashboard.vue`, `frontend/src/services/dashboard.ts`, `backend/routers/host_info.py`, `backend/tests/test_esiti_recenti.py`).
+
 ## [3.42.1] - 2026-12-10
 
 ### Correzioni

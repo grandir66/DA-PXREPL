@@ -88,4 +88,44 @@ export default {
   getReplicationHealth() {
     return apiClient.get<ReplicationHealth>('/dashboard/replication-health')
   },
+
+  // Job di ogni tipo con le esecuzioni degli ultimi giorni (barra dei 14 giorni, 3.43.0)
+  getEsitiRecenti(giorni = 14) {
+    return apiClient.get<EsitiRecenti>('/dashboard/esiti-recenti', { params: { giorni } })
+  },
+}
+
+export type TipoJobCruscotto =
+  | 'replica' | 'ripristino_pbs' | 'backup_pbs' | 'snapshot_vm' | 'nas' | 'file' | 'host' | 'migrazione'
+
+export interface JobCruscotto {
+  tipo: TipoJobCruscotto
+  id: number
+  nome: string
+  vm_ids: number[]
+  vm_nome: string | null
+  nodo_id: number | null
+  attivo: boolean
+  pianificazione: string | null
+  prossima: string | null
+  ultima: string | null
+  ultimo_esito: string | null
+  metodo: string | null
+  dest_nodo_id: number | null
+  dest_vm_id: number | null
+}
+
+export interface EsecuzioneCruscotto {
+  tipo: TipoJobCruscotto
+  job_id: number
+  stato: string
+  inizio: string
+  durata: number | null
+  messaggio: string | null
+}
+
+export interface EsitiRecenti {
+  giorni: number
+  job: JobCruscotto[]
+  esecuzioni: EsecuzioneCruscotto[]
 }

@@ -3,7 +3,7 @@ Router per informazioni dettagliate host Proxmox
 Espone dati hardware, storage, network raccolti da host_info_service
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel
@@ -619,6 +619,25 @@ async def get_replication_health(
 
     sync_jobs = db.query(SyncJob).filter(SyncJob.is_active == True).all()
     return build_replication_health_report(sync_jobs)
+
+
+@router.get("/dashboard/esiti-recenti")
+async def get_esiti_recenti(
+    giorni: int = Query(default=14, ge=1, le=60),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Job di ogni tipo e loro esecuzioni degli ultimi giorni (barra della dashboard, 3.43.0).
+
+    Sola lettura. Un utente limitato a certi nodi vede i job di quei nodi e
+    quelli senza nodo (NAS, file), come nell'elenco dei registri.
+    """
+    from services.esiti_recenti import esiti_recenti
+
+    nodi_ammessi = None
+    if user.role != "admin" and user.allowed_nodes is not None:
+        nodi_ammessi = {int(n) for n in user.allowed_nodes}
+    return esiti_recenti(db, giorni, nodi_ammessi)
 
 
 # Dashboard VM Endpoint (Moved from vms.py)

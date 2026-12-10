@@ -6,7 +6,7 @@
       icon="home"
     >
       <template #summary>
-        <SummaryStrip :items="kpis.map(k => ({ key: k.id, label: k.label, value: k.value, title: k.detail }))" />
+        <SummaryStrip :items="kpi" clickable @select="vaiA" />
       </template>
       <template #actions>
         <button class="btn btn-sm btn-icon" :disabled="loading" @click="refreshData()" :title="loading ? t('comune.aggiornoInCorso') : t('comune.aggiorna')" :aria-label="t('comune.aggiorna')">
@@ -15,296 +15,693 @@
       </template>
     </PageHeader>
 
-    <section
-      v-if="replicationHealth"
-      class="card"
-      :class="{ 'card-alert': replicationHealth.overdue_count > 0 }"
-    >
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">{{ t('cruscotto.salute') }}</h2>
-          <p class="card-sub">
-            {{ t('cruscotto.saluteSotto') }}
-          </p>
+    <LoadingState v-if="loading && !caricato" />
+
+    <template v-else>
+      <!-- Job degli ultimi 14 giorni: una riga per job, una casella per giorno -->
+      <section id="cr-job" class="card">
+        <div class="card-head">
+          <div class="head-t">
+            <h2 class="card-title">{{ t('cruscotto.job.titolo') }}</h2>
+            <InfoTip :text="t('cruscotto.job.sotto')" />
+          </div>
+          <div class="head-r">
+            <span class="legenda" aria-hidden="true">
+              <span><i class="g g-ok">✓</i>{{ t('cruscotto.esito.ok') }}</span>
+              <span><i class="g g-err">✕</i>{{ t('cruscotto.esito.err') }}</span>
+              <span><i class="g g-warn">▲</i>{{ t('cruscotto.esito.warn') }}</span>
+              <span><i class="g g-run">●</i>{{ t('cruscotto.esito.run') }}</span>
+              <span><i class="g g-none"></i>{{ t('cruscotto.esito.none') }}</span>
+            </span>
+            <label class="filtro">
+              <input v-model="soloProblemi" type="checkbox" />
+              {{ t('cruscotto.job.soloProblemi') }}
+            </label>
+          </div>
         </div>
-        <StatusPill
-          :tone="replicationHealth.overdue_count > 0 ? 'warning' : 'success'"
-          :label="replicationHealth.overdue_count > 0
-            ? t('cruscotto.inRitardoN', { n: replicationHealth.overdue_group_count || replicationHealth.overdue_count })
-            : t('cruscotto.tuttoOk')"
+
+        <EmptyState
+          v-if="!righeJob.length"
+          icon="list"
+          :title="t('cruscotto.job.nessuno')"
+          :message="t('cruscotto.job.nessunoMsg')"
         />
-        <RouterLink v-if="replicationHealth.overdue_count > 0" to="/replication" class="btn btn-secondary btn-sm">
-          {{ t('cruscotto.vaiRepliche') }}
-        </RouterLink>
-      </div>
-
-      <div v-if="replicationHealth.overdue_count === 0 && !runningJobs.length" class="health-ok">
-        {{ t('cruscotto.aggiornati', { n: replicationHealth.healthy_count }) }}<span v-if="scheduleGroups.length">{{ t('cruscotto.monitorati', { n: scheduleGroups.length }) }}</span>.
-      </div>
-
-      <div v-if="runningJobs.length" class="health-running">
-        <strong>{{ t('cruscotto.inCorsoN', { n: runningJobs.length }) }}</strong>
-        <ul class="running-list">
-          <li v-for="job in runningJobs" :key="job.id">
-            {{ job.vm_name || job.name }}
-            <span v-if="job.vm_id" class="health-sub">VMID {{ job.vm_id }}</span>
-          </li>
-        </ul>
-        <RouterLink to="/replication" class="btn btn-secondary btn-sm">{{ t('cruscotto.apriRepliche') }}</RouterLink>
-      </div>
-
-      <table v-if="replicationHealth.overdue_count > 0" class="health-table">
-        <thead>
-          <tr>
-            <th>{{ t('cruscotto.vmGruppo') }}</th>
-            <th>{{ t('cruscotto.ultima') }}</th>
-            <th>{{ t('cruscotto.prossima') }}</th>
-            <th>{{ t('cruscotto.saltate') }}</th>
-            <th>{{ t('cruscotto.ritardo') }}</th>
-            <th>{{ t('comune.stato') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="group in overdueGroups" :key="group.key">
-            <td>
-              <strong>{{ group.vm_name || group.key }}</strong>
-              <div v-if="group.vm_id" class="health-sub">{{ t('cruscotto.vmidJob', { vmid: group.vm_id, n: group.job_count }) }}</div>
-              <div v-else-if="group.job_count > 1" class="health-sub">{{ t('cruscotto.dischi', { n: group.job_count }) }}</div>
-            </td>
-            <td>{{ formatLastRun(group.last_run) }}</td>
-            <td>{{ formatLastRun(group.next_run) }}</td>
-            <td>{{ group.missed_slots || 0 }}</td>
-            <td>{{ formatDelay(group.hours_since_last_run) }}</td>
-            <td>
-              <span class="badge badge-warning">
-                {{ group.last_status === 'failed' ? t('cruscotto.ultimoFallito') : t('cruscotto.mancata') }}
-              </span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <details v-if="scheduleGroups.length" class="schedule-details">
-        <summary>{{ t('cruscotto.pianificazione', { n: scheduleGroups.length }) }}</summary>
-        <table class="health-table health-table-compact">
-          <thead>
-            <tr>
-              <th>{{ t('cruscotto.vmGruppo') }}</th>
-              <th>{{ t('cruscotto.ultima') }}</th>
-              <th>{{ t('cruscotto.prossima') }}</th>
-              <th>{{ t('cruscotto.saltate') }}</th>
-              <th>{{ t('comune.stato') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="group in scheduleGroups" :key="group.key" :class="{ 'row-overdue': group.overdue }">
-              <td>
-                <strong>{{ group.vm_name || group.key }}</strong>
-                <div v-if="group.vm_id" class="health-sub">VMID {{ group.vm_id }}</div>
-              </td>
-              <td>{{ formatLastRun(group.last_run) }}</td>
-              <td>{{ formatLastRun(group.next_run) }}</td>
-              <td>{{ group.overdue ? (group.missed_slots || 0) : '—' }}</td>
-              <td>
-                <span v-if="group.overdue" class="badge badge-warning">{{ t('cruscotto.inRitardo') }}</span>
-                <span v-else class="badge badge-success">{{ t('comune.ok') }}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </details>
-    </section>
-
-    <section class="card">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">{{ t('cruscotto.prestazioni') }}</h2>
-          <p class="card-sub">{{ t('cruscotto.prestazioniSotto') }}</p>
+        <p v-else-if="!gruppiJob.length" class="vuoto">✓ {{ t('cruscotto.job.nessunProblema') }}</p>
+        <div v-else class="table-container">
+          <table class="data-table job-14">
+            <thead>
+              <tr>
+                <th>{{ t('cruscotto.job.colJob') }}</th>
+                <th>{{ t('comune.nodo') }}</th>
+                <th class="col-giorni">
+                  <div class="giorni testa">
+                    <span v-for="g in giorni" :key="g.chiave" :class="{ oggi: g.oggi }" :title="g.etichetta">{{ g.numero }}</span>
+                  </div>
+                </th>
+                <th>{{ t('cruscotto.job.ultima') }}</th>
+                <th>{{ t('cruscotto.job.prossima') }}</th>
+              </tr>
+            </thead>
+            <tbody v-for="gr in gruppiJob" :key="gr.tipo">
+              <tr class="riga-gruppo">
+                <th colspan="5">
+                  {{ t(`cruscotto.tipo.${gr.tipo}`) }}
+                  <span class="n">{{ gr.righe.length }}</span>
+                  <RouterLink :to="LINK[gr.tipo]" class="link-gruppo">{{ t('cruscotto.job.apri') }}</RouterLink>
+                </th>
+              </tr>
+              <tr v-for="r in gr.righe" :key="r.chiave" :class="{ spento: !r.job.attivo }">
+                <td class="col-nome">
+                  <div class="nome">{{ r.job.nome }}</div>
+                  <div v-if="r.vm" class="sotto">{{ r.vm }}</div>
+                </td>
+                <td>{{ nomeNodo(r.job.nodo_id) }}</td>
+                <td class="col-giorni">
+                  <div class="giorni">
+                    <span
+                      v-for="c in r.caselle"
+                      :key="c.chiave"
+                      class="g"
+                      :class="`g-${c.esito}`"
+                      :title="c.titolo"
+                      :aria-label="c.titolo"
+                      role="img"
+                    >{{ SEGNO[c.esito] }}</span>
+                  </div>
+                </td>
+                <td class="quando">
+                  <template v-if="r.job.ultima">
+                    <b v-if="segnoEsito(r.job.ultimo_esito)" class="segno" :class="`s-${esitoStato(r.job.ultimo_esito)}`">{{ segnoEsito(r.job.ultimo_esito) }}</b>
+                    {{ breve(r.job.ultima) }}
+                  </template>
+                  <span v-else class="faint">{{ t('comune.mai') }}</span>
+                </td>
+                <td class="quando">
+                  <span v-if="!r.job.attivo" class="faint">● {{ t('cruscotto.job.spento') }}</span>
+                  <template v-else>
+                    <b v-if="r.inRitardo" class="segno s-warn" :title="t('cruscotto.kpi.ritardo')">▲</b>
+                    {{ r.job.prossima ? breve(r.job.prossima) : '—' }}
+                  </template>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <button class="btn btn-sm btn-icon" :disabled="loadingMetrics" @click="loadNodesMetrics" :title="t('comune.aggiorna')" :aria-label="t('comune.aggiorna')">
-          <Icon name="refresh" :size="14" :class="{ spin: loadingMetrics }" />
-        </button>
+      </section>
+
+      <div class="due">
+        <!-- Nodi -->
+        <section id="cr-nodi" class="card">
+          <div class="card-head">
+            <div class="head-t">
+              <h2 class="card-title">{{ t('cruscotto.nodi.titolo') }}</h2>
+              <InfoTip :text="t('cruscotto.nodi.sotto')" />
+            </div>
+            <RouterLink to="/nodes" class="link-gruppo">{{ t('cruscotto.job.apri') }}</RouterLink>
+          </div>
+          <EmptyState v-if="!nodes.length" icon="server" :title="t('cruscotto.nodi.nessuno')" :message="t('cruscotto.nodi.nessunoMsg')" />
+          <div v-else class="table-container corta">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ t('comune.nodo') }}</th>
+                  <th>{{ t('comune.stato') }}</th>
+                  <th>{{ t('cruscotto.nodi.cpu') }}</th>
+                  <th>{{ t('cruscotto.nodi.ram') }}</th>
+                  <th>{{ t('cruscotto.nodi.storage') }}</th>
+                  <th class="num">{{ t('cruscotto.nodi.vm') }}</th>
+                  <th>{{ t('cruscotto.nodi.versione') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="n in righeNodi" :key="n.id">
+                  <td><span class="nome">{{ n.nome }}</span> <span class="sotto">{{ n.tipo }}</span></td>
+                  <td><StatusPill :tone="n.inLinea ? 'success' : 'danger'" :label="n.inLinea ? t('comune.inLinea') : t('comune.nonInLineaStato')" /></td>
+                  <td>
+                    <span v-if="n.cpu != null" class="meter-cell" :title="n.carico">
+                      <span class="meter"><span :class="livello(n.cpu, 80, 90)" :style="{ width: n.cpu + '%' }"></span></span>{{ n.cpu.toFixed(0) }}%
+                    </span>
+                    <span v-else class="faint">{{ metricheLette || !n.inLinea ? '—' : '…' }}</span>
+                  </td>
+                  <td>
+                    <span v-if="n.ram != null" class="meter-cell" :title="n.ramTesto">
+                      <span class="meter"><span :class="livello(n.ram, 80, 90)" :style="{ width: n.ram + '%' }"></span></span>{{ n.ram.toFixed(0) }}%
+                    </span>
+                    <span v-else class="faint">—</span>
+                  </td>
+                  <td>
+                    <span v-if="n.disco != null" class="meter-cell" :title="n.discoTesto">
+                      <span class="meter"><span :class="livello(n.disco, 85, 95)" :style="{ width: n.disco + '%' }"></span></span>{{ n.disco.toFixed(0) }}%
+                    </span>
+                    <span v-else class="faint">—</span>
+                  </td>
+                  <td class="num">{{ n.vm }}</td>
+                  <td :title="n.versioneIntera">{{ n.versione }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Storage dei nodi e datastore PBS, dal più pieno -->
+        <section id="cr-storage" class="card">
+          <div class="card-head">
+            <div class="head-t">
+              <h2 class="card-title">{{ t('cruscotto.storage.titolo') }}</h2>
+              <InfoTip :text="t('cruscotto.storage.sotto')" />
+            </div>
+            <span v-if="erroreDatastore" class="avviso">▲ {{ t('cruscotto.storage.pbsNonLetti') }}</span>
+          </div>
+          <EmptyState v-if="!righeStorage.length" icon="database" :title="t('cruscotto.storage.nessuno')" />
+          <div v-else class="table-container corta">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ t('cruscotto.storage.colStorage') }}</th>
+                  <th>{{ t('comune.nodo') }}</th>
+                  <th>{{ t('comune.tipo') }}</th>
+                  <th>{{ t('cruscotto.storage.colOccupazione') }}</th>
+                  <th class="num">{{ t('cruscotto.storage.colSpazio') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="s in righeStorage" :key="s.chiave">
+                  <td class="nome">{{ s.nome }}</td>
+                  <td>{{ s.nodo }}</td>
+                  <td class="sotto">{{ s.tipo }}</td>
+                  <td>
+                    <span class="meter-cell">
+                      <span class="meter lunga"><span :class="livello(s.perc, 85, 95)" :style="{ width: s.perc + '%' }"></span></span>
+                      <b v-if="s.perc >= 95" class="segno s-err">✕</b>
+                      <b v-else-if="s.perc >= 85" class="segno s-warn">▲</b>
+                      {{ s.perc.toFixed(0) }}%
+                    </span>
+                  </td>
+                  <td class="num">{{ gb(s.usato) }} / {{ gb(s.totale) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
 
-      <LoadingState v-if="loadingMetrics && !nodesMetrics.length" :message="t('cruscotto.caricoMetriche')" />
-      <EmptyState
-        v-else-if="!nodesMetrics.length"
-        :title="t('cruscotto.nessunNodo')"
-        :message="t('cruscotto.nessunNodoMsg')"
-        icon="server"
-      />
-      <table v-else class="metrics-table">
-        <thead>
-          <tr>
-            <th>{{ t('comune.nodo') }}</th>
-            <th>CPU</th>
-            <th>RAM</th>
-            <th>{{ t('cruscotto.carico') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="m in nodesMetrics" :key="m.node_id">
-            <td><strong>{{ m.node_name }}</strong></td>
-            <td>
-              <div class="metric-row">
-                <div class="bar">
-                  <div class="bar-fill" :style="barStyle(m.cpu?.usage_percent || 0)" />
-                </div>
-                <span class="metric-num">{{ (m.cpu?.usage_percent || 0).toFixed(1) }}%</span>
-              </div>
-            </td>
-            <td>
-              <div class="metric-row" :title="`${(m.memory?.used_gb || 0).toFixed(1)} / ${(m.memory?.total_gb || 0).toFixed(1)} GiB`">
-                <div class="bar">
-                  <div class="bar-fill" :style="barStyle(m.memory?.usage_percent || 0, 90, 75)" />
-                </div>
-                <span class="metric-num">{{ (m.memory?.usage_percent || 0).toFixed(1) }}%</span>
-                <span class="metric-detail">{{ (m.memory?.used_gb || 0).toFixed(1) }} / {{ (m.memory?.total_gb || 0).toFixed(1) }} GiB</span>
-              </div>
-            </td>
-            <td>
-              <code class="load">
-                {{ (m.cpu?.load_1min || 0).toFixed(2) }} ·
-                {{ (m.cpu?.load_5min || 0).toFixed(2) }} ·
-                {{ (m.cpu?.load_15min || 0).toFixed(2) }}
-              </code>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
+      <!-- Macchine virtuali e loro protezioni -->
+      <section id="cr-vm" class="card">
+        <div class="card-head">
+          <div class="head-t">
+            <h2 class="card-title">{{ t('cruscotto.vm.titolo') }}</h2>
+            <InfoTip :text="t('cruscotto.vm.sotto')" />
+            <span class="conteggio">{{ t('cruscotto.vm.conteggio', { n: righeVm.length, m: vmNonProtette }) }}</span>
+          </div>
+          <div class="head-r">
+            <span v-if="erroriPbs.length" class="avviso">▲ {{ t('cruscotto.vm.pbsNonLetti', { nodi: erroriPbs.join(', ') }) }}</span>
+            <label class="filtro">
+              <input v-model="soloNonProtette" type="checkbox" />
+              {{ t('cruscotto.vm.soloNonProtette') }}
+            </label>
+          </div>
+        </div>
+        <EmptyState v-if="!righeVm.length" icon="monitor" :title="t('cruscotto.vm.nessuna')" />
+        <p v-else-if="!vmVisibili.length" class="vuoto">✓ {{ t('cruscotto.vm.tutteProtette') }}</p>
+        <div v-else class="table-container vm-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ t('cruscotto.vm.colVm') }}</th>
+                <th>{{ t('comune.nodo') }}</th>
+                <th>{{ t('comune.stato') }}</th>
+                <th class="c">{{ t('cruscotto.vm.colReplica') }}</th>
+                <th class="c">{{ t('cruscotto.vm.colBackup') }}</th>
+                <th class="c">{{ t('cruscotto.vm.colSnapshot') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="v in vmVisibili" :key="v.chiave">
+                <td><span class="vmid">{{ v.vmid }}</span> · {{ v.nome }}</td>
+                <td>{{ v.nodo }}</td>
+                <td><StatusPill :tone="v.accesa ? 'success' : 'neutral'" :label="v.stato" /></td>
+                <td v-for="p in [v.replica, v.backup, v.snapshot]" :key="p.col" class="c">
+                  <span class="prot" :class="`p-${p.esito}`" :title="p.titolo">{{ p.testo }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+// Dashboard (3.43.0): KPI, esiti dei job degli ultimi 14 giorni, nodi, storage
+// e VM con le loro protezioni. Tutto in sola lettura: i dati vengono dalle
+// cache del backend (nodi, VM, PBS) e dal registro delle esecuzioni; solo le
+// metriche di CPU e RAM sono lette in questo momento dai nodi, a parte.
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import dashboardService, {
-  type JobStats,
+  type EsecuzioneCruscotto,
+  type EsitiRecenti,
+  type JobCruscotto,
   type NodeMetrics,
   type ReplicationHealth,
+  type TipoJobCruscotto,
 } from '../services/dashboard'
+import nodesService, { type Node } from '../services/nodes'
+import vmsService, { type VM } from '../services/vms'
+import pbsStatoService, { type PBSDatastore } from '../services/pbsStato'
 import { useToast, errorMessage } from '../stores/toast'
 import PageHeader from '../components/ui/PageHeader.vue'
 import Icon from '../components/ui/Icon.vue'
+import InfoTip from '../components/ui/InfoTip.vue'
 import LoadingState from '../components/ui/LoadingState.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
-import SummaryStrip from '../components/ui/SummaryStrip.vue'
+import SummaryStrip, { type SummaryItem } from '../components/ui/SummaryStrip.vue'
 import StatusPill from '../components/ui/StatusPill.vue'
-import { useI18n } from 'vue-i18n'
-import { dataOra } from '../utils/formato'
+import { dataOra, numero } from '../utils/formato'
 
+const { t, te, locale } = useI18n()
 const toast = useToast()
 
-const { t } = useI18n()
-const loading = ref(false)
-const loadingMetrics = ref(false)
-const jobStats = ref<JobStats | null>(null)
-const nodesMetrics = ref<NodeMetrics[]>([])
-const replicationHealth = ref<ReplicationHealth | null>(null)
-
-const overdueGroups = computed(() =>
-  replicationHealth.value?.overdue_groups?.length
-    ? replicationHealth.value.overdue_groups
-    : (replicationHealth.value?.jobs || []).filter(j => j.overdue).map(j => ({
-        key: `job:${j.id}`,
-        vm_id: j.vm_id,
-        vm_name: j.vm_name || j.name,
-        job_count: 1,
-        overdue: true,
-        missed_slots: j.missed_slots || 0,
-        hours_since_last_run: j.hours_since_last_run,
-        last_run: j.last_run,
-        next_run: j.next_run,
-        last_status: j.last_status,
-        jobs: [{ id: j.id, name: j.name, disk_name: j.disk_name }],
-      }))
-)
-
-const scheduleGroups = computed(() => replicationHealth.value?.groups || [])
-
-const runningJobs = computed(() => replicationHealth.value?.running_jobs || [])
-
-interface Kpi {
-  id: string
-  label: string
-  value: number
-  detail: string
-  icon: string
-  tone: 'zfs' | 'pbs' | 'info' | 'neutral'
+const GIORNI = 14
+const ORDINE: TipoJobCruscotto[] = ['replica', 'ripristino_pbs', 'backup_pbs', 'snapshot_vm', 'nas', 'file', 'host', 'migrazione']
+const LINK: Record<TipoJobCruscotto, string | { name: string; query?: Record<string, string> }> = {
+  replica: '/replication',
+  ripristino_pbs: '/replication',
+  backup_pbs: { name: 'pbs-backup', query: { tab: 'jobs' } },
+  snapshot_vm: '/vm-snapshots',
+  nas: '/file-data-replication',
+  file: '/file-data-replication',
+  host: '/host-backup',
+  migrazione: '/migration-jobs',
 }
 
-const kpis = computed<Kpi[]>(() => {
-  const s = (jobStats.value || {}) as any
-  return [
-    { id: 'zfs',  label: t('cruscotto.kpi.zfs'), value: s.replica_zfs   || 0, detail: 'syncoid',     icon: 'archive',          tone: 'zfs' },
-    { id: 'btr',  label: t('cruscotto.kpi.btrfs'), value: s.replica_btrfs || 0, detail: 'btrfs send',  icon: 'archive',          tone: 'zfs' },
-    { id: 'pbsB', label: t('cruscotto.kpi.backupPbs'), value: s.backup_pbs    || 0, detail: 'pbs backup',  icon: 'database',         tone: 'pbs' },
-    { id: 'pbsR', label: t('cruscotto.kpi.replicaPbs'), value: s.replica_pbs   || 0, detail: 'pbs restore', icon: 'database',         tone: 'pbs' },
-    { id: 'mig',  label: t('cruscotto.kpi.migrazioni'), value: s.migration     || 0, detail: t('cruscotto.kpi.migrazioniDett'), icon: 'arrow-right-left', tone: 'info' },
-    { id: 'tot',  label: t('cruscotto.kpi.totale'), value: s.total         || 0, detail: t('cruscotto.kpi.totaleDett'), icon: 'list',             tone: 'neutral' },
-  ]
-})
+type Esito = 'ok' | 'err' | 'warn' | 'run' | 'none'
+const SEGNO: Record<Esito, string> = { ok: '✓', err: '✕', warn: '▲', run: '●', none: '' }
+const FALLITI = new Set(['failed', 'error', 'timeout'])
+const AVVISI = new Set(['warning', 'partial', 'cancelled', 'canceled'])
+const IN_CORSO = new Set(['started', 'running', 'waiting_s3', 'pending', 'queued'])
+
+const loading = ref(false)
+const caricato = ref(false)
+const esiti = ref<EsitiRecenti | null>(null)
+const nodes = ref<Node[]>([])
+const metriche = ref<NodeMetrics[]>([])
+const metricheLette = ref(false)
+const salute = ref<ReplicationHealth | null>(null)
+const vms = ref<VM[]>([])
+const datastore = ref<PBSDatastore[]>([])
+const erroreDatastore = ref(false)
+const backupPbs = ref<Record<number, 'ok' | 'err'>>({})
+const erroriPbs = ref<string[]>([])
+const soloProblemi = ref(false)
+const soloNonProtette = ref(false)
 
 onMounted(refreshData)
 
 async function refreshData() {
   loading.value = true
+  loadMetriche()
   try {
-    await Promise.all([loadJobStats(), loadNodesMetrics(), loadReplicationHealth()])
+    await Promise.all([loadEsiti(), loadNodi(), loadVm(), loadSalute(), loadDatastore()])
+    await loadBackupPbs()
   } finally {
     loading.value = false
+    caricato.value = true
   }
 }
 
-async function loadReplicationHealth() {
+async function loadEsiti() {
   try {
-    const r = await dashboardService.getReplicationHealth()
-    replicationHealth.value = r.data
+    esiti.value = (await dashboardService.getEsitiRecenti(GIORNI)).data
+  } catch (e) {
+    toast.error(t('cruscotto.erroreEsiti'), errorMessage(e))
+  }
+}
+async function loadNodi() {
+  try {
+    nodes.value = (await nodesService.getNodes()).data
+  } catch (e) {
+    toast.error(t('cruscotto.erroreNodi'), errorMessage(e))
+  }
+}
+async function loadVm() {
+  try {
+    vms.value = (await vmsService.getVMs()).data
+  } catch (e) {
+    toast.error(t('cruscotto.erroreVm'), errorMessage(e))
+  }
+}
+async function loadSalute() {
+  try {
+    salute.value = (await dashboardService.getReplicationHealth()).data
   } catch (e) {
     toast.error(t('cruscotto.erroreSalute'), errorMessage(e))
   }
 }
-
-async function loadJobStats() {
+async function loadMetriche() {
   try {
-    const r = await dashboardService.getJobStats()
-    jobStats.value = r.data
-  } catch (e) {
-    toast.error(t('cruscotto.erroreStatistiche'), errorMessage(e))
-  }
-}
-
-async function loadNodesMetrics() {
-  loadingMetrics.value = true
-  try {
-    const r = await dashboardService.getNodesMetrics()
-    nodesMetrics.value = r.data
+    metriche.value = (await dashboardService.getNodesMetrics()).data
   } catch (e) {
     toast.error(t('cruscotto.erroreMetriche'), errorMessage(e))
   } finally {
-    loadingMetrics.value = false
+    metricheLette.value = true
   }
 }
-
-function barStyle(val: number, danger = 80, warning = 60) {
-  let color = 'var(--color-primary)'
-  if (val > danger) color = 'var(--color-danger-fg)'
-  else if (val > warning) color = 'var(--color-warning-fg)'
-  return {
-    width: `${Math.min(100, Math.max(0, val))}%`,
-    background: color,
+async function loadDatastore() {
+  try {
+    const r = (await pbsStatoService.stato()).data
+    datastore.value = r.datastores || []
+    erroreDatastore.value = false
+  } catch {
+    // Si dice nel riquadro dello storage, senza fermare il resto della pagina.
+    datastore.value = []
+    erroreDatastore.value = true
   }
 }
-
-function formatLastRun(iso?: string | null): string {
-  if (!iso) return t('comune.mai')
-  return dataOra(iso, { dateStyle: 'short', timeStyle: 'medium' }, iso)
+// Ultimo backup su PBS per id VM (14 giorni). Il PBS conosce solo l'id: due
+// cluster con lo stesso id si confondono, per questo il titolo lo dice.
+async function loadBackupPbs() {
+  const pbs = nodes.value.filter(n => n.node_type === 'pbs' && n.is_online)
+  const fuori: Record<number, 'ok' | 'err'> = {}
+  const errori: string[] = []
+  await Promise.all(pbs.map(async n => {
+    try {
+      const r = (await pbsStatoService.vmStato(n.id)).data || {}
+      for (const [vmid, s] of Object.entries(r)) {
+        const id = Number(vmid)
+        const es = s?.backup?.esito
+        if (!es) continue
+        if (es === 'success') fuori[id] = 'ok'
+        else if (fuori[id] !== 'ok') fuori[id] = 'err'
+      }
+    } catch {
+      errori.push(n.name)
+    }
+  }))
+  backupPbs.value = fuori
+  erroriPbs.value = errori
 }
 
-function formatDelay(hours?: number | null): string {
-  if (hours == null) return '—'
-  if (hours < 24) return t('cruscotto.oreAbbr', { n: hours.toFixed(1) })
-  return t('cruscotto.giorniAbbr', { n: (hours / 24).toFixed(1) })
+// ── Giorni della barra: gli ultimi 14 nel fuso di chi guarda, oggi a destra ──
+function chiaveGiorno(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const giorni = computed(() => {
+  const oggi = new Date()
+  oggi.setHours(12, 0, 0, 0)
+  const out: { chiave: string; numero: number; etichetta: string; oggi: boolean }[] = []
+  for (let i = GIORNI - 1; i >= 0; i--) {
+    const d = new Date(oggi)
+    d.setDate(oggi.getDate() - i)
+    out.push({
+      chiave: chiaveGiorno(d),
+      numero: d.getDate(),
+      etichetta: d.toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', month: 'short' }),
+      oggi: i === 0,
+    })
+  }
+  return out
+})
+const inizioFinestra = computed(() => {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - (GIORNI - 1))
+  return d.getTime()
+})
+
+// Esecuzioni nella finestra, per job e per giorno
+const esecuzioniPerJob = computed(() => {
+  const m = new Map<string, Map<string, EsecuzioneCruscotto[]>>()
+  for (const e of esiti.value?.esecuzioni || []) {
+    const d = new Date(e.inizio)
+    if (Number.isNaN(d.getTime()) || d.getTime() < inizioFinestra.value) continue
+    const k = `${e.tipo}:${e.job_id}`
+    if (!m.has(k)) m.set(k, new Map())
+    const g = m.get(k)!
+    const gk = chiaveGiorno(d)
+    if (!g.has(gk)) g.set(gk, [])
+    g.get(gk)!.push(e)
+  }
+  return m
+})
+
+function esitoGiorno(es: EsecuzioneCruscotto[], oggi: boolean): Esito {
+  if (!es.length) return 'none'
+  if (es.some(e => FALLITI.has(e.stato))) return 'err'
+  if (es.some(e => AVVISI.has(e.stato))) return 'warn'
+  const inCorso = es.some(e => IN_CORSO.has(e.stato))
+  if (inCorso && oggi) return 'run'
+  if (es.some(e => e.stato === 'success')) return 'ok'
+  return 'warn' // partita e mai conclusa, o stato che non conosciamo
+}
+
+function titoloGiorno(etichetta: string, es: EsecuzioneCruscotto[]): string {
+  if (!es.length) return `${etichetta} — ${t('cruscotto.job.nessunaEsecuzione')}`
+  const n = (s: Set<string> | string) => es.filter(e => (typeof s === 'string' ? e.stato === s : s.has(e.stato))).length
+  const parti = [
+    ['✓', n('success')], ['✕', n(FALLITI)], ['▲', n(AVVISI)], ['●', n(IN_CORSO)],
+  ].filter(([, c]) => c).map(([s, c]) => `${s} ${c}`)
+  let testo = `${etichetta} — ${t('cruscotto.job.esecuzioni', { n: es.length })}: ${parti.join(' · ')}`
+  const errore = es.find(e => FALLITI.has(e.stato) && e.messaggio)
+  if (errore) testo += `\n${errore.messaggio}`
+  return testo
+}
+
+const jobInRitardo = computed(() => new Set((salute.value?.jobs || []).filter(j => j.overdue).map(j => j.id)))
+
+function vmDelJob(j: JobCruscotto): string {
+  if (!j.vm_ids.length) return ''
+  if (j.vm_ids.length > 1) return t('cruscotto.job.vmPiu', { n: j.vm_ids.length })
+  return j.vm_nome ? t('cruscotto.job.vm', { id: j.vm_ids[0], nome: j.vm_nome }) : t('cruscotto.job.vmSoloId', { id: j.vm_ids[0] })
+}
+
+const righeJob = computed(() => {
+  const perJob = esecuzioniPerJob.value
+  return (esiti.value?.job || [])
+    .map(j => {
+      const chiave = `${j.tipo}:${j.id}`
+      const g = perJob.get(chiave)
+      const caselle = giorni.value.map(d => {
+        const es = g?.get(d.chiave) || []
+        return { chiave: d.chiave, esito: esitoGiorno(es, d.oggi), titolo: titoloGiorno(d.etichetta, es) }
+      })
+      const inRitardo = j.tipo === 'replica' && jobInRitardo.value.has(j.id)
+      const problemi = inRitardo || caselle.some(c => c.esito === 'err' || c.esito === 'warn')
+        || (j.attivo && esitoStato(j.ultimo_esito) === 'err')
+      return { chiave, job: j, vm: vmDelJob(j), caselle, inRitardo, problemi, corse: !!g }
+    })
+    // un job spento resta in vista solo se ha girato nei 14 giorni
+    .filter(r => r.job.attivo || r.corse)
+})
+
+const gruppiJob = computed(() => {
+  const righe = soloProblemi.value ? righeJob.value.filter(r => r.problemi) : righeJob.value
+  return ORDINE
+    .map(tipo => ({
+      tipo,
+      righe: righe.filter(r => r.job.tipo === tipo).sort((a, b) => a.job.nome.localeCompare(b.job.nome)),
+    }))
+    .filter(g => g.righe.length)
+})
+
+function esitoStato(s?: string | null): Esito {
+  if (!s) return 'none'
+  if (s === 'success' || s === 'completed') return 'ok'
+  if (FALLITI.has(s)) return 'err'
+  if (IN_CORSO.has(s)) return 'run'
+  return 'warn'
+}
+function segnoEsito(s?: string | null): string {
+  return SEGNO[esitoStato(s)]
+}
+function breve(iso: string): string {
+  return dataOra(iso, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+// ── Nodi ──
+const nodoPerId = computed(() => new Map(nodes.value.map(n => [n.id, n])))
+function nomeNodo(id: number | null | undefined): string {
+  if (id == null) return '—'
+  return nodoPerId.value.get(id)?.name || `#${id}`
+}
+function perc(usato?: number | null, totale?: number | null): number | null {
+  if (!totale) return null
+  return Math.min(100, Math.max(0, ((usato || 0) / totale) * 100))
+}
+function livello(p: number, medio: number, alto: number): string {
+  return p >= alto ? 'alto' : p >= medio ? 'medio' : ''
+}
+function gb(v?: number | null): string {
+  if (v == null) return '—'
+  return v >= 1000 ? `${numero(v / 1024, { maximumFractionDigits: 1 })} TB` : `${numero(v, { maximumFractionDigits: 0 })} GB`
+}
+
+const righeNodi = computed(() => {
+  const perNodo = new Map(metriche.value.map(m => [String(m.node_id), m]))
+  return [...nodes.value]
+    .sort((a, b) => (a.node_type || 'pve').localeCompare(b.node_type || 'pve') || a.name.localeCompare(b.name))
+    .map(n => {
+      const m = perNodo.get(String(n.id))
+      const ramUsata = m?.memory?.used_gb ?? n.memory?.used_gb
+      const ramTot = m?.memory?.total_gb ?? n.memory?.total_gb
+      const versioneIntera = n.proxmox_version || n.pbs_version || ''
+      const pbs = n.node_type === 'pbs'
+      return {
+        id: n.id,
+        nome: n.name,
+        tipo: (n.node_type || 'pve').toUpperCase(),
+        inLinea: n.is_online,
+        cpu: m?.cpu?.usage_percent ?? null,
+        carico: m?.cpu ? t('cruscotto.nodi.carico', { c: [m.cpu.load_1min, m.cpu.load_5min, m.cpu.load_15min].map(x => numero(x, { maximumFractionDigits: 2 })).join(' / ') }) : '',
+        ram: perc(ramUsata, ramTot),
+        ramTesto: `${gb(ramUsata)} / ${gb(ramTot)}`,
+        disco: perc(n.storage_used_gb, n.storage_total_gb),
+        discoTesto: `${gb(n.storage_used_gb)} / ${gb(n.storage_total_gb)}`,
+        vm: pbs ? '—' : `${n.running_vm_count ?? 0} / ${n.vm_count ?? 0}`,
+        versione: versioneIntera.match(/\d+\.\d+(\.\d+)?/)?.[0] || '—',
+        versioneIntera,
+      }
+    })
+})
+
+// ── Storage: quelli dei nodi (ultima lettura salvata) e i datastore PBS ──
+const righeStorage = computed(() => {
+  const fuori = new Map<string, { chiave: string; nome: string; nodo: string; tipo: string; usato: number; totale: number; perc: number }>()
+  const conDatastore = datastore.value.length > 0
+  for (const n of nodes.value) {
+    if (conDatastore && n.node_type === 'pbs') continue
+    for (const s of n.host_info?.storage || []) {
+      const tot = s.total_gb || 0
+      if (!s.name || tot <= 0) continue
+      // Lo storage PBS visto dal nodo è lo stesso datastore che leggiamo dal PBS
+      if (conDatastore && s.type === 'pbs') continue
+      const condiviso = !!s.shared
+      const chiave = condiviso ? `condiviso:${s.name}` : `${n.id}:${s.name}`
+      if (fuori.has(chiave)) continue
+      const usato = s.used_gb || 0
+      fuori.set(chiave, {
+        chiave,
+        nome: s.name,
+        nodo: condiviso ? t('cruscotto.storage.condiviso') : n.name,
+        tipo: s.type || '',
+        usato,
+        totale: tot,
+        perc: perc(usato, tot) || 0,
+      })
+    }
+  }
+  const GIB = 1024 ** 3
+  for (const d of datastore.value) {
+    if (!d.total) continue
+    const usato = (d.used || 0) / GIB
+    const totale = d.total / GIB
+    fuori.set(`pbs:${d.node_id}:${d.datastore}`, {
+      chiave: `pbs:${d.node_id}:${d.datastore}`,
+      nome: d.datastore,
+      nodo: d.node_name,
+      tipo: 'PBS',
+      usato,
+      totale,
+      perc: d.used_percent ?? perc(usato, totale) ?? 0,
+    })
+  }
+  return [...fuori.values()].sort((a, b) => b.perc - a.perc)
+})
+
+// ── VM e protezioni ──
+type Prot = { col: string; esito: 'ok' | 'warn' | 'copia' | 'no'; testo: string; titolo: string }
+
+const indice = computed(() => {
+  const per = { replica: new Map<string, JobCruscotto>(), backup: new Map<string, JobCruscotto>(), snapshot: new Map<string, JobCruscotto>(), copia: new Map<string, JobCruscotto>() }
+  for (const j of esiti.value?.job || []) {
+    if (!j.attivo) continue
+    const dove = j.tipo === 'replica' || j.tipo === 'ripristino_pbs' ? per.replica
+      : j.tipo === 'backup_pbs' ? per.backup
+      : j.tipo === 'snapshot_vm' ? per.snapshot : null
+    if (!dove) continue
+    for (const id of j.vm_ids) dove.set(`${j.nodo_id ?? '*'}:${id}`, j)
+    if (j.dest_nodo_id != null && j.dest_vm_id != null) per.copia.set(`${j.dest_nodo_id}:${j.dest_vm_id}`, j)
+  }
+  return per
+})
+function trova(m: Map<string, JobCruscotto>, nodo: number | undefined, vmid: number): JobCruscotto | undefined {
+  return m.get(`${nodo ?? '*'}:${vmid}`) || m.get(`*:${vmid}`)
+}
+const NO = (col: string): Prot => ({ col, esito: 'no', testo: '—', titolo: '' })
+
+const righeVm = computed(() => {
+  const ix = indice.value
+  return vms.value
+    .map(v => {
+      const vmid = Number(v.vmid)
+      const nodo = v.node_id
+      const rep = trova(ix.replica, nodo, vmid)
+      const copia = nodo != null ? ix.copia.get(`${nodo}:${vmid}`) : undefined
+      const bk = trova(ix.backup, nodo, vmid)
+      const snap = trova(ix.snapshot, nodo, vmid)
+      const pbs = backupPbs.value[vmid]
+
+      let replica: Prot = NO('r')
+      if (rep) replica = { col: 'r', esito: 'ok', testo: '✓', titolo: t('cruscotto.vm.jobReplica', { nome: rep.nome }) }
+      else if (copia) replica = { col: 'r', esito: 'copia', testo: `● ${t('cruscotto.vm.copia')}`, titolo: t('cruscotto.vm.copiaTitolo', { nodo: nomeNodo(copia.nodo_id) }) }
+
+      let backup: Prot = NO('b')
+      if (bk) backup = { col: 'b', esito: 'ok', testo: '✓', titolo: t('cruscotto.vm.jobBackup', { nome: bk.nome }) }
+      else if (pbs === 'ok') backup = { col: 'b', esito: 'ok', testo: '✓', titolo: t('cruscotto.vm.backupPbs', { id: vmid }) }
+      else if (pbs === 'err') backup = { col: 'b', esito: 'warn', testo: '▲', titolo: t('cruscotto.vm.backupFallito', { id: vmid }) }
+
+      const snapshot: Prot = snap ? { col: 's', esito: 'ok', testo: '✓', titolo: t('cruscotto.vm.jobSnapshot', { nome: snap.nome }) } : NO('s')
+
+      const accesa = v.status === 'running'
+      return {
+        chiave: `${nodo ?? v.node}:${vmid}`,
+        vmid,
+        nome: v.name || '—',
+        nodo: v.node || nomeNodo(nodo),
+        accesa,
+        stato: te(`vm.statoVm.${v.status}`) ? t(`vm.statoVm.${v.status}`) : (v.status || '—'),
+        replica,
+        backup,
+        snapshot,
+        protetta: replica.esito !== 'no' || backup.esito === 'ok' || snapshot.esito !== 'no',
+      }
+    })
+    .sort((a, b) => a.nodo.localeCompare(b.nodo) || a.vmid - b.vmid)
+})
+const vmNonProtette = computed(() => righeVm.value.filter(v => !v.protetta).length)
+const vmVisibili = computed(() => (soloNonProtette.value ? righeVm.value.filter(v => !v.protetta) : righeVm.value))
+
+// ── KPI in testata ──
+const kpi = computed<SummaryItem[]>(() => {
+  const inLinea = nodes.value.filter(n => n.is_online).length
+  const accese = vms.value.filter(v => v.status === 'running').length
+  const attivi = (esiti.value?.job || []).filter(j => j.attivo).length
+  const nellaFinestra = (esiti.value?.esecuzioni || []).filter(e => new Date(e.inizio).getTime() >= inizioFinestra.value)
+  const riuscite = nellaFinestra.filter(e => e.stato === 'success').length
+  const fallite = nellaFinestra.filter(e => FALLITI.has(e.stato)).length
+  const ritardo = salute.value?.overdue_group_count || salute.value?.overdue_count || 0
+  const inCorso = Math.max(
+    righeJob.value.filter(r => r.caselle[r.caselle.length - 1]?.esito === 'run').length,
+    salute.value?.running_count || 0,
+  )
+  const pieni = righeStorage.value.filter(s => s.perc >= 85)
+  return [
+    { key: 'nodi', value: `${inLinea}/${nodes.value.length}`, label: t('cruscotto.kpi.nodi'), tone: inLinea < nodes.value.length ? 'err' : '' },
+    { key: 'vm', value: `${accese}/${vms.value.length}`, label: t('cruscotto.kpi.vm') },
+    { key: 'job', value: attivi, label: t('cruscotto.kpi.job') },
+    { key: 'ok', value: `✓ ${riuscite}`, label: t('cruscotto.kpi.riuscite'), tone: riuscite ? 'ok' : '' },
+    { key: 'ko', value: `✕ ${fallite}`, label: t('cruscotto.kpi.fallite'), tone: fallite ? 'err' : '' },
+    { key: 'ritardo', value: ritardo, label: t('cruscotto.kpi.ritardo'), tone: ritardo ? 'warn' : '' },
+    { key: 'corso', value: inCorso, label: t('cruscotto.kpi.inCorso') },
+    { key: 'storage', value: pieni.length, label: t('cruscotto.kpi.storage'), tone: pieni.some(s => s.perc >= 95) ? 'err' : pieni.length ? 'warn' : '' },
+  ]
+})
+
+function vaiA(key: string) {
+  if (key === 'ko' || key === 'ritardo') soloProblemi.value = true
+  const id = ({ nodi: 'cr-nodi', vm: 'cr-vm', storage: 'cr-storage' } as Record<string, string>)[key] || 'cr-job'
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 </script>
 
@@ -314,181 +711,193 @@ function formatDelay(hours?: number | null): string {
   flex-direction: column;
   gap: var(--space-3);
 }
-
-
 .card {
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   overflow: hidden;
+  scroll-margin-top: var(--space-3);
 }
 .card-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg-body);
   flex-wrap: wrap;
 }
-.card-title {
-  margin: 0;
-  font-size: 0.95rem;
-  color: var(--color-text-primary);
-  font-weight: 600;
-}
-.card-sub {
-  margin: 2px 0 0;
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-}
-
-.card-alert {
-  border-color: var(--color-warning-fg);
-}
-
-.health-badge {
-  font-size: var(--t-small);
-  font-weight: 600;
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.health-badge-ok {
-  background: var(--color-success-dim);
-  color: var(--color-success-fg, #4ade80);
-}
-.health-badge-warn {
-  background: var(--color-warning-dim);
-  color: var(--color-warning-fg, #fbbf24);
-}
-
-.health-ok {
-  padding: var(--space-3) var(--space-4);
-  font-size: 0.86rem;
-  color: var(--color-text-secondary);
-}
-
-.health-running {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-info-dim);
-  font-size: 0.86rem;
-}
-.running-list {
-  margin: var(--space-2) 0 var(--space-3);
-  padding-left: 1.2rem;
-  color: var(--color-text-secondary);
-}
-.running-list li {
-  margin: 0.2rem 0;
-}
-
-.health-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.86rem;
-}
-.health-table th {
-  text-align: left;
-  padding: 4px 10px;
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-body);
-  border-bottom: 1px solid var(--color-border);
-}
-.health-table td {
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-.health-table tr:last-child td {
-  border-bottom: 0;
-}
-.health-sub {
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-  margin-top: 2px;
-}
-
-.schedule-details {
-  border-top: 1px solid var(--color-border);
-  padding: var(--space-3) var(--space-4);
-}
-.schedule-details summary {
-  cursor: pointer;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  margin-bottom: var(--space-2);
-}
-.health-table-compact td,
-.health-table-compact th {
-  padding: 4px 10px;
-}
-.row-overdue td {
-  background: var(--color-warning-dim);
-}
-
-.metrics-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.86rem;
-}
-.metrics-table th {
-  text-align: left;
-  padding: 4px 10px;
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-body);
-  border-bottom: 1px solid var(--color-border);
-}
-.metrics-table td {
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-.metrics-table tr:last-child td {
-  border-bottom: 0;
-}
-.metric-row {
+.head-t,
+.head-r {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex-wrap: wrap;
 }
-.bar {
-  flex: 1;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--color-bg-element);
-  overflow: hidden;
-  min-width: 80px;
+.head-r {
+  gap: var(--space-3);
 }
-.bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.3s ease;
-}
-.metric-num {
-  min-width: 52px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.card-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
   color: var(--color-text-primary);
-  font-size: 0.82rem;
 }
-.metric-detail {
+.conteggio,
+.sotto {
   font-size: var(--t-small);
   color: var(--color-text-secondary);
-  margin-top: 4px;
-  font-family: var(--font-mono);
 }
-.load {
-  font-family: var(--font-mono);
+.faint {
+  color: var(--color-text-tertiary);
+}
+.vuoto {
+  margin: 0;
+  padding: var(--space-3);
   font-size: var(--t-small);
+  color: var(--color-text-secondary);
+}
+.avviso {
+  font-size: var(--t-small);
+  color: var(--color-warning-fg);
+}
+.filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-small);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.link-gruppo {
+  margin-left: var(--space-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+  color: var(--color-info-fg);
+}
+.nome {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.vmid {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.c {
+  text-align: center;
+}
+.segno {
+  font-weight: 700;
+}
+.s-ok { color: var(--color-success-fg); }
+.s-err { color: var(--color-danger-fg); }
+.s-warn { color: var(--color-warning-fg); }
+.s-run,
+.s-none { color: var(--color-info-fg); }
+
+/* Barra dei 14 giorni */
+.giorni {
+  display: grid;
+  grid-template-columns: repeat(14, 20px);
+  gap: 3px;
+}
+.giorni.testa span {
+  font-size: var(--t-small);
+  font-weight: 400;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+.giorni.testa span.oggi {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+.g {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+.g-ok { background: var(--color-success); color: #fff; }
+.g-err { background: var(--color-danger); color: #fff; }
+.g-warn { background: var(--color-warning); color: var(--color-navy); }
+.g-run { background: var(--color-info); color: #fff; }
+.g-none { background: var(--color-bg-body); border: 1px dashed var(--color-border); }
+.legenda {
+  display: inline-flex;
+  gap: var(--space-3);
+  font-size: var(--t-small);
+  color: var(--color-text-secondary);
+}
+.legenda > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.legenda .g {
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  font-size: 11px;
+}
+.job-14 .col-giorni {
+  width: 1%;
+}
+.job-14 .col-nome {
+  min-width: 220px;
+}
+.job-14 .quando {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.job-14 tr.spento td {
+  opacity: 0.6;
+}
+.riga-gruppo th {
+  position: static;
+  background: var(--color-bg-body);
+  font-size: var(--t-small);
+  font-weight: 600;
+  text-align: left;
+  color: var(--color-text-primary);
+}
+.riga-gruppo .n {
+  margin-left: 4px;
+  font-weight: 400;
   color: var(--color-text-secondary);
 }
 
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+/* Nodi e storage affiancati */
+.due {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+@media (max-width: 1280px) {
+  .due { grid-template-columns: 1fr; }
+}
+.corta {
+  max-height: 360px;
+}
+.meter.lunga {
+  width: 90px;
+}
+
+/* VM */
+.vm-scroll {
+  max-height: 460px;
+}
+.prot {
+  font-weight: 700;
+}
+.p-ok { color: var(--color-success-fg); }
+.p-warn { color: var(--color-warning-fg); }
+.p-copia { font-weight: 400; color: var(--color-text-secondary); }
+.p-no { font-weight: 400; color: var(--color-text-tertiary); }
 </style>
