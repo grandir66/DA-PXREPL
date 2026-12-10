@@ -5,6 +5,21 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.38.6] - 2026-12-10
+
+I difetti dei wizard rimasti dal giro a Domarc.
+
+### Modifiche
+- **Snapshot VM**: l'orario si sceglie coi riquadri degli altri wizard (a mano, ogni ora, giornaliero, settimanale, mensile, avanzato) al posto del cron scritto a mano; un job esistente si riapre sul riquadro giusto (`frontend/src/utils/cronConfig.ts`). Il riepilogo elenca le VM con id e nome e scrive l'orario per esteso; anche l'elenco dei job scrive «Giornaliero · 03:00» invece di `0 3 * * *`.
+- **Wizard di replica e di backup PBS**: riepilogo prima di «Crea job» (tipo, VM e nodo, destinazione, orario); avviso se la VM ha già un job dello stesso tipo verso la stessa destinazione (non blocca); il campo del datastore propone quelli letti dal PBS; con un solo PBS registrato è già scelto.
+- **Migrazioni**: orario coi riquadri; sotto il modulo è scritto perché «Crea job» è spento (nome, nodi, VM, origine e destinazione uguali).
+- **Menu «Nuovo job» delle Repliche**: sigla ZFS, PVE o PBS al posto del pallino colorato, che da solo non si distingueva.
+
+### Correzioni
+- **Snapshot VM**: l'avviso «etichetta già usata» usciva anche quando i due job non avevano VM in comune.
+- **Backup PBS**: i passi sono numerati 1-4 (dopo la 3.38.5 erano 1, 2, 4, 5); un disco di cui il nodo non dà la dimensione mostra «—» invece di «0 B».
+- **Replica di file**: un endpoint senza nome compare col suo indirizzo, non come «—» o come riga vuota nel wizard.
+
 ## [3.38.5] - 2026-12-10
 
 Giro sui wizard a Domarc (snapshot VM, backup PBS, migrazione, replica di file, lotto di repliche), percorsi fino all'ultimo passo senza creare job.

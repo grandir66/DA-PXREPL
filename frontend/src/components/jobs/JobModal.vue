@@ -20,7 +20,7 @@
           :disabled="!canJumpTo(i)"
           v-show="!passoSaltato(i)"
         >
-          <span class="jm-step-num">{{ i + 1 }}</span>
+          <span class="jm-step-num">{{ numeroPasso(i) }}</span>
           <span class="jm-step-label">{{ t(`jobModale.passo.${s.id}`) }}</span>
         </button>
       </nav>
@@ -157,7 +157,7 @@
                       <span class="badge badge-outline">{{ d.storage || '—' }}</span>
                     </td>
                     <td><code class="muted">{{ d.dataset || d.volume || '—' }}</code></td>
-                    <td class="num">{{ humanBytes(d.size_bytes) }}</td>
+                    <td class="num">{{ d.size_bytes ? humanBytes(d.size_bytes) : '—' }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -248,8 +248,13 @@
                 v-model="form.pbs_datastore"
                 type="text"
                 class="form-input"
+                list="jm-datastore-pbs"
                 :placeholder="t('jobModale.datastoreVuoto')"
               />
+              <datalist id="jm-datastore-pbs">
+                <option v-for="d in datastoreNoti" :key="d" :value="d" />
+              </datalist>
+              <small v-if="datastoreNoti.length">{{ t('jobModale.datastoreNoti', { elenco: datastoreNoti.join(', ') }) }}</small>
             </div>
 
             <div class="field field-full" v-if="form.kind === 'pve_native'">
@@ -299,6 +304,10 @@
           />
         </div>
 
+        <p v-if="currentStep === 1 && doppioni.length" class="jm-doppione">
+          <Icon name="alert-triangle" :size="14" /> {{ t('jobModale.doppione', { job: doppioni.join(', ') }) }}
+        </p>
+
         <!-- ===== Step 4: Pianificazione ===== -->
         <div v-show="currentStep === 3" class="jm-section">
           <h3>{{ t('jobModale.pianificazione') }}</h3>
@@ -307,6 +316,12 @@
 
         <!-- ===== Step 5: Avanzate & Notifiche ===== -->
         <div v-show="currentStep === 4" class="jm-section">
+          <dl class="jm-riepilogo">
+            <dt>{{ t('jobModale.riepTipo') }}</dt><dd>{{ kindLabel }}</dd>
+            <dt>{{ t('jobModale.riepVm') }}</dt><dd>#{{ form.vm_id }} {{ form.vm_name || '' }} · {{ store.nodeById(form.source_node_id || undefined)?.name || '—' }}</dd>
+            <dt>{{ t('jobModale.riepDest') }}</dt><dd>{{ riepilogoDestinazione }}</dd>
+            <dt>{{ t('jobModale.riepPianificazione') }}</dt><dd>{{ cronToHuman(form.schedule) }}</dd>
+          </dl>
           <h3>{{ t('jobModale.avanzate') }}</h3>
           <div class="jm-grid">
             <template v-if="form.kind === 'syncoid'">
@@ -445,7 +460,7 @@
         <div class="jm-foot-left">
           <span v-if="form.schedule" class="jm-summary-chip">
             <strong>{{ t('jobModale.riepPianificazione') }}</strong>
-            <code>{{ form.schedule }}</code>
+            {{ cronToHuman(form.schedule) }}
           </span>
           <span v-if="form.vm_id" class="jm-summary-chip">
             <strong>{{ t('jobModale.riepVm') }}</strong> #{{ form.vm_id }} {{ form.vm_name || '' }}
@@ -493,6 +508,8 @@ import VMRegistrationFields, { type VMRegistration } from './VMRegistrationField
 import ScheduleEditor from './ScheduleEditor.vue'
 import { useI18n } from 'vue-i18n'
 import { normalizeZfsReplicaDest } from '../../utils/zfsNaming'
+import { cronToHuman } from '../../utils/cronHuman'
+import pbsStatoService from '../../services/pbsStato'
 
 interface DiskInfo {
   disk_name: string
@@ -788,6 +805,10 @@ watch(
       }
     }
     if (form.value.source_node_id) reloadVMs()
+    if (!form.value.pbs_node_id && store.pbsNodes.length === 1 && (form.value.kind === 'backup_pbs' || form.value.kind === 'recovery_pbs')) {
+      form.value.pbs_node_id = store.pbsNodes[0]!.id as any
+    }
+    void caricaDatastore()
     if (form.value.vm_id && form.value.source_node_id) loadDisks()
   }
 )
@@ -881,6 +902,50 @@ const kindLabel = computed(() => {
     case 'recovery_pbs':
       return t(`jobModale.tipo.${form.value.kind}`)
   }
+})
+
+// Numero mostrato: i passi saltati non lasciano buchi (1, 2, 3, 4).
+function numeroPasso(i: number) {
+  return steps.slice(0, i + 1).filter((_, k) => !passoSaltato(k)).length
+}
+
+// Datastore letti dai PBS (se la lettura è accesa): si offrono, il campo resta libero.
+const datastorePerPbs = ref<Record<number, string[]>>({})
+async function caricaDatastore() {
+  try {
+    const r = await pbsStatoService.stato()
+    const m: Record<number, string[]> = {}
+    for (const d of r.data.datastores || []) (m[d.node_id] ||= []).push(d.datastore)
+    datastorePerPbs.value = m
+  } catch {
+    datastorePerPbs.value = {}
+  }
+}
+const datastoreNoti = computed(() => datastorePerPbs.value[form.value.pbs_node_id || 0] || [])
+
+// Stessa VM, stesso tipo, stessa destinazione: quasi sempre è una svista.
+const doppioni = computed(() => {
+  if (isEdit.value || !form.value.vm_id) return []
+  const f = form.value
+  const dest = f.kind === 'backup_pbs' ? f.pbs_node_id : f.dest_node_id
+  if (!dest) return []
+  return store.jobs
+    .filter(j =>
+      j.kind === f.kind && Number(j.vm_id) === Number(f.vm_id) &&
+      Number(j.source_node_id) === Number(f.source_node_id) &&
+      Number(f.kind === 'backup_pbs' ? j.pbs_node_id : j.dest_node_id) === Number(dest))
+    .map(j => j.name)
+    .filter((n, i, a) => a.indexOf(n) === i)
+})
+
+const riepilogoDestinazione = computed(() => {
+  const f = form.value
+  const pbs = store.nodeById(f.pbs_node_id || undefined)?.name
+  const nodo = store.nodeById(f.dest_node_id || undefined)?.name
+  if (f.kind === 'backup_pbs') return [pbs, f.pbs_datastore].filter(Boolean).join(' · ') || '—'
+  if (f.kind === 'recovery_pbs') return [nodo, pbs && `PBS ${pbs}`, f.restore_storage].filter(Boolean).join(' · ') || '—'
+  if (f.kind === 'syncoid') return [nodo, syncoidDestPreview.value.zfsPath].filter(Boolean).join(' · ') || '—'
+  return [nodo, f.registration.dest_storage].filter(Boolean).join(' · ') || '—'
 })
 
 const canAdvance = computed(() => {
@@ -1676,6 +1741,23 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   border-radius: var(--radius-md);
   font-size: 0.82rem;
 }
+.jm-doppione {
+  margin: var(--space-2) 0 0;
+  font-size: 0.85rem;
+  color: var(--color-warning-fg);
+}
+.jm-riepilogo {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border, #333);
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+.jm-riepilogo dt { color: var(--color-text-secondary); }
+.jm-riepilogo dd { margin: 0; font-weight: 600; }
 .jm-advance-hint {
   flex: 1 1 100%;
   margin: var(--space-2) 0 0;

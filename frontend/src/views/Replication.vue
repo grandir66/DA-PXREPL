@@ -18,35 +18,35 @@
           </button>
           <ul v-if="newMenuOpen" class="repl-new-menu">
             <li @click="openCreate('syncoid')">
-              <span class="kind-dot zfs"></span>
+              <span class="kind-sigla zfs">ZFS</span>
               <div>
                 <strong>{{ t('repliche.zfs') }}</strong>
                 <small>{{ t('repliche.zfsSotto') }}</small>
               </div>
             </li>
             <li @click="newMenuOpen = false; lottoVisibile = true">
-              <span class="kind-dot zfs"></span>
+              <span class="kind-sigla zfs">ZFS</span>
               <div>
                 <strong>{{ t('lotto.voceMenu') }}</strong>
                 <small>{{ t('lotto.voceMenuSotto') }}</small>
               </div>
             </li>
             <li @click="openCreate('pve_native')">
-              <span class="kind-dot zfs"></span>
+              <span class="kind-sigla zfs">PVE</span>
               <div>
                 <strong>{{ t('repliche.pveNativa') }}</strong>
                 <small>{{ t('repliche.pveNativaSotto') }}</small>
               </div>
             </li>
             <li @click="openCreate('recovery_pbs')">
-              <span class="kind-dot pbs"></span>
+              <span class="kind-sigla pbs">PBS</span>
               <div>
                 <strong>{{ t('repliche.viaPbs') }}</strong>
                 <small>{{ t('repliche.viaPbsSotto') }}</small>
               </div>
             </li>
             <li class="repl-new-menu-link" @click="goPbsBackup">
-              <span class="kind-dot pbs"></span>
+              <span class="kind-sigla pbs">PBS</span>
               <div>
                 <strong>{{ t('repliche.backupPbs') }}</strong>
                 <small>{{ t('repliche.backupPbsSotto') }}</small>
@@ -492,6 +492,19 @@ const vClickOutside = {
   font-size: 0.74rem;
   color: var(--color-text-secondary);
 }
+.kind-sigla {
+  flex-shrink: 0;
+  min-width: 34px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+.kind-sigla.zfs { color: var(--color-zfs); }
+.kind-sigla.pbs { color: var(--color-pbs); border-style: dashed; }
 .kind-dot {
   width: 10px;
   height: 10px;

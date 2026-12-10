@@ -9,6 +9,10 @@ import {
   type VmTargetRef,
 } from '../../services/vmSnapshots'
 import { useI18n } from 'vue-i18n'
+import ScheduleEditor from '../jobs/ScheduleEditor.vue'
+import type { ScheduleConfig } from '../../services/schedule'
+import { cronAConfig } from '../../utils/cronConfig'
+import { cronToHuman } from '../../utils/cronHuman'
 
 const { t } = useI18n()
 
@@ -47,10 +51,21 @@ const form = reactive({
   notify_subject: '',
 })
 
+// Stessi riquadri degli altri wizard; al server va sempre il cron (10/12/2026).
+const scheduleConfig = ref<ScheduleConfig>(cronAConfig(form.schedule))
+
 const labelValid = computed(() => /^[a-z][a-z0-9]{1,15}$/.test(form.label))
 const labelConflict = computed(() => {
+  // Due job con la stessa etichetta si pestano solo sulle VM in comune. Con un
+  // selettore (tag, nodo) le VM cambiano da sole: lì l'avviso resta.
+  const mie = new Set(form.targets.map(targetKey))
+  const conSelettori = (s?: { tags?: string[]; node_ids?: number[] } | null) =>
+    !!(s?.tags?.length || s?.node_ids?.length)
   const others = (props.existingJobs || []).filter(
-    (j) => j.label === form.label && j.is_active && j.id !== props.job?.id,
+    (j) =>
+      j.label === form.label && j.is_active && j.id !== props.job?.id &&
+      (conSelettori(j.selectors) || form.sel_tags.length > 0 || form.sel_node_ids.length > 0 ||
+        (j.targets || []).some((x) => mie.has(targetKey(x)))),
   )
   return others.map((j) => j.name)
 })
@@ -188,6 +203,7 @@ function loadFromJob(job: VmSnapshotJob) {
   form.sel_node_ids = [...(job.selectors?.node_ids || [])]
   form.sel_exclude = (job.selectors?.exclude_vmids || []).join(', ')
   form.schedule = job.schedule || ''
+  scheduleConfig.value = cronAConfig(form.schedule)
   form.is_active = job.is_active
   form.notify_mode = (job.notify_mode as typeof form.notify_mode) || 'failure'
   form.notify_subject = job.notify_subject || ''
@@ -211,6 +227,7 @@ function resetForm() {
   form.notify_subject = ''
   step.value = 1
   errorMsg.value = ''
+  scheduleConfig.value = cronAConfig(form.schedule)
 }
 
 async function submit() {
@@ -398,17 +415,7 @@ onMounted(loadIndex)
       </div>
 
       <div v-show="step === 3" class="modal-body">
-        <div class="form-group">
-          <label>{{ t('snapJob.cron') }}</label>
-          <input v-model="form.schedule" class="form-input" placeholder="0 3 * * *" />
-          <small class="text-muted"><i18n-t keypath="snapJob.esempi" tag="span"><template #a><code>0 * * * *</code></template><template #b><code>0 3 * * *</code></template><template #c><code>0 3 * * 0</code></template></i18n-t></small>
-        </div>
-        <div class="preset-row">
-          <button type="button" class="btn btn-sm btn-secondary" @click="form.schedule = '0 * * * *'">{{ t('snapJob.oOra') }}</button>
-          <button type="button" class="btn btn-sm btn-secondary" @click="form.schedule = '0 3 * * *'">{{ t('snapJob.oNotte') }}</button>
-          <button type="button" class="btn btn-sm btn-secondary" @click="form.schedule = '0 3 * * 0'">{{ t('snapJob.oSett') }}</button>
-          <button type="button" class="btn btn-sm btn-secondary" @click="form.schedule = ''">{{ t('snapJob.oManuale') }}</button>
-        </div>
+        <ScheduleEditor v-model="scheduleConfig" @cron="form.schedule = $event || ''" />
         <div class="form-group mt-3">
           <label>{{ t('snapJob.notifiche') }}</label>
           <select v-model="form.notify_mode" class="form-input">
@@ -427,10 +434,14 @@ onMounted(loadIndex)
       <div v-show="step === 4" class="modal-body">
         <ul class="summary-list">
           <li><strong>{{ preview.length }}</strong> {{ t('snapJob.rSelezionate', { n: form.targets.length }) }}<span v-if="form.sel_tags.length || form.sel_node_ids.length"> {{ t('snapJob.rSelettori') }} {{ form.sel_tags.length ? 'tag: ' + form.sel_tags.join(', ') : '' }} {{ form.sel_node_ids.length ? t('snapJob.rNodi') : '' }}</span>)
+            <div v-if="preview.length" class="riep-vm">
+              <span v-for="vm in preview.slice(0, 24)" :key="targetKey(vm)" class="riep-vm-voce"><span class="vmid">{{ vm.vmid }}</span> {{ vm.name }}</span>
+              <span v-if="preview.length > 24" class="text-muted">{{ t('snapJob.rAltre', { n: preview.length - 24 }) }}</span>
+            </div>
           </li>
           <li><i18n-t keypath="snapJob.rLabel" tag="span"><template #label><code>{{ form.label }}</code></template><template #n><strong>{{ form.keep }}</strong></template></i18n-t></li>
           <li>RAM/vmstate: <strong>{{ form.include_vmstate ? t('snapJob.siQemu') : 'No' }}</strong></li>
-          <li>{{ t('snapJob.rPianificazione') }} <code>{{ form.schedule || t('snapJob.soloManuale') }}</code></li>
+          <li>{{ t('snapJob.rPianificazione') }} <strong>{{ cronToHuman(form.schedule) }}</strong></li>
           <li v-if="preview.some((vm) => vm.has_pvesr)" class="text-warning">
             <Icon name="alert-triangle" :size="14" /> {{ t('snapJob.rPvesr', { n: preview.filter((vm) => vm.has_pvesr).length }) }}
           </li>
@@ -478,6 +489,8 @@ onMounted(loadIndex)
   width: min(760px, 94vw); max-height: 90vh; overflow: auto;
 }
 .modal-head, .modal-foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; gap: 12px; }
+.riep-vm { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 2px; font-size: .85rem; }
+.riep-vm-voce .vmid { font-family: var(--font-mono, monospace); opacity: .75; }
 .foot-hint { color: #f1c40f; font-size: .8rem; margin-right: auto; }
 .modal-foot .btn-primary:only-child, .modal-foot .btn-primary:first-child { margin-left: auto; }
 .req { color: #e74c3c; }

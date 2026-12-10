@@ -15,12 +15,11 @@ Riccardo, 10/12: «cerca a fondo eventuali problemi, sia di interfaccia che dei 
   - Dashboard: le caselle contano solo le repliche («Backup PBS 0» con 2 job di backup degli host accesi); mancano snapshot VM e backup host. In Backup PBS la linguetta «Job di backup» dice 0 e la casella sopra dice 2.
   - Snapshot VM mostra il cron grezzo («0 3 * * *») dove le altre pagine scrivono «Giornaliero · 03:00». Nodi: la versione del PBS è scritta per esteso e sfonda la colonna. Repliche a 1568 px: tabella e quarta casella tagliate a destra (a 1920 non guardato).
   - [x] **Wizard percorsi a schermo il 10/12 (Riccardo: «Sì, i wizard»), fino all'ultimo passo senza creare job; corretti con la 3.38.5**: ordine delle VM per id (replica, backup PBS, migrazioni), passo «Registrazione VM» tolto dal solo backup PBS, parentesi nel riepilogo degli snapshot e «Avanti» che saltava a sinistra, «Avanti» della replica di file senza nome né endpoint. Il lotto di repliche è a posto (VM in ordine, storage a elenco, le VM del nodo di destinazione spariscono dalla scelta).
-  - Visti nei wizard e non toccati, da decidere:
-    - Snapshot VM: il riepilogo dice quante VM ma non quali (id e nome); la pianificazione è un cron scritto a mano, negli altri wizard c'è il selettore a riquadri; si possono scegliere anche le repliche spente e i template; l'avviso «etichetta già usata» esce anche senza VM in comune con l'altro job.
-    - Backup PBS: il datastore si scrive a mano (il prodotto li conosce già dalla lettura dei PBS); con un solo PBS registrato non è già scelto; disco qcow2 su NFS con dimensione «0 B»; nessun riepilogo prima di «Crea job».
-    - Migrazione: un modulo solo, senza scelta dello storage di destinazione e con cron scritto a mano; origine e destinazione uguali si possono scegliere (il pulsante resta spento, senza dire perché).
-    - Replica di file: un endpoint senza nome compare come «—» nell'elenco e come « (synology)» nel wizard; i due endpoint di Domarc (172.16.1.x) non sono mai stati provati, quindi i passi delle cartelle non li ho potuti percorrere.
-    - Menu «Nuovo job» delle Repliche: pallini verdi e rossi senza legenda (Riccardo è daltonico: serve una forma o una scritta).
+  - [x] **3.38.6 (10/12, Riccardo: «Sistema anche i difetti dei wizard rimasti»)**: snapshot VM con orario a riquadri, riepilogo con id e nome, avviso sull'etichetta solo con VM in comune; wizard di replica e backup PBS con riepilogo, avviso di doppione, datastore proposti, PBS unico già scelto, passi numerati 1-4, «—» al posto di «0 B»; migrazioni con orario a riquadri e motivo del pulsante spento; endpoint senza nome col suo indirizzo; sigle al posto dei pallini nel menu «Nuovo job».
+  - Rimasti, servono una decisione o una prova che non ho:
+    - Snapshot VM: si possono ancora scegliere le repliche spente e i template (per escluderli serve sapere dal server quali VM sono repliche; oggi l'indice non lo dice).
+    - Migrazione: manca la scelta dello storage di destinazione (il server oggi prende `hw_config.storage`, va progettato).
+    - Replica di file: passi delle cartelle mai percorsi, i due endpoint di Domarc (172.16.1.x) non sono mai stati provati.
   - Non guardata: la pagina in inglese.
 
 ## 2026-12-10 — PX-NAS: poco spazio visibile per le repliche, e spazio da liberare

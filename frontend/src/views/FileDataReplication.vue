@@ -427,7 +427,7 @@ const vClickOutside = {
           </thead>
           <tbody>
             <tr v-for="ep in endpoints" :key="ep.id">
-              <td><strong>{{ ep.name || '—' }}</strong></td>
+              <td><strong>{{ ep.name || ep.host }}</strong></td>
               <td><span class="badge">{{ ep.endpoint_type }}</span></td>
               <td>{{ ep.role }}</td>
               <td class="caps-cell">

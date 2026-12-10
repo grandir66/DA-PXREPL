@@ -396,6 +396,10 @@
     "copiato": "Log copied to the clipboard"
   },
   "jobModale": {
+    "datastoreNoti": "Datastores on this PBS: {elenco}",
+    "doppione": "This VM already has a job of the same kind to the same destination: {job}. You can go on, but it is usually a mistake.",
+    "riepTipo": "Kind:",
+    "riepDest": "Destination:",
     "nuovo": "New job — {cosa}",
     "modifica": "Edit job — {cosa}",
     "passo": {
@@ -1140,6 +1144,11 @@
     "confElimina": "Delete pvesr job {id} from Proxmox?"
   },
   "migrazioni": {
+    "quando": "When",
+    "stessoNodo": "Source and destination are the same node: pick two different ones.",
+    "serveNome": "To create the job: enter a name.",
+    "serveNodi": "To create the job: pick the source and destination nodes.",
+    "serveVm": "To create the job: pick the VM.",
     "sottotitolo": "Move and copy VMs between nodes",
     "nuovaBtn": "+ New migration",
     "percorso": "Source → Destination",
@@ -1208,6 +1217,7 @@
     "confElimina": "Delete job “{nome}”? Existing snapshots stay on the VMs."
   },
   "snapJob": {
+    "rAltre": "and {n} more",
     "modifica": "Edit snapshot job",
     "nuovo": "New snapshot job",
     "p1": "1. VM selection",

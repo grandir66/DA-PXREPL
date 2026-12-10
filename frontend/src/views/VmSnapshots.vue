@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { dataOra } from '../utils/formato'
+import { cronToHuman } from '../utils/cronHuman'
 import axios from 'axios'
 import { onMounted, onUnmounted, ref } from 'vue'
 import Icon from '../components/ui/Icon.vue'
@@ -195,7 +196,7 @@ onUnmounted(() => {
                   <span v-if="job.include_vmstate" class="vs-chip vs-chip-ram" :title="t('snapVm.ram')">RAM</span>
                 </td>
                 <td>{{ resolvedVmCount(job) ?? '—' }}</td>
-                <td><code>{{ job.schedule || 'manuale' }}</code></td>
+                <td>{{ cronToHuman(job.schedule) }}</td>
                 <td>
                   {{ fmtDate(job.last_run_at) }}
                   <small v-if="job.last_run_duration_sec" class="d-block muted">{{ job.last_run_duration_sec }}s</small>

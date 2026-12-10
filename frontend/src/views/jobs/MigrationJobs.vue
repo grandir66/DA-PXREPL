@@ -45,7 +45,7 @@
                 </span>
               </td>
               <td>
-                <code v-if="job.schedule">{{ job.schedule }}</code>
+                <span v-if="job.schedule">{{ cronToHuman(job.schedule) }}</span>
                 <span v-else class="text-secondary">-</span>
               </td>
               <td>
@@ -124,11 +124,12 @@
           <label>{{ t('migrazioni.vmidDest') }}</label>
           <input v-model.number="form.dest_vm_id" type="number" class="form-input" :placeholder="t('migrazioni.auto')" min="100" />
         </div>
-        <div class="form-group">
-          <label>{{ t('migrazioni.cron') }}</label>
-          <input v-model="form.schedule" class="form-input" :placeholder="t('migrazioni.segnCron')" />
-        </div>
       </div>
+      <div class="form-group">
+        <label>{{ t('migrazioni.quando') }}</label>
+        <ScheduleEditor v-model="scheduleConfig" @cron="form.schedule = $event || ''" />
+      </div>
+      <p v-if="motivoBlocco" class="mig-blocco">{{ motivoBlocco }}</p>
       <template #footer>
         <button class="btn btn-secondary btn-sm" @click="showCreateModal = false">{{ t('comune.annulla') }}</button>
         <button class="btn btn-primary btn-sm" @click="submitCreate" :disabled="saving || !canSubmit">
@@ -151,6 +152,9 @@ import migrationJobsService, { type MigrationJob } from '../../services/migratio
 import nodesService, { type Node } from '../../services/nodes'
 import vmsService, { type VM } from '../../services/vms'
 import { useI18n } from 'vue-i18n'
+import ScheduleEditor from '../../components/jobs/ScheduleEditor.vue'
+import type { ScheduleConfig } from '../../services/schedule'
+import { cronToHuman } from '../../utils/cronHuman'
 
 const { t } = useI18n()
 
@@ -173,6 +177,18 @@ const form = ref({
   migration_type: 'copy',
   dest_vm_id: undefined as number | undefined,
   schedule: '',
+})
+
+const scheduleConfig = ref<ScheduleConfig>({ kind: 'manual' })
+
+// Perché «Crea job» è spento: prima non lo diceva (10/12/2026).
+const motivoBlocco = computed(() => {
+  const f = form.value
+  if (f.source_node_id > 0 && f.source_node_id === f.dest_node_id) return t('migrazioni.stessoNodo')
+  if (!f.name.trim()) return t('migrazioni.serveNome')
+  if (!f.source_node_id || !f.dest_node_id) return t('migrazioni.serveNodi')
+  if (!f.vm_id) return t('migrazioni.serveVm')
+  return ''
 })
 
 const canSubmit = computed(() =>
@@ -233,6 +249,7 @@ function openCreateModal() {
     dest_vm_id: undefined,
     schedule: '',
   }
+  scheduleConfig.value = { kind: 'manual' }
   sourceVms.value = []
   showCreateModal.value = true
 }
@@ -345,4 +362,5 @@ function getStatusClass(status?: string) {
 .form-group { margin-bottom: 12px; }
 .form-group label { display: block; margin-bottom: 4px; font-size: 0.85rem; color: var(--text-secondary); }
 @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+.mig-blocco { margin: 8px 0 0; font-size: .85rem; color: var(--color-warning-fg, #f1c40f); }
 </style>

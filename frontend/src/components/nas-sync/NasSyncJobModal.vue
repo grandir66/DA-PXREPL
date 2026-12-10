@@ -278,7 +278,7 @@ onMounted(loadEndpoints)
           <select v-model="form.source_endpoint_id" class="form-input" :disabled="isEdit">
             <option :value="null" disabled>{{ t('comune.seleziona') }}</option>
             <option v-for="ep in sourceEndpoints" :key="ep.id" :value="ep.id">
-              {{ ep.name }} ({{ ep.endpoint_type }})
+              {{ ep.name || ep.host }} ({{ ep.endpoint_type }})
             </option>
           </select>
           <small v-if="isEdit" class="text-muted">{{ t('fileJob.epOrigineFisso') }}</small>
@@ -305,7 +305,7 @@ onMounted(loadEndpoints)
           <select v-model="form.dest_endpoint_id" class="form-input" :disabled="isEdit">
             <option :value="null" disabled>{{ t('comune.seleziona') }}</option>
             <option v-for="ep in destEndpoints" :key="ep.id" :value="ep.id">
-              {{ ep.name }}
+              {{ ep.name || ep.host }}
             </option>
           </select>
           <small v-if="isEdit" class="text-muted">{{ t('fileJob.epDestFisso') }}</small>

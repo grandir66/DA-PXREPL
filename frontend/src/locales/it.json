@@ -396,6 +396,10 @@
     "copiato": "Registro copiato negli appunti"
   },
   "jobModale": {
+    "datastoreNoti": "Datastore su questo PBS: {elenco}",
+    "doppione": "Questa VM ha già un job dello stesso tipo verso la stessa destinazione: {job}. Puoi proseguire, ma di solito è una svista.",
+    "riepTipo": "Tipo:",
+    "riepDest": "Destinazione:",
     "nuovo": "Nuovo job — {cosa}",
     "modifica": "Modifica job — {cosa}",
     "passo": {
@@ -1140,6 +1144,11 @@
     "confElimina": "Eliminare il job pvesr {id} da Proxmox?"
   },
   "migrazioni": {
+    "quando": "Quando",
+    "stessoNodo": "Origine e destinazione sono lo stesso nodo: scegline due diversi.",
+    "serveNome": "Per creare il job: scrivi il nome.",
+    "serveNodi": "Per creare il job: scegli nodo di origine e di destinazione.",
+    "serveVm": "Per creare il job: scegli la VM.",
     "sottotitolo": "Spostamento e copia di VM tra i nodi",
     "nuovaBtn": "+ Nuova migrazione",
     "percorso": "Origine → Destinazione",
@@ -1208,6 +1217,7 @@
     "confElimina": "Eliminare il job «{nome}»? Gli snapshot esistenti restano sulle VM."
   },
   "snapJob": {
+    "rAltre": "e altre {n}",
     "modifica": "Modifica il job di snapshot",
     "nuovo": "Nuovo job di snapshot",
     "p1": "1. Scelta delle VM",
