@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import Any, Optional
@@ -9,7 +10,11 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from database import Node, NodeType, RecoveryJob, SyncJob, User
+from services.cache_breve import con_cache
 from services.ssh_service import ssh_service
+
+# Vita delle letture pvesr dal nodo: sotto il giro di aggiornamento della pagina.
+VITA_LETTURA_S = 20
 
 logger = logging.getLogger(__name__)
 
@@ -189,9 +194,16 @@ async def discover_pve_sr_jobs(db: Session, user: User) -> list[dict]:
     if not node:
         raise ValueError("Nessun nodo PVE configurato")
 
-    config_jobs = await fetch_cluster_replication_config(node)
-    status_map = await fetch_pvesr_status(node)
-    vms = await fetch_cluster_vms(node)
+    # Tre letture ssh in parallelo e tenute 20 s: la pagina Repliche chiama
+    # questa funzione da tre rotte insieme (10/12/2026, 1,7 s l'una).
+    async def _leggi():
+        return await asyncio.gather(
+            fetch_cluster_replication_config(node),
+            fetch_pvesr_status(node),
+            fetch_cluster_vms(node),
+        )
+
+    config_jobs, status_map, vms = await con_cache(f"pvesr:{node.id}", VITA_LETTURA_S, _leggi)
 
     items: list[dict] = []
     for job in config_jobs:

@@ -8,8 +8,7 @@ Riccardo, 10/12: «cerca a fondo eventuali problemi, sia di interfaccia che dei 
 - [x] Misura di tutte le 73 rotte di lettura dall'LXC 332 e delle chiamate di ogni pagina dal browser.
 - [x] Corretti e rilasciati con la 3.38.3 (dettaglio in CHANGELOG): orari un'ora indietro, spazio libero dello storage nel wizard, carico a 5 minuti, voce «Dashboard» sempre evidenziata, doppio messaggio al passo Destinazione, 500 di `/api/dashboard/overview`, bcrypt a ogni chiamata (zona rossa `routers/auth.py`: tolto solo un calcolo il cui risultato non era usato).
 - [ ] Trovati e non toccati, da decidere:
-  - Elenco dei job di replica lento (1,1 s per 14 job): `list_sync_jobs` chiede lo stato dal vivo di ogni job uno dopo l'altro, e la pagina Repliche lo richiede ogni 10 secondi insieme a backup e recovery. Idea: stato dal vivo solo per i job in corso, o in parallelo.
-  - `pve-replication` (1,75 s a chiamata, tre rotte che fanno lo stesso ssh), `vm-snapshots/vm-index` 2,6 s, `sync-jobs/posizioni/vm` 1,8 s, `dashboard/nodes` 5 s: leggono dai nodi a ogni apertura, senza cache.
+  - [x] **3.38.4 (10/12, Riccardo: «Sì, le lentezze»)**: elenco dei job con stato dal vivo in parallelo e progresso di gruppo solo a corsa in atto; `pve-replication` e `vm-snapshots/vm-index` con cache breve (`services/cache_breve.py`). `sync-jobs/posizioni/vm` e `pbs/job-host` avevano già la cache (lenta solo la prima lettura). `dashboard/nodes` e `dashboard/overview` l'interfaccia non le chiama: lasciate.
   - Molte rotte `async` fanno ssh o lavoro bloccante: con un solo worker le chiamate si mettono in fila.
   - Pagina Cluster chiede `ha/cluster-entry` due volte; Impostazioni chiede `auth/me` due volte; Aggiornamenti interroga lo stato ogni 2 secondi anche a riposo.
   - Wizard di replica: elenco delle VM non ordinato per id; nessun avviso se la VM ha già un job verso la stessa destinazione; manca un riepilogo prima di «Crea job».

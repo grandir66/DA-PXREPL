@@ -211,23 +211,22 @@ async def list_sync_jobs(
     accessible = [j for j in jobs if check_job_access(user, j, db)]
     nodes_by_id = {n.id: n for n in db.query(Node).all()}
 
-    live_by_id: Dict[int, Dict[str, Any]] = {}
-    for job in accessible:
-        source_node = nodes_by_id.get(job.source_node_id)
-        dest_node = nodes_by_id.get(job.dest_node_id)
-        if source_node and dest_node:
-            live_by_id[job.id] = await _get_sync_job_live_state(job, source_node, dest_node)
+    # Stato dal vivo in parallelo: prima un job dopo l'altro (10/12/2026, ~1 s
+    # per 14 job a Domarc, e la pagina lo richiede ogni 10 s).
+    con_nodi = [
+        j for j in accessible
+        if nodes_by_id.get(j.source_node_id) and nodes_by_id.get(j.dest_node_id)
+    ]
+    stati = await asyncio.gather(*[
+        _get_sync_job_live_state(j, nodes_by_id[j.source_node_id], nodes_by_id[j.dest_node_id])
+        for j in con_nodi
+    ])
+    live_by_id: Dict[int, Dict[str, Any]] = {j.id: s for j, s in zip(con_nodi, stati)}
 
     groups: Dict[str, List[SyncJob]] = {}
     for job in accessible:
         if job.vm_group_id:
             groups.setdefault(job.vm_group_id, []).append(job)
-
-    group_progress: Dict[str, Dict[str, Any]] = {}
-    for gid, group_jobs in groups.items():
-        gp = await _compute_vm_group_progress(group_jobs, live_by_id, nodes_by_id)
-        if gp:
-            group_progress[gid] = gp
 
     group_is_running: Dict[str, bool] = {}
     for gid, group_jobs in groups.items():
@@ -237,6 +236,16 @@ async def list_sync_jobs(
             or (live_by_id.get(j.id, {}).get("last_status") or "").lower() == "running"
             for j in group_jobs
         )
+
+    # Il progresso di gruppo l'interfaccia lo mostra solo a gruppo in corsa:
+    # a riposo costava una lettura ssh per ogni disco di ogni VM.
+    in_corsa = [gid for gid in groups if group_is_running[gid]]
+    progressi = await asyncio.gather(*[
+        _compute_vm_group_progress(groups[gid], live_by_id, nodes_by_id) for gid in in_corsa
+    ])
+    group_progress: Dict[str, Dict[str, Any]] = {
+        gid: gp for gid, gp in zip(in_corsa, progressi) if gp
+    }
 
     result = []
     for job in accessible:

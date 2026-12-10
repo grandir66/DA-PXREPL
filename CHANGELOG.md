@@ -5,6 +5,16 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.38.4] - 2026-12-10
+
+Seguito del giro di verifica a Domarc: le letture dai nodi che rallentavano la pagina Repliche e il wizard degli snapshot.
+
+### Prestazioni
+- **Elenco dei job di replica**: lo stato dal vivo si chiede a tutti i job insieme invece che uno dopo l'altro, e il progresso di gruppo (una lettura ssh per ogni disco di ogni VM) si calcola solo per le VM con una corsa in atto, le sole per cui l'interfaccia lo mostra. A Domarc l'elenco costava circa 1 s ogni 10 secondi (`backend/routers/sync_jobs.py`).
+- **Repliche `pvesr`**: le tre letture dal nodo (configurazione, stato, elenco delle VM) partono insieme e si tengono 20 secondi; elenco, riepilogo e scoperta, che la pagina chiede nello stesso momento, ne fanno una sola. Creare, togliere o lanciare un job `pvesr` butta il dato tenuto.
+- **Snapshot VM, indice delle VM del wizard**: tenuto 30 secondi (erano 2,4 s di ssh a ogni apertura e a ogni anteprima). La corsa dei job continua a leggere dal vivo.
+- Nuovo `backend/services/cache_breve.py`: cache in memoria a vita breve; chi chiede mentre la lettura è in corso aspetta quella, un errore non si tiene.
+
 ## [3.38.3] - 2026-12-10
 
 Giro di verifica su tutte le pagine fatto a Domarc: orari, dati dei nodi e tempi di risposta.

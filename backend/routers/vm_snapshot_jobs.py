@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from database import JobLog, Node, get_db
 from routers.auth import User, get_current_user, require_operator
+from services.cache_breve import con_cache
 from services.proxmox_service import proxmox_service
 from services.scheduler import scheduler_service
 from services.vm_snapshot.execution import (
@@ -43,6 +44,13 @@ def _allowed_node_ids(user: User) -> Optional[set]:
     if getattr(user, "role", None) == "admin" or getattr(user, "allowed_nodes", None) is None:
         return None
     return set(user.allowed_nodes)
+
+
+async def _indice_vm(db: Session) -> list[dict]:
+    """Indice VM tenuto 30 s: il wizard lo chiede a ogni apertura e a ogni
+    anteprima, e ogni lettura sono 2,4 s di ssh (10/12/2026). Copia per chi lo usa."""
+    dati = await con_cache("vm-index", 30, lambda: fetch_cluster_vm_index(db))
+    return [dict(e) for e in dati]
 
 
 def _filter_index_for_user(user: User, index: list[dict]) -> list[dict]:
@@ -141,7 +149,7 @@ async def vm_index(db: Session = Depends(get_db), user: User = Depends(get_curre
     """Indice VM cluster con tag, status e flag pvesr (per il wizard di selezione).
 
     S-10: filtrato per allowed_nodes dell'utente."""
-    return _filter_index_for_user(user, await fetch_cluster_vm_index(db))
+    return _filter_index_for_user(user, await _indice_vm(db))
 
 
 @router.post("/resolve-preview")
@@ -153,7 +161,7 @@ async def resolve_preview(
     """Anteprima VM risolte da targets+selectors (dry-run per il wizard)."""
     targets = [TargetRef(**t).model_dump() for t in body.get("targets") or []]
     selectors = Selectors(**(body.get("selectors") or {})).model_dump()
-    index = _filter_index_for_user(user, await fetch_cluster_vm_index(db))
+    index = _filter_index_for_user(user, await _indice_vm(db))
     return apply_selectors(index, targets, selectors)
 
 

@@ -13,6 +13,7 @@ import json
 import shlex
 
 from database import get_db, Node, User, NodeType
+from services.cache_breve import dimentica
 from services.ssh_service import ssh_service
 from services import argomenti_sicuri
 from services.pve_sr_discovery import (
@@ -172,6 +173,7 @@ async def create_replication_job(
             raise Exception(f"Errore creazione job: {result.stderr}")
 
         log_audit(db, user.id, "pve_replication_create", "replication", details=f"Created job {job_id} -> {job.target}")
+        dimentica("pvesr:")
         return {"message": "Job creato", "id": job_id}
 
     except Exception as e:
@@ -203,6 +205,7 @@ async def delete_replication_job(
             raise Exception(f"Errore eliminazione job: {result.stderr}")
 
         log_audit(db, user.id, "pve_replication_delete", "replication", details=f"Deleted job {job_id}")
+        dimentica("pvesr:")
         return {"message": "Job eliminato"}
 
     except Exception as e:
@@ -255,6 +258,7 @@ async def run_replication_job_now(
             key_path=source_node_obj.ssh_key_path,
             timeout=300,
         )
+        dimentica("pvesr:")
         if not run_result.success:
             raise Exception(f"Errore esecuzione: {run_result.stderr}")
 
