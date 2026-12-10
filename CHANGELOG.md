@@ -5,6 +5,8 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.39.2] - 2026-12-10
+
 ### Modifiche
 - **Repliche dati, resoconto della corsa**: il registro di una corsa riuscita non è più l'uscita grezza di rsync ma un resoconto: file controllati e cartelle a tutti i livelli, file copiati con i byte, già uguali, non copiati con l'elenco, regole di esclusione, e una riga per ogni cartella di primo livello dove c'era qualcosa da copiare. I numeri vengono dalle statistiche di rsync (`--stats`), perché il contatore ricavato dalle righe dei file ne perdeva (65.980 contro 69.048 su una cartella di DTS). Anche «file trasferiti» e «byte trasferiti» del job vengono da lì (`backend/services/nas_sync/resoconto.py`).
 
