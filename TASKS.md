@@ -27,7 +27,11 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
 - rclone 1.60.1 di Debian ha `--s3-version-at`: il ripristino a una data è disponibile senza aggiornarlo.
 - [ ] **Da cancellare a fine prova** (Riccardo, 10/12): RustFS in `/opt/rustfs-prova` nell'LXC 332 (processo
   `rustfs`, porte 9100 e 9001, chiavi a caso in `chiavi.env`) e lo snapshot `pre-rustfs-prova-20261210` su DA-PX-04.
-- [ ] Non provato: un job vero da un NAS (la rete 172.16.1.0/24 non è collegata) e il ripristino dall'interfaccia.
+- [x] Rilasciate 3.39.0 e 3.39.1 il 10/12, Domarc alla 3.39.1. A Domarc: endpoint «RustFS di prova» creato
+  dall'API, «Prova» e blocco impostato a GOVERNANCE 2 giorni, job spento verso il bucket creato (motore
+  `rclone_s3`, i cinque controlli preliminari verdi), finestra «Ripristina» vista a schermo, job cancellato.
+- [ ] Non provato: una corsa vera da un NAS e un ripristino vero dall'interfaccia (la rete 172.16.1.0/24
+  non è collegata). Il ritocco alle due scelte della finestra è su `main`, non rilasciato.
 - [ ] Regola di scadenza delle versioni vecchie sul bucket, altrimenti lo spazio cresce sempre.
 - [ ] Cifratura prima dell'uscita (Riccardo: «eventualmente»): `crypt` di rclone, da decidere.
 - Risposte di Riccardo, 10/12: fornitori Wasabi, IDrive, RustFS, MinIO o altri; qualche tera; giorni di

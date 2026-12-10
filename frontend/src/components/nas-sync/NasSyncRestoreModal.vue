@@ -119,11 +119,11 @@ onBeforeUnmount(() => {
         </div>
         <div class="form-group">
           <label>{{ t('nasRipristino.quando') }}</label>
-          <label class="checkbox-label">
+          <label class="checkbox-label scelta">
             <input v-model="form.quando" type="radio" value="adesso" />
             {{ t('nasRipristino.adesso') }}
           </label>
-          <label class="checkbox-label" :class="{ spento: !stato.a_data_disponibile }">
+          <label class="checkbox-label scelta" :class="{ spento: !stato.a_data_disponibile }">
             <input v-model="form.quando" type="radio" value="data" :disabled="!stato.a_data_disponibile" />
             {{ t('nasRipristino.aData') }}
           </label>
@@ -197,6 +197,8 @@ onBeforeUnmount(() => {
 .modal-body { padding: 16px 18px; overflow-y: auto; }
 .motivo { margin-right: auto; }
 .spento { opacity: .55; }
+.scelta { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-weight: 400; }
+.form-group { margin-bottom: 14px; }
 .riepilogo { margin-top: 8px; }
 .esito { margin-top: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color, #333); border-left-width: 6px; }
 .esito-failed { border-left-style: double; }
