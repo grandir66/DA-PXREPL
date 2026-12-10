@@ -62,13 +62,22 @@ segno) c'è solo nelle schede PBS. Font Inter e tema scuro, non quelli del march
   VM), lo snapshot VM (passo 1), la sync NAS→S3 (passo 4); due difetti corretti nella
   3.42.1 (numero doppio nei passi, icona «?»). Non guardate: lotto, ripristino PBS,
   versione inglese a schermo. Snapshot `pre-ui-wiz-20261210` del CT 332 fatto e tolto il 10/12.
-- [ ] Dashboard (Riccardo, 10/12: «la dashboard dovrebbe avere anche indicazioni chiare
+- [x] Dashboard (Riccardo, 10/12: «la dashboard dovrebbe avere anche indicazioni chiare
   dei job e delle loro esecuzioni ultime dei 14gg con indicazione degli esiti, una barra
   per job»): una riga per job con 14 caselle, una per giorno, esito col segno.
   Riccardo, 10/12, subito dopo: «nella dashboard sarebbe più bello avere i dati che sono
   dentro il menù nodes, l'elenco delle vm, degli storage usati e della loro occupazione,
   dei job di replica, di backup di copia dati…, le kpi». Ridisegno della dashboard: si
   propone riquadro per riquadro e si scrive dopo il sì (3.43.0); le finestre escono prima (3.42.0).
+  Fatta l'11/12 dopo il «Sì, procedi»: 3.43.0 (KPI, job dei 14 giorni, nodi, storage, VM
+  con protezioni; rotta `GET /api/dashboard/esiti-recenti`) e 3.43.1 (numero di oggi
+  illeggibile sulla testata scura, righe dei job su una riga). Domarc alla 3.43.1, guardata
+  a 1920: 20 job, 201 esecuzioni in finestra, coincidono col registro. Snapshot
+  `pre-dashboard-20261211` del CT 332 fatto e tolto. Prove: `tests/test_esiti_recenti.py`
+  (3), lint, lingue, `build:check`. Non guardati: versione inglese a schermo, utente
+  limitato a certi nodi a schermo (provato solo nel test), un giorno con un job fallito.
+  Limite noto: la colonna «Backup» delle VM usa anche l'ultimo backup su PBS per id VM;
+  due cluster con lo stesso id si confondono (il titolo della casella lo dice).
 - [ ] Da fare in un secondo giro (non visti o non toccati): le finestre dei wizard
   (`JobModal`, `NasSyncJobModal`, `VmSnapshotJobModal`: righe dell'elenco VM a fondo
   grigio, ancora fitte di testo), le sottopagine di Impostazioni, la console dei
@@ -153,7 +162,7 @@ Riccardo, 10/12: «cerca a fondo eventuali problemi, sia di interfaccia che dei 
   - Molte rotte `async` fanno ssh o lavoro bloccante: con un solo worker le chiamate si mettono in fila.
   - Pagina Cluster chiede `ha/cluster-entry` due volte; Impostazioni chiede `auth/me` due volte; Aggiornamenti interroga lo stato ogni 2 secondi anche a riposo.
   - Wizard di replica: elenco delle VM non ordinato per id; nessun avviso se la VM ha già un job verso la stessa destinazione; manca un riepilogo prima di «Crea job».
-  - Dashboard: le caselle contano solo le repliche («Backup PBS 0» con 2 job di backup degli host accesi); mancano snapshot VM e backup host. In Backup PBS la linguetta «Job di backup» dice 0 e la casella sopra dice 2.
+  - Dashboard: le caselle contano solo le repliche («Backup PBS 0» con 2 job di backup degli host accesi); mancano snapshot VM e backup host. *(Superato dalla 3.43.0, 11/12: la dashboard conta tutti i tipi di job.)* In Backup PBS la linguetta «Job di backup» dice 0 e la casella sopra dice 2.
   - Snapshot VM mostra il cron grezzo («0 3 * * *») dove le altre pagine scrivono «Giornaliero · 03:00». Nodi: la versione del PBS è scritta per esteso e sfonda la colonna. Repliche a 1568 px: tabella e quarta casella tagliate a destra (a 1920 non guardato).
   - [x] **Wizard percorsi a schermo il 10/12 (Riccardo: «Sì, i wizard»), fino all'ultimo passo senza creare job; corretti con la 3.38.5**: ordine delle VM per id (replica, backup PBS, migrazioni), passo «Registrazione VM» tolto dal solo backup PBS, parentesi nel riepilogo degli snapshot e «Avanti» che saltava a sinistra, «Avanti» della replica di file senza nome né endpoint. Il lotto di repliche è a posto (VM in ordine, storage a elenco, le VM del nodo di destinazione spariscono dalla scelta).
   - [x] **3.38.6 (10/12, Riccardo: «Sistema anche i difetti dei wizard rimasti»)**: snapshot VM con orario a riquadri, riepilogo con id e nome, avviso sull'etichetta solo con VM in comune; wizard di replica e backup PBS con riepilogo, avviso di doppione, datastore proposti, PBS unico già scelto, passi numerati 1-4, «—» al posto di «0 B»; migrazioni con orario a riquadri e motivo del pulsante spento; endpoint senza nome col suo indirizzo; sigle al posto dei pallini nel menu «Nuovo job».
