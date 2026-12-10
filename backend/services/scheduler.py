@@ -1165,6 +1165,25 @@ class SchedulerService:
                 except Exception as e:
                     logger.error(f"Errore scheduling NasSyncJob {job.id}: {e}")
 
+            # === NAS SYNC in attesa di S3: ripresa automatica (10/12/2026) ===
+            from services.nas_sync import attesa_s3
+
+            for job in db.query(NasSyncJob).filter(
+                NasSyncJob.is_active == True,
+                NasSyncJob.current_status == attesa_s3.STATO,
+            ).all():
+                try:
+                    if not attesa_s3.scaduto(job.run_state or {}, datetime.utcnow()):
+                        continue
+                    job_key = f"nas_sync_{job.id}"
+                    if self._try_lock(job_key):
+                        logger.info(f"Ripresa NasSyncJob in attesa di S3: {job.name} (ID: {job.id})")
+                        asyncio.create_task(
+                            self._guarded_execute(job_key, self._execute_nas_sync_job, job.id)
+                        )
+                except Exception as e:
+                    logger.error(f"Errore ripresa NasSyncJob {job.id} in attesa di S3: {e}")
+
             # === VM SNAPSHOT JOBS (Snapshot VM) ===
             from services.vm_snapshot.models import VmSnapshotJob
 

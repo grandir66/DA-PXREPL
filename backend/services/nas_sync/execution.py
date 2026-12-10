@@ -6,12 +6,13 @@ import logging
 from datetime import datetime
 from typing import Optional
 
-from database import FileEndpoint, JobLog, SessionLocal
+from database import FileEndpoint, FileEndpointType, JobLog, SessionLocal
 from services.file_replication.exclude_presets import (
     build_rclone_filter_lines,
     build_rsync_exclude_lines,
 )
 from services.file_replication.path_utils import sanitize_path
+from services.nas_sync import attesa_s3
 from services.nas_sync.capabilities import ENGINE_DIRECT, resolve_engine
 from services.nas_sync.du_catalog import is_catalog_refresh_running
 from services.nas_sync.engine_direct_rsync import (
@@ -200,6 +201,40 @@ async def _run_engine_step(
         cancel_check=lambda: job_id in _cancel_requested,
         process_registry=_processes[job_id],
     )
+
+
+async def _metti_in_attesa_s3(db, job, source, dest, log_row, err_text: str, duration: int) -> None:
+    """S3 non risponde: il job aspetta e lo scheduler lo rilancia (attesa_s3.py)."""
+    adesso = datetime.utcnow()
+    run_state = attesa_s3.entra_o_prosegui(get_run_state(job), err_text, adesso)
+    a = run_state[attesa_s3.CHIAVE]
+    avvisare = attesa_s3.da_avvisare(run_state, adesso)
+    if avvisare:
+        run_state = attesa_s3.segna_avvisato(run_state)
+    assign_run_state(job, run_state)
+    job.last_run_at = adesso
+    job.last_run_status = attesa_s3.STATO
+    job.last_run_duration_sec = duration
+    job.current_status = attesa_s3.STATO
+    messaggio = (
+        f"S3 non raggiungibile da {attesa_s3.durata_testo(a['dal'], adesso)}: "
+        f"tentativo {a['tentativi']}, prossimo alle {a['prossimo'][11:16]} UTC"
+    )
+    if log_row:
+        log_row.status = attesa_s3.STATO
+        log_row.message = messaggio
+        log_row.error = err_text
+        log_row.duration = duration
+        log_row.completed_at = adesso
+    db.commit()
+    logger.warning("NasSyncJob %s in attesa di S3: %s", job.id, messaggio)
+    _progress[job.id] = {"status": attesa_s3.STATO, "message": messaggio, "error": err_text}
+    if avvisare:
+        await notify_nas_sync_result(
+            job, source, dest, status="failed", duration=duration,
+            error=messaggio + ". La copia riprenderà da sola quando S3 torna raggiungibile.",
+            is_scheduled=bool(job.schedule), forza=True,
+        )
 
 
 async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runner=None, triggered_by: str = "manual") -> None:
@@ -393,6 +428,7 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         )
         job.current_status = "idle"
         run_state = reset_run_progress(run_state)
+        run_state, attesa_finita = attesa_s3.esci(run_state)
         assign_run_state(job, run_state)
         db.commit()
 
@@ -419,9 +455,17 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             db.commit()
 
         _progress[job_id] = {**final_view, "status": "success", "warnings": warnings}
+        rientro = bool(attesa_finita and attesa_finita.get("avvisato"))
+        if rientro:
+            final_view = {
+                **final_view,
+                "hint": "S3 di nuovo raggiungibile dopo "
+                + attesa_s3.durata_testo(attesa_finita["dal"], datetime.utcnow())
+                + ": copia di nuovo in pari.",
+            }
         await notify_nas_sync_result(
             job, source, dest, status="success", duration=duration,
-            progress=final_view, is_scheduled=bool(job.schedule),
+            progress=final_view, is_scheduled=bool(job.schedule), forza=rientro,
         )
 
     except EngineCancelled:
@@ -460,7 +504,12 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         duration = int((datetime.utcnow() - started).total_seconds())
         err_text = str(exc)
         job = db.query(NasSyncJob).filter(NasSyncJob.id == job_id).first()
+        if job and dest and dest.endpoint_type == FileEndpointType.S3 and attesa_s3.e_blocco_s3(err_text):
+            await _metti_in_attesa_s3(db, job, source, dest, log_row, err_text, duration)
+            return
         if job:
+            run_state, _ = attesa_s3.esci(get_run_state(job))
+            assign_run_state(job, run_state)
             job.last_run_at = datetime.utcnow()
             job.last_run_status = "failed"
             job.last_run_duration_sec = duration

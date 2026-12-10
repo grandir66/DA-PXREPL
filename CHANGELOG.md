@@ -5,6 +5,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunte
+- **Repliche dati verso S3: il job aspetta se S3 non risponde, invece di fallire.** Un blocco breve lo assorbe rclone, che riprova da solo (5 tentativi, 20 a basso livello). Se l'errore è di rete o del servizio S3 (non di credenziali né della sorgente), il job passa a «in attesa di S3» e lo scheduler lo rilancia dopo 5, 15, 30 e poi ogni 60 minuti. Alla ripresa manda solo quello che manca. Dopo 6 ore di attesa parte un avviso, una volta sola (`DAPX_ATTESA_S3_AVVISO_ORE` cambia la soglia), e un secondo avviso quando la copia è di nuovo in pari. Lo stato sta in `run_state` del job, nessuna colonna nuova (`backend/services/nas_sync/attesa_s3.py`).
+
 ## [3.39.8] - 2026-12-10
 
 ### Correzioni

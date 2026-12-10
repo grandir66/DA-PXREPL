@@ -110,6 +110,10 @@ def build_rclone_cmd(
     if not verso_s3:
         # In un bucket le cartelle vuote non esistono.
         cmd.insert(4, "--create-empty-src-dirs")
+    else:
+        # Blocchi brevi di S3 (10/12/2026): rclone riprova da solo prima di arrendersi;
+        # quelli lunghi li gestisce l'attesa del job (services/nas_sync/attesa_s3.py).
+        cmd.extend(["--retries", "5", "--retries-sleep", "30s", "--low-level-retries", "20"])
     if delete_on_dest:
         cmd.append("--delete-after")
     else:

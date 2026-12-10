@@ -17,6 +17,7 @@ async def notify_nas_sync_result(
     progress: dict | None = None,
     error: str | None = None,
     is_scheduled: bool = False,
+    forza: bool = False,
 ) -> None:
     """Invia notifica secondo job.notify_mode (never|failure|always|daily)."""
     mode = (job.notify_mode or "never").lower()
@@ -27,10 +28,13 @@ async def notify_nas_sync_result(
         duration=duration, error=error, job_id=job.id, is_scheduled=is_scheduled,
         transferred=(progress or {}).get("transferred_human"), job_type="nas_sync",
     )
-    if mode == "never":
-        return
-    if mode == "failure" and status != "failed":
-        return
+    if not forza:
+        if mode == "never":
+            return
+        if mode == "failure" and status != "failed":
+            return
+    else:
+        mode = "always"
     try:
         from services.notification_service import notification_service
 

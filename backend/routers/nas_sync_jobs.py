@@ -25,6 +25,7 @@ from services.nas_sync.execution import (
     is_job_busy,
     stop_nas_sync_job,
 )
+from services.nas_sync import attesa_s3
 from services.nas_sync.models import NasSyncJob
 from services.nas_sync.preflight import run_preflight
 from services.nas_sync.schemas import NasSyncJobCreate, NasSyncJobOut, NasSyncJobUpdate
@@ -181,6 +182,13 @@ def list_jobs(db: Session = Depends(get_db), _user: User = Depends(get_current_u
     for j in jobs:
         # Mostra errore solo se lo stato corrente è ancora failed (non dopo un du successivo).
         err = errors.get(j.id) if j.current_status == "failed" else None
+        if j.current_status == attesa_s3.STATO:
+            a = attesa_s3.attesa(j.run_state or {}) or {}
+            err = (
+                f"S3 non raggiungibile dal {str(a.get('dal', ''))[:16].replace('T', ' ')} UTC, "
+                f"{a.get('tentativi', 0)} tentativi; riprova da solo alle "
+                f"{str(a.get('prossimo', ''))[11:16]} UTC. Ultimo errore: {a.get('ultimo_errore', '')[-300:]}"
+            )
         out.append(_job_out(db, j, err))
     return out
 

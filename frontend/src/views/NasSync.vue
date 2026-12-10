@@ -161,10 +161,17 @@ function displayStatus(job: NasSyncJob): string {
   return job.current_status || job.last_run_status || 'idle'
 }
 
+/** S3 non raggiungibile: il job riprova da solo (backend nas_sync/attesa_s3.py). */
+function statusLabel(job: NasSyncJob): string {
+  const s = displayStatus(job)
+  return s === 'waiting_s3' ? 'in attesa di S3' : s
+}
+
 function statusToneClass(job: NasSyncJob): string {
   const s = displayStatus(job)
   if (s === 'running' || s === 'catalogo' || s === 'cancelling') return 'text-warning'
   if (s === 'failed') return 'text-danger'
+  if (s === 'waiting_s3') return 'text-warning'
   if (s === 'success') return 'text-success'
   return ''
 }
@@ -172,7 +179,11 @@ function statusToneClass(job: NasSyncJob): string {
 function showLastRunError(job: NasSyncJob): boolean {
   if (!job.last_run_error || jobIsBusy(job)) return false
   if (catalogFresherThanLastRun(job)) return false
-  return job.current_status === 'failed' || job.last_run_status === 'failed'
+  return (
+    job.current_status === 'failed' ||
+    job.last_run_status === 'failed' ||
+    job.current_status === 'waiting_s3'
+  )
 }
 
 function startLivePoll() {
@@ -556,7 +567,7 @@ onUnmounted(stopLivePoll)
                   class="fr-status-badge"
                   :class="statusToneClass(job)"
                 >
-                  {{ displayStatus(job) }}
+                  {{ statusLabel(job) }}
                 </span>
                 <span
                   v-if="statusSummary(job)"
