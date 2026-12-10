@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import subprocess
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -26,6 +27,9 @@ from services.nas_sync.events import SyncEvent
 from services.nas_sync.models import NasSyncJob
 
 logger = logging.getLogger(__name__)
+
+# Caratteri che in un filtro di rclone hanno un significato.
+_RE_GLOB = re.compile(r"[\\*?\[\]{}]")
 
 _stato: dict[int, dict] = {}
 _ferma: set[int] = set()
@@ -109,16 +113,16 @@ def prepara(
 
     # build_rclone_config dà i nomi «sorgente» al NAS e «destinazione» al bucket: qui si copia al contrario.
     cfg_path, nome_nas, nome_bucket = build_rclone_config(nas, bucket_ep)
-    if nome_file:
-        da = f"{da}/{nome_file}"
-        verbo, arrivo = "copyto", f"{verso}/{nome_file}"
-    else:
-        verbo, arrivo = "copy", verso
     cmd = [
-        "rclone", verbo, f"{nome_bucket}:{da}", f"{nome_nas}:{arrivo}",
+        "rclone", "copy", f"{nome_bucket}:{da}", f"{nome_nas}:{verso}",
         "--create-empty-src-dirs", "--modify-window", "2s",
         "--use-json-log", "--stats", "5s", "-v",
     ]
+    if nome_file:
+        # Un file solo si prende con un filtro sulla sua cartella, non con `copyto`:
+        # con rclone 1.60 `copyto` di un file «a una data» non copia niente e non dà
+        # errore (misurato il 10/12/2026 contro RustFS).
+        cmd.extend(["--include", "/" + _RE_GLOB.sub(r"\\\g<0>", nome_file)])
     if alla_data is not None:
         quando = alla_data.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         cmd.extend(["--s3-version-at", quando])

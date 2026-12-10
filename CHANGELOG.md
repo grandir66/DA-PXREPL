@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.39.8] - 2026-12-10
+
+### Correzioni
+- **Ripristino dal bucket di un file solo**: «a una data» non copiava niente e non dava errore, perché rclone 1.60 con `copyto` di un singolo file ignora la versione chiesta. Ora il file si prende con un filtro sulla sua cartella. Provato contro RustFS: torna la versione vecchia.
+
 ## [3.39.7] - 2026-12-10
 
 ### Aggiunte

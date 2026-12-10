@@ -58,3 +58,33 @@ def test_percorso_nel_bucket_non_esce_dal_job():
         ripristino.percorso_nel_bucket(job, "/Duerre", "GV/../../altro")
     with pytest.raises(ValueError):
         ripristino.percorso_nel_bucket(job, "/Altro", "")
+
+
+def test_un_file_solo_si_prende_col_filtro(monkeypatch):
+    """Con rclone 1.60 `copyto` di un file a una data non copia niente e dà 0:
+    il file solo passa da `copy` della sua cartella con `--include`."""
+    from datetime import datetime, timezone
+
+    from database import FileEndpoint, FileEndpointRole, FileEndpointType
+    from services.file_replication.endpoint_crypto import encrypt_password
+
+    nas = FileEndpoint(name="nas", endpoint_type=FileEndpointType.QNAP, role=FileEndpointRole.SOURCE,
+                       host="10.0.0.1", port=8080, protocol="api", username="u", password_enc=encrypt_password("pw"))
+    s3 = FileEndpoint(name="b", endpoint_type=FileEndpointType.S3, role=FileEndpointRole.DESTINATION,
+                      host="s3.example.net", port=443, protocol="s3", username="AK",
+                      password_enc=encrypt_password("SK"), base_path="copie-nas", extra_config={})
+    job = SimpleNamespace(source_paths=["/Dati"], dest_base_path="/ufficio")
+    monkeypatch.setattr(ripristino, "rclone_sa_la_data", lambda: True)
+    # La prova non deve dipendere da un rclone installato sulla macchina.
+    monkeypatch.setattr(ripristino, "build_rclone_config", lambda a, b: ("cfg", "nas2_source", "nas2_dest"))
+    cmd, cfg, _ = ripristino.prepara(
+        job, s3, nas, cartella="/Dati", sottocartella="Contratti", dest_path="/Public/rip",
+        alla_data=datetime(2026, 12, 10, 15, 0, 14, tzinfo=timezone.utc), prova_a_vuoto=False,
+        file="bozza [v2]*.txt",
+    )
+    assert cmd[1] == "copy" and cmd[2].endswith(":copie-nas/ufficio/Dati/Contratti")
+    assert cmd[cmd.index("--include") + 1] == "/bozza \\[v2\\]\\*.txt"
+    assert cmd[cmd.index("--s3-version-at") + 1] == "2026-12-10T15:00:14Z"
+    with pytest.raises(ValueError):
+        ripristino.prepara(job, s3, nas, cartella="/Dati", sottocartella="", dest_path="/Public/rip",
+                           alla_data=None, prova_a_vuoto=True, file="../x")
