@@ -53,6 +53,17 @@ export interface EndpointCapabilities {
   reasons: Record<string, string>
 }
 
+export interface StatoRipristino {
+  status: 'idle' | 'running' | 'success' | 'failed' | 'cancelled'
+  a_data_disponibile: boolean
+  descrizione?: string
+  prova_a_vuoto?: boolean
+  file?: number
+  percent?: number | null
+  ultimo_file?: string | null
+  errore?: string | null
+}
+
 export interface NasSyncStats {
   total: number
   active: number
@@ -77,6 +88,10 @@ export const nasSyncApi = {
   stats: () => apiClient.get<NasSyncStats>('/nas-sync/stats/summary'),
   refreshCatalog: (id: number) => apiClient.post(`/nas-sync/${id}/refresh-catalog`),
   preflight: (id: number) => apiClient.post<PreflightCheck[]>(`/nas-sync/${id}/preflight`),
+  statoRipristino: (id: number) => apiClient.get<StatoRipristino>(`/nas-sync/${id}/ripristino`),
+  avviaRipristino: (id: number, data: Record<string, unknown>) =>
+    apiClient.post(`/nas-sync/${id}/ripristino`, data),
+  fermaRipristino: (id: number) => apiClient.post(`/nas-sync/${id}/ripristino/ferma`),
   capabilities: (endpointId: number) =>
     apiClient.get<EndpointCapabilities>(`/nas-sync/endpoints/${endpointId}/capabilities`),
   setRsyncConfig: (endpointId: number, data: Record<string, unknown>) =>

@@ -21,8 +21,12 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
 - [ ] **Non provato contro un bucket vero** (sul Mac non c'è rclone, non c'è un bucket di prova): serve un
   bucket con Object Lock e le sue chiavi (in `domarc.kdbx`, le inserisce Riccardo dall'interfaccia), poi
   rilascio e prova a Domarc. A Domarc rclone è 1.60.1: da vedere se carica su un bucket col blocco predefinito.
-- [ ] Ripristino dall'interfaccia (a una data, `--s3-version-at`: serve rclone più recente della 1.60) e
-  regola di scadenza delle versioni vecchie sul bucket, altrimenti lo spazio cresce sempre.
+- [x] Ripristino dall'interfaccia scritto il 10/12 (`ripristino.py`, `NasSyncRestoreModal.vue`): copia dal
+  bucket a una cartella di un NAS, prova a vuoto, a una data solo se rclone ha `--s3-version-at`.
+- [ ] rclone più recente sull'appliance (quello di Debian è 1.60.1): senza, niente ripristino a una data.
+  Da decidere con Riccardo se `update.sh` scarica il pacchetto da rclone.org.
+- [ ] Riccardo, 10/12: installazione di prova di RustFS con un bucket, da cancellare a fine prova.
+- [ ] Regola di scadenza delle versioni vecchie sul bucket, altrimenti lo spazio cresce sempre.
 - [ ] Cifratura prima dell'uscita (Riccardo: «eventualmente»): `crypt` di rclone, da decidere.
 - Risposte di Riccardo, 10/12: fornitori Wasabi, IDrive, RustFS, MinIO o altri; qualche tera; giorni di
   blocco da impostare; per Domarc e per i clienti.

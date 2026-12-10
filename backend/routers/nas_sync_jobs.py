@@ -387,3 +387,60 @@ def job_progress(job_id: int, _user: User = Depends(get_current_user)):
     if cat:
         return cat
     return {"status": "idle"}
+
+
+@router.get("/{job_id}/ripristino")
+def stato_ripristino(job_id: int, _user: User = Depends(get_current_user)):
+    from services.nas_sync import ripristino
+
+    return ripristino.stato(job_id)
+
+
+@router.post("/{job_id}/ripristino")
+async def avvia_ripristino(
+    job_id: int, body: dict, db: Session = Depends(get_db), _user: User = Depends(require_operator)
+):
+    """Riporta una cartella dal bucket S3 a un NAS: copia soltanto, non cancella niente."""
+    from datetime import datetime as _dt
+
+    from services.nas_sync import ripristino
+
+    job = db.query(NasSyncJob).filter(NasSyncJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job non trovato")
+    if is_job_busy(job_id) or ripristino.in_corso(job_id):
+        raise HTTPException(status_code=409, detail="Replica o ripristino già in corso")
+    bucket_ep = db.query(FileEndpoint).filter(FileEndpoint.id == job.dest_endpoint_id).first()
+    nas = db.query(FileEndpoint).filter(FileEndpoint.id == body.get("endpoint_id")).first()
+    if not bucket_ep or not nas:
+        raise HTTPException(status_code=400, detail="Endpoint del ripristino non trovato")
+    alla_data = None
+    if body.get("alla_data"):
+        try:
+            alla_data = _dt.fromisoformat(str(body["alla_data"]).replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Data del ripristino non valida") from exc
+        if alla_data.tzinfo is None:
+            raise HTTPException(status_code=400, detail="Data del ripristino non valida")
+    prova = bool(body.get("prova_a_vuoto"))
+    try:
+        cmd, cfg_path, descrizione = ripristino.prepara(
+            job, bucket_ep, nas,
+            cartella=str(body.get("cartella") or ""),
+            sottocartella=str(body.get("sottocartella") or ""),
+            dest_path=str(body.get("dest_path") or ""),
+            alla_data=alla_data,
+            prova_a_vuoto=prova,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    ripristino.avvia(job_id, cmd, cfg_path, descrizione, prova)
+    return {"ok": True, "descrizione": descrizione}
+
+
+@router.post("/{job_id}/ripristino/ferma")
+def ferma_ripristino(job_id: int, _user: User = Depends(require_operator)):
+    from services.nas_sync import ripristino
+
+    ripristino.ferma(job_id)
+    return {"ok": True}

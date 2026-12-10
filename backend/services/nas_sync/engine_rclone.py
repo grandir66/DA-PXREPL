@@ -171,48 +171,16 @@ def parse_rclone_json_line(line: str) -> SyncEvent | None:
     return None
 
 
-async def run_rclone_step(
-    source: FileEndpoint,
-    dest: FileEndpoint,
-    src_path: str,
-    dest_base_path: str,
+async def esegui_rclone(
+    cmd: list[str],
+    cfg_path: str,
     *,
-    delete_on_dest: bool,
-    size_only: bool,
-    bandwidth_limit_kb: int | None,
-    filter_file: str | None,
     on_event: Optional[Callable[[SyncEvent], None]],
     cancel_check: Optional[Callable[[], bool]],
     process_registry: list,
-    extra_excludes: list[str] | None = None,
 ) -> StepResult:
-    cfg_path, src_name, dest_name = build_rclone_config(source, dest)
-    share, subpath = parse_synology_share_path(src_path)
-    src_remote = f"{src_name}:{share}/{subpath}" if subpath else f"{src_name}:{share}"
-    rel = src_path.strip("/")
-    verso_s3 = dest.endpoint_type == FileEndpointType.S3
-    if verso_s3:
-        bucket = (dest.base_path or "").strip().strip("/")
-        if not bucket_valido(bucket):
-            raise EngineError("Endpoint S3 senza un nome di bucket valido")
-        dest_parts = [p for p in (dest_base_path.strip("/"), rel) if p]
-        dest_remote = f"{dest_name}:{bucket}/" + "/".join(dest_parts)
-    else:
-        dest_share, dest_sub = parse_synology_share_path("/" + dest_base_path.strip("/"))
-        dest_parts = [p for p in (dest_sub, rel) if p]
-        dest_remote = f"{dest_name}:{dest_share}/" + "/".join(dest_parts)
-    cmd = build_rclone_cmd(
-        src_remote,
-        dest_remote,
-        delete_on_dest=delete_on_dest,
-        size_only=size_only,
-        bandwidth_limit_kb=bandwidth_limit_kb,
-        filter_file=filter_file,
-        extra_excludes=extra_excludes,
-        verso_s3=verso_s3,
-    )
+    """Lancia rclone, legge l'avanzamento riga per riga e toglie il file di configurazione alla fine."""
     env = {**os.environ, "RCLONE_CONFIG": cfg_path}
-    logger.info("nas_sync rclone: %s %s -> %s", cmd[1], src_remote, dest_remote)
 
     result = StepResult()
     try:
@@ -259,3 +227,49 @@ async def run_rclone_step(
             os.unlink(cfg_path)
         except OSError:
             pass
+
+
+async def run_rclone_step(
+    source: FileEndpoint,
+    dest: FileEndpoint,
+    src_path: str,
+    dest_base_path: str,
+    *,
+    delete_on_dest: bool,
+    size_only: bool,
+    bandwidth_limit_kb: int | None,
+    filter_file: str | None,
+    on_event: Optional[Callable[[SyncEvent], None]],
+    cancel_check: Optional[Callable[[], bool]],
+    process_registry: list,
+    extra_excludes: list[str] | None = None,
+) -> StepResult:
+    cfg_path, src_name, dest_name = build_rclone_config(source, dest)
+    share, subpath = parse_synology_share_path(src_path)
+    src_remote = f"{src_name}:{share}/{subpath}" if subpath else f"{src_name}:{share}"
+    rel = src_path.strip("/")
+    verso_s3 = dest.endpoint_type == FileEndpointType.S3
+    if verso_s3:
+        bucket = (dest.base_path or "").strip().strip("/")
+        if not bucket_valido(bucket):
+            raise EngineError("Endpoint S3 senza un nome di bucket valido")
+        dest_parts = [p for p in (dest_base_path.strip("/"), rel) if p]
+        dest_remote = f"{dest_name}:{bucket}/" + "/".join(dest_parts)
+    else:
+        dest_share, dest_sub = parse_synology_share_path("/" + dest_base_path.strip("/"))
+        dest_parts = [p for p in (dest_sub, rel) if p]
+        dest_remote = f"{dest_name}:{dest_share}/" + "/".join(dest_parts)
+    cmd = build_rclone_cmd(
+        src_remote,
+        dest_remote,
+        delete_on_dest=delete_on_dest,
+        size_only=size_only,
+        bandwidth_limit_kb=bandwidth_limit_kb,
+        filter_file=filter_file,
+        extra_excludes=extra_excludes,
+        verso_s3=verso_s3,
+    )
+    logger.info("nas_sync rclone: %s %s -> %s", cmd[1], src_remote, dest_remote)
+    return await esegui_rclone(
+        cmd, cfg_path, on_event=on_event, cancel_check=cancel_check, process_registry=process_registry
+    )

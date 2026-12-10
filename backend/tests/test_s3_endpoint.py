@@ -88,3 +88,56 @@ def test_descrizione_dello_stato():
     assert "nessun blocco" in S3Browser.descrivi(
         {"versioni": "off", "blocco": False, "modo": None, "giorni": None}
     )
+
+
+# ---- ripristino dal bucket
+
+from datetime import datetime, timezone  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from services.nas_sync import ripristino  # noqa: E402
+
+
+def _job():
+    return SimpleNamespace(source_paths=["/Dati/Ufficio"], dest_base_path="/nas-ufficio")
+
+
+def _prepara(monkeypatch, **kw):
+    monkeypatch.setattr(engine_rclone, "_obscure", lambda p: "OSC")
+    argomenti = dict(
+        cartella="/Dati/Ufficio", sottocartella="", dest_path="/Dati/ripristino-20261210",
+        alla_data=None, prova_a_vuoto=False,
+    )
+    argomenti.update(kw)
+    cmd, cfg, descrizione = ripristino.prepara(_job(), _s3(), _nas(), **argomenti)
+    import os
+    os.unlink(cfg)
+    return cmd, descrizione
+
+
+def test_ripristino_copia_dal_bucket_al_nas_e_non_cancella(monkeypatch):
+    cmd, _ = _prepara(monkeypatch, sottocartella="Contratti")
+    assert cmd[:2] == ["rclone", "copy"]  # mai «sync»: sul NAS non si cancella niente
+    assert cmd[2] == "nas2_dest:copie-nas/nas-ufficio/Dati/Ufficio/Contratti"
+    assert cmd[3] == "nas2_source:Dati/ripristino-20261210"
+    assert "--dry-run" not in cmd and "--delete-after" not in cmd
+
+
+def test_ripristino_a_una_data_solo_se_rclone_lo_sa(monkeypatch):
+    quando = datetime(2026, 12, 1, 8, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(ripristino, "rclone_sa_la_data", lambda: False)
+    with pytest.raises(ValueError, match="rclone più recente"):
+        _prepara(monkeypatch, alla_data=quando)
+    monkeypatch.setattr(ripristino, "rclone_sa_la_data", lambda: True)
+    cmd, _ = _prepara(monkeypatch, alla_data=quando, prova_a_vuoto=True)
+    assert cmd[cmd.index("--s3-version-at") + 1] == "2026-12-01T08:00:00Z"
+    assert cmd[-1] == "--dry-run"
+
+
+def test_ripristino_rifiuta_cartelle_estranee_e_percorsi_che_escono(monkeypatch):
+    with pytest.raises(ValueError):
+        _prepara(monkeypatch, cartella="/Altro")
+    with pytest.raises(ValueError):
+        _prepara(monkeypatch, dest_path="")
+    with pytest.raises(ValueError):
+        _prepara(monkeypatch, sottocartella="../../etc")
