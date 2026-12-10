@@ -456,3 +456,13 @@ Riccardo, 10/12: «Sì, parti dalla vista del bucket» e «servirà per fare il 
 - [ ] Piccolo: scelta una versione e poi cambiata cartella, la data resta impostata.
 - [ ] Da fare dopo: più file spuntati insieme (oggi uno solo, oppure la cartella); una vista del bucket anche fuori dal ripristino; la cifratura (`crypt` di rclone, zona rossa, da progettare).
 
+## 2026-12-10 — RustFS di prova ha riempito il disco dell'LXC 332
+
+Riccardo, 10/12: «Quanto spazio avevi dato a RustFS? Ho l'impressione che potrebbe essersi riempito».
+
+- RustFS di prova sta **dentro** l'LXC 332 (`/opt/rustfs-prova`, porta 9100, lanciato a mano, non è un servizio) e non aveva nessun limite: divideva i 20 GB del disco dell'appliance. Il job «test» (id 2, `/BACKUP_APPARATI` e `/MANUALI` da `domarc_syn` 192.168.4.22) lo ha portato al 100% alle 16:15 circa: 15 GB di copie più 3,7 GB di caricamenti a pezzi rimasti a metà.
+- [x] 10/12: fermato rclone, disco dell'LXC 332 portato da 20 a 40 GB (`pct resize 332 rootfs +20G`, pool `zfs` con 1,33 TB liberi), servizio riavviato perché il job era rimasto «in corso» a vuoto; ora è «in pausa». Database integro (`quick_check` ok).
+- [ ] **Il job «test» è attivo alle 02:00**: se riparte riempie anche i 20 GB nuovi. Da decidere con Riccardo: spegnerlo, oppure dare a RustFS un disco suo.
+- [ ] Difetti del prodotto emersi: una copia che riempie il disco dell'appliance non viene fermata né segnalata; a disco pieno il job resta «in corso» e «Accendi/Spegni» dà errore.
+- [ ] RustFS di prova va spostato fuori dall'appliance (un LXC o un disco suo) o tolto: i dati hanno il blocco di 2 giorni solo per l'API, i file sul disco si possono cancellare.
+
