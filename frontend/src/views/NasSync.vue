@@ -4,7 +4,6 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import NasSyncEndpointForm from '../components/nas-sync/NasSyncEndpointForm.vue'
 import NasSyncJobModal from '../components/nas-sync/NasSyncJobModal.vue'
 import NasSyncLogModal from '../components/nas-sync/NasSyncLogModal.vue'
-import NasSyncRestoreModal from '../components/nas-sync/NasSyncRestoreModal.vue'
 import FileReplPathMapping from '../components/file-replication/FileReplPathMapping.vue'
 import { fileEndpointsApi, type FileEndpoint } from '../services/fileEndpoints'
 import { nasSyncApi, type NasSyncJob } from '../services/nasSync'
@@ -17,7 +16,6 @@ const endpointCaps = ref<Record<number, EndpointCapabilities>>({})
 const stats = ref({ total: 0, active: 0, running: 0, failed: 0 })
 const showJobModal = ref(false)
 const editingJob = ref<NasSyncJob | null>(null)
-const restoreJob = ref<NasSyncJob | null>(null)
 const showLogModal = ref(false)
 const logJob = ref<NasSyncJob | null>(null)
 const runError = ref('')
@@ -614,13 +612,6 @@ onUnmounted(stopLivePoll)
                 </button>
                 <button class="btn btn-sm btn-secondary" @click="openEditJob(job)">Modifica</button>
                 <button class="btn btn-sm btn-secondary" @click="openJobLogs(job)">Log</button>
-                <button
-                  v-if="job.resolved_engine === 'rclone_s3'"
-                  class="btn btn-sm btn-secondary"
-                  @click="restoreJob = job"
-                >
-                  Ripristina
-                </button>
                 <button class="btn btn-sm btn-secondary" @click="toggleJob(job.id)">
                   {{ job.is_active ? 'Off' : 'On' }}
                 </button>
@@ -633,7 +624,6 @@ onUnmounted(stopLivePoll)
       </div>
     </div>
 
-    <NasSyncRestoreModal v-if="restoreJob" :job="restoreJob" @close="restoreJob = null" />
     <NasSyncLogModal
       v-if="showLogModal && logJob"
       :job-id="logJob.id"

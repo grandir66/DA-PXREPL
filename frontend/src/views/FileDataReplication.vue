@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import NasSyncEndpointForm from '../components/nas-sync/NasSyncEndpointForm.vue'
 import NasSyncJobModal from '../components/nas-sync/NasSyncJobModal.vue'
 import NasSyncLogModal from '../components/nas-sync/NasSyncLogModal.vue'
+import NasSyncRestoreModal from '../components/nas-sync/NasSyncRestoreModal.vue'
 import FileReplJobModal from '../components/file-replication/FileReplJobModal.vue'
 import FileReplLogModal from '../components/file-replication/FileReplLogModal.vue'
 import FileReplPathMapping from '../components/file-replication/FileReplPathMapping.vue'
@@ -269,6 +270,8 @@ function openNasNew() { editingNasJob.value = null; showNasJobModal.value = true
 function openNasEdit(job: NasSyncJob) { editingNasJob.value = job; showNasJobModal.value = true }
 function closeNasJobModal() { showNasJobModal.value = false; editingNasJob.value = null }
 function onNasSaved() { closeNasJobModal(); refresh() }
+const restoreJob = ref<NasSyncJob | null>(null)
+
 function openNasLogs(job: NasSyncJob) {
   logType.value = 'nas'; logNasJob.value = job; showLogModal.value = true
   if (nasIsBusy(job)) { void refreshProgress(); startLivePoll() }
@@ -435,6 +438,7 @@ const vClickOutside = {
                   <span class="badge" :class="endpointCaps[ep.id]?.rsync_source ? 'badge-ok' : 'badge-off'">SSH</span>
                   <span class="badge" :class="endpointCaps[ep.id]?.rsync_dest ? 'badge-ok' : 'badge-off'">rsync</span>
                   <span class="badge" :class="endpointCaps[ep.id]?.smb ? 'badge-ok' : 'badge-off'">SMB</span>
+                  <span v-if="endpointCaps[ep.id]?.s3" class="badge badge-ok">S3</span>
                 </template>
                 <span v-else class="muted">—</span>
               </td>
@@ -488,11 +492,11 @@ const vClickOutside = {
             <!-- Righe NAS→NAS -->
             <template v-if="showNas">
               <tr v-for="job in nasJobs" :key="'nas-' + job.id">
-                <td><span class="type-badge type-nas">NAS→NAS</span></td>
+                <td><span class="type-badge type-nas">{{ job.resolved_engine === 'rclone_s3' ? 'NAS→S3' : 'NAS→NAS' }}</span></td>
                 <td>{{ job.name }}</td>
                 <td class="fr-job-structure">
                   <span class="engine-chip" :class="job.resolved_engine === 'direct_rsync' ? 'engine-direct' : 'engine-rclone'">
-                    {{ job.resolved_engine === 'direct_rsync' ? t('fileDati.rsync') : 'rclone SMB' }}
+                    {{ job.resolved_engine === 'direct_rsync' ? t('fileDati.rsync') : job.resolved_engine === 'rclone_s3' ? 'rclone S3' : 'rclone SMB' }}
                   </span>
                   <FileReplPathMapping
                     compact :max-rows="2"
@@ -535,6 +539,11 @@ const vClickOutside = {
                   >{{ nasIsCatalogRefreshing(job) ? t('fileDati.catInCorso') : t('fileDati.catalogo') }}</button>
                   <button class="btn btn-sm btn-secondary" @click="openNasEdit(job)">{{ t('comune.modifica') }}</button>
                   <button class="btn btn-sm btn-secondary" @click="openNasLogs(job)">{{ t('comune.registro') }}</button>
+                  <button
+                    v-if="job.resolved_engine === 'rclone_s3'"
+                    class="btn btn-sm btn-secondary"
+                    @click="restoreJob = job"
+                  >{{ t('nasRipristino.avvia') }}</button>
                   <button class="btn btn-sm btn-secondary" @click="nasToggle(job.id)">{{ job.is_active ? t('comune.spegni') : t('comune.accendi') }}</button>
                   <button class="btn btn-sm btn-danger" @click="nasDelete(job.id)">{{ t('comune.elimina') }}</button>
                 </td>
@@ -591,6 +600,7 @@ const vClickOutside = {
     </div>
 
     <!-- Log modali (per tipo) -->
+    <NasSyncRestoreModal v-if="restoreJob" :job="restoreJob" @close="restoreJob = null" />
     <NasSyncLogModal
       v-if="showLogModal && logType === 'nas' && logNasJob"
       :job-id="logNasJob.id" :job-name="logNasJob.name" :job="logNasJob" @close="closeLogModal"

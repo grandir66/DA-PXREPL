@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.39.1] - 2026-12-10
+
+### Correzioni
+- **Ripristino dal bucket**: il pulsante «Ripristina» della 3.39.0 era finito in una vista non più in uso e nella pagina Repliche file dati non compariva. Ora è nella riga dei job verso S3, che si riconoscono da «NAS→S3» e «rclone S3»; gli endpoint di tipo bucket mostrano «S3» fra le capacità.
+
 ## [3.39.0] - 2026-12-10
 
 ### Aggiunte
