@@ -18,14 +18,16 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
 - [x] Tappa 1 scritta il 10/12 (su `main`, non rilasciata): endpoint di tipo S3 (`s3_client.py`, firma SigV4
   nostra), motore `rclone_s3`, «Prova» che legge versioni e blocco, blocco predefinito impostabile
   dall'endpoint, controlli preliminari, modulo e wizard. Prove mirate verdi, lint e tipi verdi.
-- [ ] **Non provato contro un bucket vero** (sul Mac non c'è rclone, non c'è un bucket di prova): serve un
-  bucket con Object Lock e le sue chiavi (in `domarc.kdbx`, le inserisce Riccardo dall'interfaccia), poi
-  rilascio e prova a Domarc. A Domarc rclone è 1.60.1: da vedere se carica su un bucket col blocco predefinito.
+- [x] Provato il 10/12 contro RustFS 1.0.7 di prova nell'LXC 332 (`/opt/rustfs-prova`, porta 9100, bucket
+  `prova-dapx` creato col blocco): il nostro client legge versioni e blocco e imposta GOVERNANCE 1 giorno;
+  rclone 1.60.1 carica (anche un file da 12 MB), una modifica diventa una versione, il ripristino è identico,
+  la cancellazione di una versione torna 403 AccessDenied.
 - [x] Ripristino dall'interfaccia scritto il 10/12 (`ripristino.py`, `NasSyncRestoreModal.vue`): copia dal
   bucket a una cartella di un NAS, prova a vuoto, a una data solo se rclone ha `--s3-version-at`.
-- [ ] rclone più recente sull'appliance (quello di Debian è 1.60.1): senza, niente ripristino a una data.
-  Da decidere con Riccardo se `update.sh` scarica il pacchetto da rclone.org.
-- [ ] Riccardo, 10/12: installazione di prova di RustFS con un bucket, da cancellare a fine prova.
+- rclone 1.60.1 di Debian ha `--s3-version-at`: il ripristino a una data è disponibile senza aggiornarlo.
+- [ ] **Da cancellare a fine prova** (Riccardo, 10/12): RustFS in `/opt/rustfs-prova` nell'LXC 332 (processo
+  `rustfs`, porte 9100 e 9001, chiavi a caso in `chiavi.env`) e lo snapshot `pre-rustfs-prova-20261210` su DA-PX-04.
+- [ ] Non provato: un job vero da un NAS (la rete 172.16.1.0/24 non è collegata) e il ripristino dall'interfaccia.
 - [ ] Regola di scadenza delle versioni vecchie sul bucket, altrimenti lo spazio cresce sempre.
 - [ ] Cifratura prima dell'uscita (Riccardo: «eventualmente»): `crypt` di rclone, da decidere.
 - Risposte di Riccardo, 10/12: fornitori Wasabi, IDrive, RustFS, MinIO o altri; qualche tera; giorni di
