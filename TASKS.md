@@ -1,6 +1,26 @@
 # TASKS — DA-PXREPL
 
 
+## 2026-12-11 — Verifica in due passaggi (2FA) per entrare nell'interfaccia
+
+Riccardo, 11/12: «un modulo per la two-factor authentication all'applicativo, per evitare di far
+accedere all'interfaccia solo con la password di utenti: un'opzione abilitabile utente per utente».
+Zona rossa, livello completo. Piano: `docs/superpowers/plans/2026-12-11-verifica-in-due-passaggi.md`.
+
+Decisioni di Riccardo (11/12, quattro domande):
+- secondo fattore **solo codice dall'app** (TOTP), niente email;
+- recupero con **tutte e tre** le vie: 10 codici monouso, l'admin azzera gli altri, `azzera_2fa.py` da root sul CT;
+- **utente e admin**: l'utente la accende e spegne dal profilo, l'admin la impone (configurazione al prossimo accesso) e la azzera;
+- **obbligo generale** «nessuno / admin e operator / tutti», di serie «nessuno», si accende sito per sito.
+
+Visto nel codice: nessun gettone API in uso (`api_keys` senza rotte), quindi la 2FA copre tutto l'accesso.
+
+- [x] Domande a Riccardo e lettura del codice (11/12)
+- [x] Piano con interfaccia riquadro per riquadro (11/12)
+- [ ] **Ok di Riccardo sul piano** — niente codice prima
+- [ ] Passi 1-10 del piano (prove, servizio, rotte, comando shell, frontend, schermate, revisione, rilascio 3.44.0, Domarc con snapshot, documenti)
+- DTS non si tocca finché non lo dice Riccardo.
+
 ## 2026-12-10 — Interfaccia più compatta e da lavoro (3.41.0 e 3.41.1 a Domarc)
 
 Riccardo: «meno giocosa e più pratica: meno spazi, più voci collassate, pulsanti più
