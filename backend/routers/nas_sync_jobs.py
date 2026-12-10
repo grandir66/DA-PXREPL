@@ -198,10 +198,10 @@ async def create_job(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     dest_base_path = body.dest_base_path.strip() or "/"
     if engine == ENGINE_RCLONE_S3:
-        # Un bucket per NAS, una cartella per job scelta dal nome: vedi destinazione_s3.py.
+        # Una cartella per job, scelta dal nome: vedi destinazione_s3.py.
         try:
             cartella = cartella_dal_nome(body.name)
-            controlla_destinazione(db, source.id, dest.id, cartella)
+            controlla_destinazione(db, dest.id, cartella)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         dest_base_path = "/" + cartella

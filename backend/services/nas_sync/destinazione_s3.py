@@ -1,8 +1,10 @@
-"""Dove finiscono le copie verso S3: un bucket per NAS di origine, una cartella per job.
+"""Dove finiscono le copie verso S3: una cartella per job dentro il bucket.
 
-Deciso da Riccardo il 10/12/2026. Blocco e scadenza sono del bucket intero, quindi
-due NAS nello stesso bucket avrebbero per forza la stessa conservazione e la stessa
-chiave. La cartella la sceglie il prodotto dal nome del job e poi non cambia:
+Riccardo, 10/12/2026: su un bucket generale convergono più job, anche da NAS
+diversi, ognuno nella sua cartella e con la sua pianificazione. (La regola «un
+bucket per NAS» della 3.39.4 è durata un'ora: non reggeva all'uso vero.) Blocco
+e scadenza restano del bucket intero, quindi valgono per tutti i job che ci
+scrivono. La cartella la sceglie il prodotto dal nome del job e poi non cambia:
 spostarla lascerebbe le copie vecchie, bloccate, sotto il nome di prima.
 """
 
@@ -13,7 +15,6 @@ import unicodedata
 
 from sqlalchemy.orm import Session
 
-from database import FileEndpoint
 from services.nas_sync.models import NasSyncJob
 
 
@@ -26,15 +27,9 @@ def cartella_dal_nome(nome: str) -> str:
     return cartella
 
 
-def controlla_destinazione(db: Session, source_id: int, dest_id: int, cartella: str) -> None:
-    """Un bucket serve un solo NAS, e due job non scrivono nella stessa cartella."""
+def controlla_destinazione(db: Session, dest_id: int, cartella: str) -> None:
+    """Due job non scrivono nella stessa cartella dello stesso bucket."""
     for altro in db.query(NasSyncJob).filter(NasSyncJob.dest_endpoint_id == dest_id).all():
-        if altro.source_endpoint_id != source_id:
-            nas = db.query(FileEndpoint).filter(FileEndpoint.id == altro.source_endpoint_id).first()
-            nome = (nas.name or nas.host) if nas else f"endpoint {altro.source_endpoint_id}"
-            raise ValueError(
-                f"Questo bucket riceve già le copie di «{nome}»: ogni NAS ha il suo bucket"
-            )
         if (altro.dest_base_path or "").strip("/") == cartella:
             raise ValueError(
                 f"Nel bucket la cartella «{cartella}» è già del job «{altro.name}»: cambia il nome del job"

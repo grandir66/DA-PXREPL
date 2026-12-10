@@ -1641,7 +1641,7 @@
     "rcloneNota": "rclone uses {a} and {b} to reduce SMB calls on folders with many files.",
     "usaS3": "rclone to S3 will be used: data goes through the appliance, the bucket keeps versions and lock.",
     "cartellaBucket": "Folder in the bucket",
-    "cartellaBucketNota": "The product picks it from the job name and it never changes afterwards, even if the job is renamed. Each NAS has its own bucket: lock, expiry and keys belong to the whole bucket."
+    "cartellaBucketNota": "The product picks it from the job name and it never changes afterwards, even if the job is renamed. Several jobs can write to the same bucket, each in its own folder and with its own schedule; lock and expiry belong to the bucket and apply to all of them."
   },
   "nasEndpoint": {
     "rDest": "Destination",

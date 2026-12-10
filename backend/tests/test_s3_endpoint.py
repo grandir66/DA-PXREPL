@@ -199,7 +199,7 @@ def test_scadenza_letta_e_tolta(monkeypatch):
     assert chiamate[-1][0] == "DELETE"
 
 
-# ---- un bucket per NAS, una cartella per job
+# ---- una cartella per job nello stesso bucket
 
 from services.nas_sync.destinazione_s3 import cartella_dal_nome, controlla_destinazione  # noqa: E402
 
@@ -222,10 +222,8 @@ class _Db:
         return SimpleNamespace(filter=lambda *a: SimpleNamespace(all=lambda: righe, first=lambda: righe[0]))
 
 
-def test_un_bucket_serve_un_solo_nas_e_una_cartella_un_solo_job():
+def test_piu_nas_nello_stesso_bucket_ma_una_cartella_per_job():
     esistente = SimpleNamespace(source_endpoint_id=1, dest_base_path="/ufficio", name="Ufficio")
-    controlla_destinazione(_Db([esistente]), 1, 9, "contabilita")  # stesso NAS, altra cartella: va bene
-    with pytest.raises(ValueError, match="ogni NAS ha il suo bucket"):
-        controlla_destinazione(_Db([esistente]), 2, 9, "contabilita")
+    controlla_destinazione(_Db([esistente]), 9, "contabilita")  # altro job, altra cartella: va bene
     with pytest.raises(ValueError, match="già del job «Ufficio»"):
-        controlla_destinazione(_Db([esistente]), 1, 9, "ufficio")
+        controlla_destinazione(_Db([esistente]), 9, "ufficio")

@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.39.5] - 2026-12-10
+
+### Modifiche
+- **Repliche verso S3, più job nello stesso bucket**: tolto il rifiuto della 3.39.4 che voleva un bucket per NAS. Su un bucket generale possono convergere più job, anche da NAS diversi, ognuno nella sua cartella (scelta dal nome del job, diversa per ogni job) e con la sua pianificazione. Blocco e scadenza restano del bucket e valgono per tutti i job che ci scrivono.
+
 ## [3.39.4] - 2026-12-10
 
 ### Modifiche

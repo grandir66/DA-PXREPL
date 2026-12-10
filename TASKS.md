@@ -38,6 +38,10 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
 - [ ] **Riccardo, 10/12: «dovremmo pensare a come gestire i bucket specifici o il folder in cui salvare le
   repliche».** Deciso da Riccardo il 10/12: **un bucket per NAS**, cartella per job scelta dal prodotto
   dal nome del job. Fatto nella 3.39.4 (`destinazione_s3.py`).
+- **Riccardo, 10/12 (dopo): a DTS ha caricato uno storage S3 con un bucket generale, su cui far convergere
+  più job in cartelle separate con pianificazioni separate.** Quindi niente «un bucket per NAS»: rifiuto
+  tolto nella 3.39.5, resta la cartella per job. DTS è alla 3.39.2 (cartella scritta a mano, nessun
+  vincolo): si aggiorna solo quando lo dice Riccardo.
 - [ ] Riccardo, 10/12: «le credenziali di config dell'object storage devono essere impostabili». Oggi
   indirizzo, regione e chiavi si mettono e si cambiano nell'endpoint, una volta per bucket. Da chiarire se
   intende un «account S3» unico (servizio e chiavi una volta sola) da cui scegliere o creare i bucket.
