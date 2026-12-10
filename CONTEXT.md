@@ -56,5 +56,5 @@ nata su un ramo 35 commit indietro non arrivò mai su `main`.
 
 **3.39.7 (10/12)**: vista del bucket nella finestra «Ripristina» dei job verso S3 e ripristino di un file solo (`frontend/src/components/nas-sync/BucketBrowser.vue`, rotte `/api/nas-sync/{id}/bucket`). **Domarc alla 3.39.8, DTS alla 3.39.6.** Vista a schermo a Domarc sul job di prova «Prova vista bucket» (spento, da togliere). Trappola: con rclone 1.60 `copyto` di un file con `--s3-version-at` non copia niente e dà 0; il file solo si prende con `copy` e `--include`. Aperti in TASKS.md, sezione «Vista del bucket».
 
-**RustFS di Domarc (10/12)**: LXC 333 `da-rustfs` su DA-PX-04, 192.168.4.197 (DHCP, da fissare), 200 GB in `/srv/rustfs`, servizio `rustfs` (API 9000, console 9001), bucket `da-repl` con versioni e blocco; in DA-PXREPL è l'endpoint «DA-RUSTFS». Il RustFS di prova dentro l'LXC 332 (`/opt/rustfs-prova`) è da togliere. Aperti in TASKS.md.
+**RustFS di Domarc (10/12)**: LXC 333 `da-rustfs` su DA-PX-04, 192.168.4.197 (DHCP, da fissare), 200 GB in `/srv/rustfs`, servizio `rustfs` (API 9000, console 9001), bucket `da-repl` con versioni e blocco; in DA-PXREPL è l'endpoint «DA-RUSTFS». Il RustFS di prova dentro l'LXC 332 è stato tolto il 10/12; il job «test» punta a «DA-RUSTFS» ed è spento. Aperti in TASKS.md.
 

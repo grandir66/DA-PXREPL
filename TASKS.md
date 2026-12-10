@@ -484,7 +484,10 @@ Riccardo, 10/12: «installiamo un server da-rustfs sul nodo px-04 e diamogli 200
 - [ ] Durata del blocco e scadenza delle versioni vecchie non impostate: le decide Riccardo (dalla scheda dell'endpoint).
 - [ ] Chiavi da mettere in `domarc.kdbx` (voce `app/da-rustfs/…`): lo fa Riccardo, oggi stanno solo sull'LXC 333 e cifrate nel database di DA-PXREPL.
 - [ ] Traffico in chiaro (http) e console 9001 aperta sulla VLAN 4: da decidere se mettere TLS e chiudere la console.
-- [ ] Nessun job punta ancora a «DA-RUSTFS»: il job «test» resta spento e punta al RustFS di prova. RustFS di prova (18 GB nell'LXC 332) ancora da togliere.
+- [x] 10/12 (Riccardo: «Sì, sposta e togli»): job «test» (id 2, spento) spostato su «DA-RUSTFS» scrivendo `dest_endpoint_id` nel database, perché la modifica del job non lo permette; endpoint «RustFS di prova» cancellato; processo fermato e `/opt/rustfs-prova` (18 GB) cancellata dall'LXC 332. Il job «Prova vista bucket» non c'era già più.
+- [ ] Il job «test» è ancora spento e non ha mai girato verso «DA-RUSTFS»: va acceso o lanciato da Riccardo. `/BACKUP_APPARATI` aveva già messo 15 GB nel bucket vecchio prima di finire.
+- [ ] Difetti del prodotto: la destinazione di un job di replica dati non si può cambiare dall'interfaccia; la cancellazione di un endpoint controlla solo i job di replica file e non quelli di `nas_sync`.
+- [ ] Il disco dell'LXC 332 è rimasto a 40 GB (non si rimpicciolisce) e ha ancora quattro snapshot del 10/12 da togliere quando Riccardo lo dice.
 
 
 ## 2026-12-10 — Idee: backup file oltre i NAS (Riccardo: da valutare, niente codice ancora)
