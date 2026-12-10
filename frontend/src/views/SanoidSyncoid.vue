@@ -253,13 +253,13 @@ const updateAllOutdated = async () => {
 }
 
 .summary-card .lbl {
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   color: var(--text-secondary);
 }
 
-.summary-card.ok .num { color: #00b894; }
-.summary-card.warn .num { color: #fdcb6e; }
-.summary-card.danger .num { color: #ff5252; }
+.summary-card.ok .num { color: var(--color-info-fg); }
+.summary-card.warn .num { color: var(--color-warning-fg); }
+.summary-card.danger .num { color: var(--color-danger-fg); }
 .summary-card.muted .num { color: var(--text-secondary); }
 
 .loading-msg {
@@ -267,10 +267,10 @@ const updateAllOutdated = async () => {
 }
 
 .error-msg {
-  color: #ff5252;
+  color: var(--color-danger-fg);
 }
 
-.text-xs { font-size: 0.75rem; }
+.text-xs { font-size: var(--t-small); }
 .block { display: block; margin-top: 0.25rem; }
 
 @media (max-width: 768px) {

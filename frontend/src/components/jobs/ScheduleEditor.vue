@@ -311,7 +311,7 @@ function formatRun(iso: string) {
   font-size: 0.85rem;
 }
 .se-kind-hint {
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 
@@ -336,14 +336,14 @@ function formatRun(iso: string) {
 }
 .se-label {
   min-width: 160px;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 .se-input-sm {
   max-width: 110px;
 }
 .se-hint {
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 
@@ -359,7 +359,7 @@ function formatRun(iso: string) {
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
   font-weight: 600;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -389,7 +389,7 @@ function formatRun(iso: string) {
 }
 .se-preview-label {
   min-width: 140px;
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--color-text-secondary);
@@ -405,12 +405,12 @@ function formatRun(iso: string) {
   background: var(--color-bg-element);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
-  font-size: 0.8rem;
+  font-size: var(--t-small);
 }
 .se-next ul {
   margin: var(--space-1) 0 0;
   padding-left: var(--space-5);
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
 }

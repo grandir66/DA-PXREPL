@@ -44,7 +44,7 @@
             <span>{{ t('menu.replicheFileDati') }}</span>
           </router-link>
           <router-link :to="{ name: 'vm-snapshots' }" class="nav-item" active-class="active">
-            <Icon name="copy" :size="16" />
+            <Icon name="camera" :size="16" />
             <span>{{ t('menu.snapshotVm') }}</span>
           </router-link>
           <router-link :to="{ name: 'pbs-backup' }" class="nav-item" active-class="active">
@@ -170,128 +170,118 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* Barra laterale navy col logo bianco (marchio Domarc). */
 .app-layout {
   display: flex;
   min-height: 100vh;
   background: var(--color-bg-body);
 }
-
 .sidebar {
-  width: 240px;
-  background: var(--color-bg-surface);
-  border-right: 1px solid var(--color-border);
+  width: 208px;
+  background: var(--color-navy);
+  color: var(--color-navy-ink);
   display: flex;
   flex-direction: column;
   position: fixed;
   height: 100vh;
   z-index: 100;
 }
-
 .brand {
-  padding: var(--space-4) var(--space-4);
+  height: 48px;
+  padding: 0 var(--space-3);
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-navy-hover);
 }
 .brand-logo {
-  height: 28px;
+  height: 22px;
   width: auto;
-  border-radius: var(--radius-sm);
 }
 .brand-text {
   display: flex;
   flex-direction: column;
 }
 .brand-name {
-  font-weight: 700;
-  font-size: 0.95rem;
-  letter-spacing: -0.01em;
-  color: var(--color-text-primary);
+  font-weight: 600;
+  font-size: var(--t-small);
+  color: var(--color-navy-ink);
 }
-.brand-tag {
-  font-size: 0.65rem;
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
 .nav {
   flex: 1;
   overflow-y: auto;
-  padding: var(--space-3) var(--space-2);
+  padding: var(--space-2) var(--space-2);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
-
 .nav-group {
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
 .nav-group-title {
-  text-transform: uppercase;
-  font-size: 0.65rem;
+  font-size: var(--t-small);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--color-text-tertiary);
-  padding: var(--space-2) var(--space-2) 6px;
+  color: var(--color-navy-muted);
+  padding: 4px 8px 2px;
 }
-
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
   border: 0;
   background: none;
   border-radius: var(--radius-sm);
-  color: var(--color-text-secondary);
+  color: var(--color-navy-ink);
   cursor: pointer;
-  font-weight: 500;
-  font-size: 0.84rem;
+  font-family: inherit;
+  font-weight: 400;
+  font-size: var(--t-small);
   text-decoration: none;
   text-align: left;
   width: 100%;
-  transition: background 0.12s, color 0.12s;
 }
 .nav-item:hover:not(:disabled) {
-  background: var(--color-bg-hover);
-  color: var(--color-text-primary);
+  background: var(--color-navy-hover);
 }
 .nav-item.active {
-  background: var(--color-primary-dim);
-  color: var(--color-primary);
+  background: var(--color-navy-hover);
+  box-shadow: inset 3px 0 0 var(--color-cian);
   font-weight: 600;
 }
 .nav-item :deep(svg) {
   flex-shrink: 0;
+  color: var(--color-navy-muted);
+}
+.nav-item.active :deep(svg) {
+  color: var(--color-cian);
 }
 .nav-item:disabled {
   opacity: 0.6;
   cursor: progress;
 }
-
 .sidebar-foot {
   padding: var(--space-2);
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-navy-hover);
 }
 .lang-switch {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
-  font-size: 0.75rem;
-  color: var(--color-text-secondary);
+  font-size: var(--t-small);
+  color: var(--color-navy-muted);
 }
 .lang-switch .lang-label {
   flex: 1;
 }
 .lang-switch select {
-  background: var(--color-bg-element);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
+  background: var(--color-navy-hover);
+  color: var(--color-navy-ink);
+  border: 1px solid var(--color-navy-muted);
   border-radius: var(--radius-sm);
   padding: 2px 4px;
   font: inherit;
@@ -300,19 +290,18 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px;
-  background: var(--color-bg-element);
+  padding: 4px 6px;
   border-radius: var(--radius-sm);
 }
 .user-avatar {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: var(--color-bg-hover);
+  background: var(--color-navy-hover);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-text-secondary);
+  color: var(--color-navy-muted);
   flex-shrink: 0;
 }
 .user-meta {
@@ -322,54 +311,41 @@ onMounted(async () => {
   min-width: 0;
 }
 .user-name {
-  font-size: 0.82rem;
-  color: var(--color-text-primary);
+  font-size: var(--t-small);
+  color: var(--color-navy-ink);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .user-role {
-  font-size: 0.68rem;
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: var(--t-small);
+  color: var(--color-navy-muted);
 }
 .user-logout {
   background: none;
   border: 0;
-  color: var(--color-text-secondary);
+  color: var(--color-navy-muted);
   cursor: pointer;
   padding: 4px;
   border-radius: var(--radius-sm);
 }
 .user-logout:hover {
-  color: var(--color-danger-fg);
-  background: var(--color-bg-hover);
+  color: var(--color-navy-ink);
+  background: var(--color-navy-hover);
 }
-
 .main-content {
   flex: 1;
-  margin-left: 240px;
-  padding: var(--space-5);
+  min-width: 0;
+  margin-left: 208px;
+  padding: var(--space-3) var(--space-5);
   min-height: 100vh;
 }
-
 .spin {
   animation: spin 1s linear infinite;
 }
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
-}
-
-@media (max-width: 768px) {
-  .sidebar {
-    width: 220px;
-  }
-  .main-content {
-    margin-left: 220px;
-    padding: var(--space-4);
-  }
 }
 </style>

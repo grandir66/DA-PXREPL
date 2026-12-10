@@ -316,24 +316,23 @@ const sendDailySummary = async () => {
 </script>
 
 <style scoped>
-.settings-layout { display: flex; gap: 24px; align-items: flex-start; }
+.settings-layout { display: flex; gap: 16px; align-items: flex-start; }
 .settings-sidebar { width: 220px; flex-shrink: 0; background: var(--bg-card); border-radius: 8px; border: 1px solid var(--border-color); overflow: hidden; }
 .nav-item { padding: 12px 16px; cursor: pointer; transition: background 0.2s; color: var(--text-secondary); border-left: 3px solid transparent; }
-.nav-item:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
-.nav-item.active { background: rgba(0, 184, 148, 0.1); color: #00b894; border-left-color: #00b894; font-weight: 600; }
+.nav-item:hover { background: var(--color-bg-element); color: var(--text-primary); }
+.nav-item.active { background: var(--color-info-dim); color: var(--color-info-fg); border-left-color: var(--color-info); font-weight: 600; }
 
 .settings-content { flex: 1; min-width: 0; }
-.form-section { margin-bottom: 24px; }
+.form-section { margin-bottom: 16px; }
 .section-title { margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
 .form-group { margin-bottom: 16px; }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 16px; }
-.loading-state { padding: 40px; text-align: center; color: var(--text-secondary); }
-.help-text { font-size: 0.8em; color: var(--text-secondary); margin-top: 4px; line-height: 1.4; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+.loading-state { padding: 20px; text-align: center; color: var(--text-secondary); }
+.help-text { font-size: var(--t-small); color: var(--text-secondary); margin-top: 4px; line-height: 1.4; }
 .checkbox-label { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
-.separator { border: 0; border-top: 1px solid var(--border-color); margin: 24px 0; }
-.mt-4 { margin-top: 24px; }
+.separator { border: 0; border-top: 1px solid var(--border-color); margin: 16px 0; }
+.mt-4 { margin-top: 16px; }
 .mt-2 { margin-top: 8px; }
-.btn-xs { padding: 2px 8px; font-size: 0.75em; }
 
 /* Triggers */
 .triggers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 12px; }
@@ -342,10 +341,10 @@ const sendDailySummary = async () => {
  border-radius: 8px; border: 1px solid var(--border-color);
  cursor: pointer; transition: all 0.2s;
 }
-.trigger-option:hover { background: rgba(255,255,255,0.05); }
-.trigger-option.error span { color: #ff5252; font-weight: 500; }
-.trigger-option.warning span { color: #ffb300; font-weight: 500; }
-.trigger-option.success span { color: #00b894; font-weight: 500; }
+.trigger-option:hover { background: var(--color-bg-element); }
+.trigger-option.error span { color: var(--color-danger-fg); font-weight: 500; }
+.trigger-option.warning span { color: var(--color-warning-fg); font-weight: 500; }
+.trigger-option.success span { color: var(--color-info-fg); font-weight: 500; }
 
 .animate-fade {
  animation: fadeIn 0.3s ease-out;
@@ -359,7 +358,7 @@ const sendDailySummary = async () => {
  .settings-layout { flex-direction: column; }
  .settings-sidebar { width: 100%; display: flex; overflow-x: auto; gap: 4px; padding-bottom: 8px; border: none; background: transparent; }
  .nav-item { border-radius: 4px; border-left: none; border-bottom: 2px solid transparent; white-space: nowrap; }
- .nav-item.active { border-left: none; border-bottom-color: #00b894; }
+ .nav-item.active { border-left: none; border-bottom-color: var(--color-info); }
  .grid-2 { grid-template-columns: 1fr; }
 }
 </style>

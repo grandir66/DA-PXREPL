@@ -164,25 +164,25 @@ onMounted(load)
 
 <style scoped>
 .modal-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,.55);
+  position: fixed; inset: 0; background: var(--velo);
   display: flex; align-items: center; justify-content: center; z-index: 1000;
 }
 .modal-card {
   background: var(--bg-primary, #111); border-radius: 12px;
   width: min(900px, 96vw); max-height: 90vh; overflow: auto;
 }
-.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
-.modal-body { padding: 0 20px 20px; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px; }
+.modal-body { padding: 0 14px 14px; }
 .vm-block { margin-bottom: 18px; }
 .vm-block-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .snap-table { width: 100%; }
 .snap-desc { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .actions { display: flex; gap: 6px; }
-.badge { font-size: .7rem; padding: 1px 7px; border-radius: 10px; background: rgba(255,255,255,.08); }
-.badge-ok { background: rgba(46, 204, 113, .18); color: #2ecc71; }
+.badge { font-size: var(--t-small); padding: 1px 7px; border-radius: 10px; background: var(--color-bg-element); }
+.badge-ok { background: var(--color-success-dim); color: var(--color-success-fg); }
 .badge-off { opacity: .6; }
-.badge-warn { background: rgba(241, 196, 15, .18); color: #f1c40f; }
-.vm-type { background: rgba(155, 89, 182, .18); color: #9b59b6; }
+.badge-warn { background: var(--color-warning-dim); color: var(--color-warning-fg); }
+.vm-type { background: var(--color-bg-element); color: var(--color-text-secondary); }
 .action-msg { color: var(--success, #2ecc71); font-size: .875rem; }
 .text-muted { opacity: .75; font-size: .85rem; }
 .mr-2 { margin-right: 8px; }

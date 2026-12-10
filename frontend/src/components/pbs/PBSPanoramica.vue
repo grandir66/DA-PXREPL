@@ -1,7 +1,7 @@
 <template>
   <div class="pp">
     <div class="pp-comandi">
-      <button class="btn btn-primary" @click="emit('nuovo')">{{ t('pbsBackup.nuovo') }}</button>
+      <button class="btn btn-primary" @click="emit('nuovo')"><Icon name="plus" :size="14" />{{ t('pbsBackup.nuovo') }}</button>
       <router-link :to="{ name: 'settings' }" class="btn btn-secondary">{{ t('pbsBackup.smtp') }}</router-link>
       <span class="pp-spazio" />
       <span v-if="stato?.last_run?.quando" class="pp-muted">{{ t('pbsStato.aggiornato', { quando: dataOra(stato.last_run.quando) }) }}</span>
@@ -166,7 +166,7 @@ function byte(v: number | null | undefined): string {
 .pp-numeri { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-4); }
 .pp-numeri-job { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--space-4); }
 .pp-numeri > div { display: flex; flex-direction: column; gap: 2px; }
-.pp-etichetta { font-size: 0.72rem; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+.pp-etichetta { font-size: var(--t-small); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
 .pp-valore { font-size: 1.05rem; font-weight: 600; }
 .pp-valore small { font-weight: 400; color: var(--color-text-secondary); }
 .pp-24h { border-top: 1px solid var(--color-border); padding-top: var(--space-3); margin-top: var(--space-2); }

@@ -429,13 +429,13 @@ async function executeRestore() {
 .vm-group-chevron { flex: 0 0 1rem; color: var(--color-text-secondary); }
 .vm-group-summary { flex: 1; min-width: 0; }
 .vm-group-title { font-weight: 600; }
-.vm-group-meta { font-size: 0.8rem; color: var(--color-text-secondary); }
+.vm-group-meta { font-size: var(--t-small); color: var(--color-text-secondary); }
 .date-chain { list-style: none; margin: 0; padding: 0; }
 .date-chain-item {
   display: grid; grid-template-columns: 1fr auto auto; gap: 1rem; align-items: center;
   padding: 0.55rem 1rem; border-bottom: 1px solid var(--color-border);
 }
-.date-chain-item.latest { background: rgba(34, 197, 94, 0.06); }
+.date-chain-item.latest { background: var(--color-success-dim); }
 .restore-form .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .vm-group-stato { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-right: 16px; }
 </style>

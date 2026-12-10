@@ -4,21 +4,23 @@
       :title="t('menu.pbsBackup')"
       :subtitle="t('pbsBackup.sottotitolo')"
       icon="database"
-    />
+    >
+      <template #summary>
+        <SummaryStrip :items="kpi.map(k => ({
+          key: k.id,
+          label: k.etichetta,
+          value: (k.icona === 'alert-triangle' ? '▲ ' : k.icona === 'x' ? '✕ ' : '') + k.valore,
+          title: k.nota,
+          tone: k.icona === 'alert-triangle' ? 'warn' : k.icona === 'x' ? 'err' : '',
+        }))" />
+      </template>
+    </PageHeader>
 
-    <section class="pbs-stats">
-      <div v-for="k in kpi" :key="k.id" class="pbs-stat">
-        <span class="pbs-stat-label">{{ k.etichetta }}</span>
-        <span class="pbs-stat-val"><Icon v-if="k.icona" :name="k.icona" :size="18" /> {{ k.valore }}</span>
-        <span class="pbs-stat-nota">{{ k.nota }}</span>
-      </div>
-    </section>
-
-    <nav class="pbs-tabs">
+    <nav class="tabs">
       <button
-        v-for="tab in tabs" :key="tab.id" class="pbs-tab" :class="{ active: activeTab === tab.id }" @click="activeTab = tab.id">
+        v-for="tab in tabs" :key="tab.id" class="tab-btn" :class="{ active: activeTab === tab.id }" @click="activeTab = tab.id">
         {{ tab.label }}
-        <span v-if="tab.count != null" class="pbs-tab-count">{{ tab.count }}</span>
+        <span v-if="tab.count != null" class="tab-count">{{ tab.count }}</span>
       </button>
     </nav>
 
@@ -33,15 +35,12 @@
           @nuovo="openCreateJob"
           @vai="activeTab = $event"
         />
-        <div class="info-banner mb-4">
-          <div class="icon"><Icon name="shield" :size="20" /></div>
-          <div class="content">
-            <strong>{{ t('pbsBackup.vs') }}</strong>
-            <p>
-              <i18n-t keypath="pbsBackup.vsNota" tag="span"><template #link><router-link :to="{ name: 'replication', query: { tab: 'recovery_pbs' } }">{{ t('pbs.linkRepliche') }}</router-link></template></i18n-t>
-            </p>
+        <details class="fold mb-3">
+          <summary>{{ t('pbsBackup.vs') }}</summary>
+          <div class="fold-body">
+            <i18n-t keypath="pbsBackup.vsNota" tag="p"><template #link><router-link :to="{ name: 'replication', query: { tab: 'recovery_pbs' } }">{{ t('pbs.linkRepliche') }}</router-link></template></i18n-t>
           </div>
-        </div>
+        </details>
         <div v-if="failedJobs.length" class="alert alert-danger mt-4">
           <strong>{{ t('pbsBackup.nFalliti', { n: failedJobs.length }) }}</strong>
           <ul class="mt-2 mb-0">
@@ -58,7 +57,7 @@
         <h3 class="pbs-sez">{{ t('pbsStato.jobProdotto') }}</h3>
         <div class="flex justify-between items-center mb-4">
           <p class="muted mb-0">{{ t('pbsBackup.jobNota') }}</p>
-          <button class="btn btn-primary" @click="openCreateJob">{{ t('pbsBackup.nuovoJob') }}</button>
+          <button class="btn btn-primary" @click="openCreateJob"><Icon name="plus" :size="14" />{{ t('pbsBackup.nuovoJob') }}</button>
         </div>
         <JobsList
           :jobs="backupJobs"
@@ -115,6 +114,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../components/ui/PageHeader.vue'
 import Icon from '../components/ui/Icon.vue'
+import SummaryStrip from '../components/ui/SummaryStrip.vue'
 import JobsList from '../components/jobs/JobsList.vue'
 import JobModal from '../components/jobs/JobModal.vue'
 import PBSJobHost from '../components/pbs/PBSJobHost.vue'
@@ -383,12 +383,12 @@ onMounted(async () => {
   padding: var(--space-3);
 }
 .pbs-stat-label {
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   text-transform: uppercase;
 }
 .pbs-stat-nota {
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 .pbs-stat-val {
@@ -397,31 +397,6 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-.pbs-tabs {
-  display: flex;
-  gap: 2px;
-  border-bottom: 1px solid var(--color-border);
-}
-.pbs-tab {
-  background: none;
-  border: 0;
-  padding: var(--space-3) var(--space-4);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-.pbs-tab.active {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
-}
-.pbs-tab-count {
-  font-size: 0.7rem;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--color-bg-element);
-  margin-left: 4px;
 }
 .pbs-main {
   background: var(--color-bg-surface);

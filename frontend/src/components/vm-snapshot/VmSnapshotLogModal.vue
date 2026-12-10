@@ -88,15 +88,15 @@ onMounted(load)
 
 <style scoped>
 .modal-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,.55);
+  position: fixed; inset: 0; background: var(--velo);
   display: flex; align-items: center; justify-content: center; z-index: 1000;
 }
 .modal-card {
   background: var(--bg-primary, #111); border-radius: 12px;
   width: min(820px, 96vw); max-height: 90vh; overflow: auto;
 }
-.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
-.modal-body { padding: 0 20px 20px; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px; }
+.modal-body { padding: 0 14px 14px; }
 .log-entry { border-bottom: 1px solid var(--border-color, #333); }
 .log-head {
   display: flex; gap: 10px; align-items: center; width: 100%;
@@ -105,9 +105,9 @@ onMounted(load)
 }
 .log-msg { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .log-detail pre {
-  background: rgba(255,255,255,.04); border-radius: 8px; padding: 10px 12px;
-  font-size: .78rem; overflow-x: auto; white-space: pre-wrap; margin: 0 0 10px;
+  background: var(--color-bg-element); border-radius: 8px; padding: 10px 12px;
+  font-size: var(--t-small); overflow-x: auto; white-space: pre-wrap; margin: 0 0 10px;
 }
 .text-muted { opacity: .75; font-size: .85rem; }
-.text-warning { color: #f1c40f; }
+.text-warning { color: var(--color-warning-fg); }
 </style>

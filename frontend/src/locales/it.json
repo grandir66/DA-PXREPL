@@ -79,7 +79,8 @@
     "prova": "Prova",
     "esegui": "Esegui",
     "spegni": "Spegni",
-    "accendi": "Accendi"
+    "accendi": "Accendi",
+    "altreAzioni": "Altre azioni"
   },
   "menu": {
     "operativo": "Operativo",
@@ -285,7 +286,7 @@
   "repliche": {
     "titolo": "Repliche & Backup",
     "sottotitolo": "Replica ZFS (Syncoid), replica nativa PVE e replica via PBS quando lo storage non è ZFS. I backup di protezione su PBS sono in {link}.",
-    "nuovoJob": "+ Nuovo job",
+    "nuovoJob": "Nuovo job",
     "zfs": "Replica ZFS (Syncoid)",
     "zfsSotto": "send/receive ZFS tra due nodi PVE",
     "pveNativa": "Replica nativa Proxmox",
@@ -642,7 +643,7 @@
     "snapProxmox": "Snapshot Proxmox",
     "snapSanoid": "Configurazione Sanoid",
     "snapStandard": "Snapshot standard di Proxmox VE (RAM facoltativa)",
-    "snapCrea": "+ Crea snapshot",
+    "snapCrea": "Crea snapshot",
     "snapNuovo": "Nuovo snapshot Proxmox",
     "snapNome": "Nome dello snapshot",
     "snapRam": "Includi la RAM",
@@ -848,7 +849,10 @@
     "errSnapshot": "Errore nello snapshot",
     "confRipristino": "Confermi l’avvio del ripristino?",
     "ripristinoAvviato": "Ripristino avviato",
-    "errRipristino": "Errore nel ripristino"
+    "errRipristino": "Errore nel ripristino",
+    "raggruppa": "Per nodo",
+    "raggruppaAiuto": "Raggruppa le macchine per nodo",
+    "gruppoRiga": "{n} macchine, {accese} accese"
   },
   "syslog": {
     "titolo": "Syslog remoto",
@@ -975,7 +979,7 @@
   },
   "utenti": {
     "titolo": "Utenti",
-    "nuovoBtn": "+ Nuovo utente",
+    "nuovoBtn": "Nuovo utente",
     "auth": "Accesso",
     "nuovo": "Nuovo utente",
     "nomeCompleto": "Nome completo",
@@ -1152,7 +1156,7 @@
     "serveNodi": "Per creare il job: scegli nodo di origine e di destinazione.",
     "serveVm": "Per creare il job: scegli la VM.",
     "sottotitolo": "Spostamento e copia di VM tra i nodi",
-    "nuovaBtn": "+ Nuova migrazione",
+    "nuovaBtn": "Nuova migrazione",
     "percorso": "Origine → Destinazione",
     "pianificazione": "Pianificazione",
     "esegui": "Esegui",
@@ -1188,7 +1192,7 @@
   },
   "snapVm": {
     "sottotitolo": "Snapshot nativi Proxmox pianificati, con conservazione (etichetta e numero di copie). Più VM per job, scelte anche per tag o per nodo. Non interferisce con Sanoid/Syncoid.",
-    "nuovo": "+ Nuovo job",
+    "nuovo": "Nuovo job",
     "totali": "Job totali",
     "inCorso": "In corso",
     "falliti": "Falliti o parziali",
@@ -1375,12 +1379,12 @@
     "inCorso": "In corso",
     "falliti": "Falliti (ultima esecuzione)",
     "vs": "Backup o replica?",
-    "nuovo": "+ Nuovo backup PBS",
+    "nuovo": "Nuovo backup PBS",
     "inventario": "Inventario e ripristino",
     "smtp": "Configura le notifiche SMTP",
     "apri": "Apri",
     "jobNota": "Job di backup delle VM verso PBS (senza ripristino automatico).",
-    "nuovoJob": "+ Nuovo job",
+    "nuovoJob": "Nuovo job",
     "logNota": "Registri di backup PBS, ripristino e replica (ultimi 50).",
     "logCarico": "Caricamento dei registri…",
     "logNessuno": "Nessun registro PBS recente.",
@@ -1444,7 +1448,7 @@
     "nNever": "Nessuna notifica, escluso dal riepilogo",
     "oggetto": "Oggetto dell'email",
     "creazione": "Creazione…",
-    "crea": "+ Crea job",
+    "crea": "Crea job",
     "configurati": "Job configurati",
     "colConserva": "Conservazione",
     "ultima": "Ultima esecuzione",
@@ -1788,7 +1792,8 @@
     "confAggiungiNodo": "Aggiungere {ip} al cluster?",
     "confTogli": "PERICOLO: togliere {nome} dal cluster? Il nodo deve essere SPENTO.",
     "confTogli2": "Ne sei proprio sicuro? Può rompere il quorum.",
-    "confPulisci": "Pulire i riferimenti a {nome}?"
+    "confPulisci": "Pulire i riferimenti a {nome}?",
+    "punteggioCol": "Punteggio"
   },
   "esiti": {
     "titolo": "Esiti dei lavori verso Domarc",

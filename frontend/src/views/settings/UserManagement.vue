@@ -3,7 +3,7 @@
         <div class="header-actions">
             <h3>{{ t('utenti.titolo') }}</h3>
             <button class="btn btn-primary btn-sm" @click="openCreateModal">
-                {{ t('utenti.nuovoBtn') }}
+                <Icon name="plus" :size="14" />{{ t('utenti.nuovoBtn') }}
             </button>
         </div>
 
@@ -181,24 +181,24 @@ const getRoleClass = (role: string) => {
 <style scoped>
 .header-actions { display: flex; justify-content: space-between; align-items: center; }
 .mt-4 { margin-top: 16px; }
-.badge-danger { background: rgba(255, 82, 82, 0.15); color: #ff5252; }
-.badge-warning { background: rgba(255, 179, 0, 0.15); color: #ffb300; }
-.badge-info { background: rgba(0, 212, 255, 0.15); color: #00d4ff; }
-.badge-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text-secondary); }
+.badge-danger { background: var(--color-danger-dim); color: var(--color-danger-fg); }
+.badge-warning { background: var(--color-warning-dim); color: var(--color-warning-fg); }
+.badge-info { background: var(--color-info-dim); color: var(--color-info-fg); }
+.badge-secondary { background: var(--color-bg-element); color: var(--text-secondary); }
 
 /* Modal Styles */
 .modal-overlay {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--velo);
     display: flex; justify-content: center; align-items: center; z-index: 1000;
 }
 .modal {
-    background: var(--bg-card); padding: 24px; border-radius: 12px;
+    background: var(--bg-card); padding: 16px; border-radius: 12px;
     width: 100%; max-width: 500px; border: 1px solid var(--border-color);
 }
-.modal-header { display: flex; justify-content: space-between; margin-bottom: 20px; }
+.modal-header { display: flex; justify-content: space-between; margin-bottom: 14px; }
 .modal-body { display: flex; flex-direction: column; gap: 16px; }
-.modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px; }
 .form-group { display: flex; flex-direction: column; gap: 6px; }
 .form-input { padding: 8px; border-radius: 4px; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); }
 .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--text-secondary); }

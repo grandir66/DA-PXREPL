@@ -7,7 +7,7 @@
           <span v-else>{{ t('comune.aggiorna') }}</span>
         </button>
         <button class="btn btn-primary btn-sm" @click="openCreateModal">
-          {{ t('migrazioni.nuovaBtn') }}
+          <Icon name="plus" :size="14" />{{ t('migrazioni.nuovaBtn') }}
         </button>
       </template>
     </PageHeader>
@@ -353,17 +353,15 @@ function getStatusClass(status?: string) {
 </script>
 
 <style scoped>
-.text-xs { font-size: 0.75em; }
+.text-xs { font-size: var(--t-small); }
 .mt-1 { margin-top: 4px; }
 .text-sm { font-size: 0.85em; }
-.btn-group { display: flex; gap: 4px; }
-.btn-xs { padding: 4px 8px; font-size: 0.75rem; }
-.badge-info { background: rgba(0, 212, 255, 0.15); color: #00d4ff; }
-.badge-success { background: rgba(0, 184, 148, 0.15); color: #00b894; }
-.badge-danger { background: rgba(255, 82, 82, 0.15); color: #ff5252; }
-.badge-warning { background: rgba(255, 179, 0, 0.15); color: #ffb300; }
-.badge-primary { background: rgba(108, 92, 231, 0.15); color: #6c5ce7; }
-.empty-state-cell { text-align: center; padding: 40px; color: var(--text-secondary); }
+.badge-info { background: var(--color-info-dim); color: var(--color-info-fg); }
+.badge-success { background: var(--color-info-dim); color: var(--color-info-fg); }
+.badge-danger { background: var(--color-danger-dim); color: var(--color-danger-fg); }
+.badge-warning { background: var(--color-warning-dim); color: var(--color-warning-fg); }
+.badge-primary { background: var(--color-info-dim); color: var(--color-info-fg); }
+.empty-state-cell { text-align: center; padding: 20px; color: var(--text-secondary); }
 .spinner-sm {
   display: inline-block;
   width: 12px; height: 12px;

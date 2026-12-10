@@ -151,11 +151,11 @@ async function sciogli(l: Lotto) {
 .lt-dove, .lt-conti, .lt-quando { color: var(--color-text-secondary); }
 .lt-stato { font-weight: 700; }
 .lt-azioni { margin-left: auto; display: flex; gap: 0.4rem; }
-.lt-tabella { width: 100%; font-size: 0.8rem; margin: 0 0 0.5rem 1.4rem; border-collapse: collapse; }
-.lt-tabella td { padding: 0.2rem 0.6rem; }
+.lt-tabella { width: 100%; font-size: var(--t-small); margin: 0 0 0.5rem 1.4rem; border-collapse: collapse; }
+.lt-tabella td { padding: 4px 10px; }
 .lt-fine { text-align: right; }
 .lt-campi { display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem; }
-.lt-campi small, .lt-nota { color: var(--color-text-secondary); font-size: 0.78rem; }
+.lt-campi small, .lt-nota { color: var(--color-text-secondary); font-size: var(--t-small); }
 .lt-spunta { display: block; margin-bottom: 0.6rem; font-size: 0.86rem; }
 .lt-mono { font-family: var(--font-mono, monospace); }
 </style>

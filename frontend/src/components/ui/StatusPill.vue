@@ -1,12 +1,14 @@
 <template>
-  <span class="pill" :class="[`pill-${tone}`, { 'pill-pulse': pulse }]">
-    <span v-if="dot" class="pill-dot" />
-    <Icon v-else-if="iconName" :name="iconName" :size="12" class="pill-icon" />
+  <span class="pill" :class="`pill-${tone}`">
+    <Icon v-if="iconName" :name="iconName" :size="12" class="pill-icon" />
+    <span v-else-if="dot" class="pill-sign" aria-hidden="true">{{ segno }}</span>
     <span class="pill-text">{{ label }}</span>
   </span>
 </template>
 
 <script setup lang="ts">
+// Stato a tinta piena con il segno (✓ ▲ ✕ ●): Riccardo distingue per segno e
+// luminanza, non per tinta. `dot` resta per compatibilita': ora mostra il segno.
 import { computed } from 'vue'
 import Icon from './Icon.vue'
 
@@ -27,6 +29,10 @@ const props = withDefaults(
   }
 )
 
+const SEGNI: Record<StatusTone, string> = {
+  success: '✓', danger: '✕', warning: '▲', info: '●', neutral: '●', zfs: '●', pbs: '●',
+}
+const segno = computed(() => SEGNI[props.tone] ?? '●')
 const iconName = computed(() => props.icon)
 </script>
 
@@ -34,71 +40,28 @@ const iconName = computed(() => props.icon)
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 10px;
-  font-size: 0.72rem;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  font-size: var(--t-small);
   font-weight: 600;
-  letter-spacing: 0.02em;
-  border-radius: 999px;
-  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   white-space: nowrap;
-  line-height: 1.4;
+  line-height: 1;
 }
-.pill-text {
-  text-transform: capitalize;
-}
-.pill-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+.pill-sign {
+  font-size: var(--t-small);
+  line-height: 1;
 }
 .pill-icon {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
 }
-
-.pill-success {
-  background: var(--color-success-dim);
-  color: var(--color-success-fg);
-  border-color: rgba(46, 160, 67, 0.25);
-}
-.pill-danger {
-  background: var(--color-danger-dim);
-  color: var(--color-danger-fg);
-  border-color: rgba(248, 81, 73, 0.25);
-}
-.pill-warning {
-  background: var(--color-warning-dim);
-  color: var(--color-warning-fg);
-  border-color: rgba(187, 128, 9, 0.25);
-}
-.pill-info {
-  background: var(--color-info-dim);
-  color: var(--color-info-fg);
-  border-color: rgba(56, 139, 253, 0.25);
-}
-.pill-neutral {
-  background: var(--color-bg-element);
-  color: var(--color-text-secondary);
-  border-color: var(--color-border);
-}
-.pill-zfs {
-  background: rgba(115, 183, 86, 0.15);
-  color: var(--color-zfs);
-  border-color: rgba(115, 183, 86, 0.3);
-}
-.pill-pbs {
-  background: rgba(224, 93, 68, 0.15);
-  color: var(--color-pbs);
-  border-color: rgba(224, 93, 68, 0.3);
-}
-
-.pill-pulse .pill-dot {
-  animation: pulse-dot 1.4s ease-in-out infinite;
-}
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(1.25); }
-}
+.pill-success { background: var(--color-success); color: #ffffff; }
+.pill-danger { background: var(--color-danger); color: #ffffff; }
+.pill-warning { background: var(--color-warning); color: var(--color-navy); }
+.pill-info { background: var(--color-navy); color: #ffffff; }
+.pill-neutral { background: var(--color-neutral); color: #ffffff; }
+.pill-zfs,
+.pill-pbs { background: var(--color-bg-element); color: var(--color-text-primary); border: 1px solid var(--color-border); }
 </style>

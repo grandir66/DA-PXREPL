@@ -481,7 +481,7 @@ onMounted(() => {
 
 .info-item.has-data {
  border-color: var(--color-success);
- background: rgba(40, 167, 69, 0.05);
+ background: var(--color-success-dim);
 }
 
 .info-item .icon {
@@ -494,7 +494,7 @@ onMounted(() => {
 }
 
 .info-item .label {
- font-size: 0.75rem;
+ font-size: var(--t-small);
  color: var(--text-secondary);
 }
 
@@ -538,7 +538,7 @@ onMounted(() => {
 .upload-area:hover,
 .upload-area.dragging {
  border-color: var(--accent-primary);
- background: rgba(0, 255, 157, 0.05);
+ background: var(--color-success-dim);
 }
 
 .upload-content {
@@ -592,8 +592,8 @@ onMounted(() => {
 }
 
 .warning-box {
- background: rgba(255, 193, 7, 0.1);
- border: 1px solid rgba(255, 193, 7, 0.3);
+ background: var(--color-warning-dim);
+ border: 1px solid var(--color-warning-fg);
  border-radius: 4px;
  padding: 1rem;
 }
@@ -627,7 +627,7 @@ onMounted(() => {
 
 .table th,
 .table td {
- padding: 0.75rem;
+ padding: 4px 10px;
  text-align: left;
  border-bottom: 1px solid var(--border-color);
 }

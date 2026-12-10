@@ -153,7 +153,7 @@ function humanBytes(v: any): string {
   gap: var(--space-2);
 }
 .sp-label {
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -205,7 +205,7 @@ function humanBytes(v: any): string {
   color: var(--color-text-primary);
 }
 .sp-item-type {
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 1px 6px;
@@ -226,7 +226,7 @@ function humanBytes(v: any): string {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
 }
@@ -236,7 +236,7 @@ function humanBytes(v: any): string {
 .sp-empty {
   padding: var(--space-3);
   text-align: center;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-md);
@@ -246,7 +246,7 @@ function humanBytes(v: any): string {
   background: var(--color-danger-dim);
   color: var(--color-danger-fg);
   border-radius: var(--radius-md);
-  font-size: 0.8rem;
+  font-size: var(--t-small);
 }
 .sp-free {
   display: flex;
@@ -256,7 +256,7 @@ function humanBytes(v: any): string {
   border-top: 1px dashed var(--color-border);
 }
 .sp-label-sm {
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;

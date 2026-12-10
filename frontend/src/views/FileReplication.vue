@@ -431,15 +431,15 @@ onUnmounted(stopLivePoll)
 
 <style scoped>
 .repl-view { padding: 0; }
-.repl-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; gap: 16px; }
+.repl-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; gap: 16px; }
 .repl-sub { opacity: 0.75; margin-top: 4px; max-width: 640px; }
-.repl-stats { display: flex; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
-.repl-stat { background: var(--bg-secondary, #1a1a2e); padding: 12px 20px; border-radius: 8px; min-width: 120px; }
-.repl-stat-label { display: block; font-size: 0.75rem; opacity: 0.7; }
+.repl-stats { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.repl-stat { background: var(--bg-secondary, #1a1a2e); padding: 12px 14px; border-radius: 8px; min-width: 120px; }
+.repl-stat-label { display: block; font-size: var(--t-small); opacity: 0.7; }
 .repl-stat-val { font-size: 1.5rem; font-weight: 700; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .fr-job-structure { min-width: 240px; max-width: 380px; vertical-align: top; }
-.badge { font-size: 0.75rem; background: #333; padding: 2px 8px; border-radius: 4px; }
+.badge { font-size: var(--t-small); background: var(--color-bg-element); padding: 2px 8px; border-radius: 4px; }
 .muted { opacity: 0.65; font-size: 0.85rem; }
 .d-block { display: block; margin-top: 2px; max-width: 280px; }
 .mr-2 { margin-right: 8px; }

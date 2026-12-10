@@ -272,13 +272,13 @@ const extractTime = (ts: string) => {
 </script>
 
 <style scoped>
-.page-header { margin-bottom: 20px; }
-.tabs-header { display: flex; gap: 10px; margin-top: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; }
+.page-header { margin-bottom: 14px; }
+.tabs-header { display: flex; gap: 10px; margin-top: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; }
 .tab-btn {
     background: transparent;
     border: none;
     color: var(--text-secondary);
-    padding: 10px 20px;
+    padding: 10px 14px;
     cursor: pointer;
     font-size: 1rem;
     font-weight: 500;
@@ -312,7 +312,7 @@ const extractTime = (ts: string) => {
 .log-msg { color: #d4d4d4; white-space: pre-wrap; word-break: break-all; }
 
 /* Utils */
-.text-xs { font-size: 0.75em; }
+.text-xs { font-size: var(--t-small); }
 .mt-1 { margin-top: 4px; }
 .text-sm { font-size: 0.85em; }
 .mt-2 { margin-top: 8px; }
@@ -329,8 +329,8 @@ const extractTime = (ts: string) => {
 .badge-warning { background: rgba(255, 179, 0, 0.15); color: #ffb300; }
 .badge-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text-secondary); }
 
-.empty-state-cell { text-align: center; padding: 40px; color: var(--text-secondary); }
-.empty-logs { text-align: center; padding: 40px; color: #666; }
+.empty-state-cell { text-align: center; padding: 20px; color: var(--text-secondary); }
+.empty-logs { text-align: center; padding: 20px; color: #666; }
 .spinner-sm {
     display: inline-block;
     width: 12px; height: 12px;
@@ -339,7 +339,7 @@ const extractTime = (ts: string) => {
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
-.pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 20px; padding: 10px; }
+.pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 14px; padding: 10px; }
 .page-info { color: var(--text-secondary); font-size: 0.9em; }
 
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

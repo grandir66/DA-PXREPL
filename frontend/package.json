@@ -1,7 +1,7 @@
 {
   "name": "da-repl",
   "private": true,
-  "version": "3.40.1",
+  "version": "3.41.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

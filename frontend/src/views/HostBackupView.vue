@@ -2,24 +2,18 @@
  <div class="host-backup-page">
  <PageHeader
  :title="t('hostBackup.titolo')"
- :subtitle="t('hostBackup.sottotitolo')"
+ :subtitle="`${t('hostBackup.sottotitolo')}. ${t('hostBackup.coseNota')} ${t('hostBackup.utile')}`"
  icon="shield"
- />
-
- <div class="info-banner mb-6">
- <div class="icon"><Icon name="lightbulb" :size="20" /></div>
- <div class="content">
- <strong>{{ t('hostBackup.cose') }}</strong>
- <p>{{ t('hostBackup.coseNota') }}</p>
- <div class="mt-1 text-xs opacity-75">{{ t('hostBackup.utile') }}</div>
- </div>
- </div>
+ >
+ <template #actions>
+ <button class="btn btn-sm btn-icon" @click="loadJobs" :title="t('comune.aggiorna')" :aria-label="t('comune.aggiorna')"><Icon name="refresh" :size="14" /></button>
+ </template>
+ </PageHeader>
 
  <!-- Create Schedule Form -->
- <div class="card mb-6">
+ <div class="card mb-3">
  <div class="card-header collapse-header" @click="showCreateForm = !showCreateForm">
- <h3>{{ t('hostBackup.creaTitolo') }}</h3>
- <span>{{ showCreateForm ? '▲' : '▼' }}</span>
+ <h3><Icon :name="showCreateForm ? 'chevron-down' : 'chevron-right'" :size="14" /> {{ t('hostBackup.creaTitolo') }}</h3>
  </div>
  
  <div class="card-body" v-show="showCreateForm">
@@ -90,17 +84,16 @@
 
  <div class="mt-4 text-right">
  <button class="btn btn-primary" @click="createJob" :disabled="creating">
- {{ creating ? t('hostBackup.creazione') : t('hostBackup.crea') }}
+ <Icon v-if="!creating" name="plus" :size="14" />{{ creating ? t('hostBackup.creazione') : t('hostBackup.crea') }}
  </button>
  </div>
  </div>
  </div>
 
  <!-- Scheduled Jobs List -->
- <div class="card mb-6">
+ <div class="card mb-3">
  <div class="card-header">
  <h3>{{ t('hostBackup.configurati') }}</h3>
- <button class="btn btn-sm btn-secondary" @click="loadJobs">{{ t('comune.aggiorna') }}</button>
  </div>
  <div class="card-body p-0">
  <div class="table-container">
@@ -113,7 +106,7 @@
  <th>{{ t('hostBackup.colConserva') }}</th>
  <th>{{ t('hostBackup.ultima') }}</th>
  <th>{{ t('comune.stato') }}</th>
- <th>{{ t('comune.azioni') }}</th>
+ <th class="actions">{{ t('comune.azioni') }}</th>
  </tr>
  </thead>
  <tbody>
@@ -124,18 +117,17 @@
  <td>{{ job.keep_last }}</td>
  <td class="text-xs">{{ formatDate(job.last_run) }}</td>
  <td>
- <span class="badge" :class="getStatusClass(job.last_status)">
- {{ job.last_status || t('hostBackup.mai') }}
- </span>
+ <StatusPill
+ :label="job.last_status ? (te(`stato.${job.last_status}`) ? t(`stato.${job.last_status}`) : job.last_status) : t('hostBackup.mai')"
+ :tone="job.last_status === 'success' ? 'success' : (job.last_status === 'failed' || job.last_status === 'error') ? 'danger' : job.last_status === 'running' ? 'info' : 'neutral'"
+ />
  </td>
- <td>
- <div class="btn-group">
- <button class="btn btn-xs btn-primary" @click="runJob(job)" :disabled="job.running">
- <Icon name="play" :size="14" />{{ t('hostBackup.esegui') }}
+ <td class="actions">
+ <div class="row-actions">
+ <button class="btn btn-sm btn-icon" @click="runJob(job)" :disabled="job.running" :title="t('hostBackup.esegui')" :aria-label="t('hostBackup.esegui')">
+ <Icon name="play" :size="14" />
  </button>
- <button class="btn btn-xs btn-danger" @click="deleteJob(job)">
- <Icon name="trash" :size="14" />
- </button>
+ <RowMenu :items="[{ label: t('comune.elimina'), icon: 'trash', danger: true, action: () => deleteJob(job) }]" />
  </div>
  </td>
  </tr>
@@ -172,7 +164,7 @@
  </div>
 
  <!-- Backup Files List -->
- <div class="card mb-6">
+ <div class="card mb-3">
  <div class="card-header">
  <h3>{{ t('hostBackup.esistenti') }}</h3>
  <div style="display: flex; gap: 12px; align-items: center;">
@@ -234,19 +226,21 @@ import { dataOra } from '../utils/formato'
 import { useToast, errorMessage } from '../stores/toast';
 import { ref, reactive, onMounted } from 'vue';
 import Icon from '../components/ui/Icon.vue';
+import RowMenu from '../components/ui/RowMenu.vue';
+import StatusPill from '../components/ui/StatusPill.vue';
 import { confirmDangerous } from '../stores/confirm';
 import PageHeader from '../components/ui/PageHeader.vue';
 import apiClient from '../services/api';
 import nodesService from '../services/nodes';
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 const toast = useToast()
 
 const nodes = ref<any[]>([]);
 const jobs = ref<any[]>([]);
-const showCreateForm = ref(true);
+const showCreateForm = ref(false);
 const creating = ref(false);
 const runningManual = ref(false);
 const manualNodeId = ref(null);
@@ -362,12 +356,6 @@ const formatDate = (d: string) => {
  return dataOra(d, { dateStyle: 'short', timeStyle: 'medium' })
 };
 
-const getStatusClass = (s: string) => {
- if (s === 'success') return 'badge-success';
- if (s === 'failed') return 'badge-danger';
- return 'badge-secondary';
-};
-
 const loadBackups = async () => {
  if (!backupListNodeId.value) {
  backups.value = [];
@@ -421,31 +409,29 @@ const downloadBackup = async (backup: any) => {
 
 <style scoped>
 .info-banner { 
- background: rgba(0, 209, 255, 0.1); border-left: 4px solid #00d1b2; 
+ background: var(--color-info-dim); border-left: 4px solid var(--color-info); 
  padding: 16px; border-radius: 4px; display: flex; gap: 16px; 
 }
 .info-banner .icon { font-size: 24px; }
-.info-banner strong { color: #00d1b2; font-size: 1.1em; display: block; margin-bottom: 4px; }
+.info-banner strong { color: var(--color-info-fg); font-size: 1.1em; display: block; margin-bottom: 4px; }
 .info-banner p { margin: 0; color: var(--text-primary); font-size: 0.95em; }
 
-.mb-6 { margin-bottom: 24px; }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+.mb-6 { margin-bottom: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
 .form-group { margin-bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
 .flex-col { display: flex; flex-direction: column; }
 .gap-2 { gap: 8px; }
 
 .collapse-header { cursor: pointer; display: flex; justify-content: space-between; align-items: center; user-select: none; }
-.collapse-header:hover { background: rgba(255,255,255,0.02); }
+.collapse-header:hover { background: var(--color-bg-element); }
 
-.empty-state { padding: 40px; text-align: center; color: var(--text-secondary); }
+.empty-state { padding: 20px; text-align: center; color: var(--text-secondary); }
 
-.badge-success { background: rgba(0, 184, 148, 0.15); color: #00b894; }
-.badge-danger { background: rgba(255, 82, 82, 0.15); color: #ff5252; }
-.badge-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text-secondary); }
+.badge-success { background: var(--color-info-dim); color: var(--color-info-fg); }
+.badge-danger { background: var(--color-danger-dim); color: var(--color-danger-fg); }
+.badge-secondary { background: var(--color-bg-element); color: var(--text-secondary); }
 
-.btn-success { background: #00b894; color: var(--color-text-primary); border: none; }
-.btn-success:hover { background: #00a383; }
 
 @media (max-width: 768px) {
  .grid-2, .grid-3 { grid-template-columns: 1fr; }

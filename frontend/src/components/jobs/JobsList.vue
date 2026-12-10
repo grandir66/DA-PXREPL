@@ -15,9 +15,14 @@
         <option value="success">{{ t('elencoJob.riusciti') }}</option>
         <option value="running">{{ t('elencoJob.inCorso') }}</option>
       </select>
-      <button class="btn btn-secondary btn-sm" @click="$emit('refresh')" :disabled="loading">
-        <span v-if="loading">{{ t('comune.aggiornoInCorso') }}</span>
-        <span v-else>{{ t('elencoJob.aggiorna') }}</span>
+      <button
+        class="btn btn-icon"
+        :title="loading ? t('comune.aggiornoInCorso') : t('elencoJob.aggiorna')"
+        :aria-label="t('elencoJob.aggiorna')"
+        :disabled="loading"
+        @click="$emit('refresh')"
+      >
+        <Icon name="refresh" :size="15" :class="{ spin: loading }" />
       </button>
     </div>
 
@@ -26,7 +31,8 @@
       {{ t('elencoJob.nessuno') }}
     </div>
 
-    <table v-else class="jl-table">
+    <div v-else class="table-container">
+    <table class="data-table jl-table">
       <thead>
         <tr>
           <th class="jl-col-vm">{{ t('elencoJob.vmJob') }}</th>
@@ -35,7 +41,7 @@
           <th>{{ t('elencoJob.ultima') }}</th>
           <th>{{ t('elencoJob.copie') }}</th>
           <th>{{ t('comune.stato') }}</th>
-          <th class="jl-col-actions">{{ t('comune.azioni') }}</th>
+          <th class="actions">{{ t('comune.azioni') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -52,7 +58,7 @@
                 :aria-expanded="expanded.has(g.key)"
                 @click.stop="toggle(g)"
               >
-                {{ expanded.has(g.key) ? '▾' : '▸' }}
+                <Icon :name="expanded.has(g.key) ? 'chevron-down' : 'chevron-right'" :size="14" />
               </button>
               <span v-else class="jl-toggle-spacer"></span>
               <div class="jl-vm-block">
@@ -99,24 +105,19 @@
                 v-if="copieDi(g)"
                 class="jl-copie"
                 :class="{ 'jl-copie-zero': copieDi(g)!.copie === 0 }"
-                :title="t('elencoJob.copieApri')"
+                :title="titoloCopie(g)"
                 @click="$emit('show-copie', g.primary)"
               >
-                <template v-if="copieDi(g)!.copie === null">? {{ t('elencoJob.copieNonSo') }}</template>
-                <template v-else-if="copieDi(g)!.copie === 0">▲ {{ t('elencoJob.copieZero') }}</template>
-                <template v-else>
-                  {{ t('elencoJob.copieDi', { n: copieDi(g)!.copie, tot: copieDi(g)!.da_tenere }) }}
-                  <span class="jl-copie-data">{{ t('elencoJob.copieDal', { data: dataBreve(copieDi(g)!.piu_vecchia) }) }}</span>
-                </template>
+                <template v-if="copieDi(g)!.copie === null">?</template>
+                <template v-else-if="copieDi(g)!.copie === 0">▲ 0</template>
+                <template v-else>{{ copieDi(g)!.copie }}/{{ copieDi(g)!.da_tenere }}</template>
               </button>
               <span v-else class="jl-run subtle">—</span>
             </td>
             <td>
               <div v-if="groupIsLive(g)" class="jl-progress-cell">
                 <div class="jl-progress-row">
-                  <span class="jl-status s-running">
-                    <span class="status-dot" /> {{ t('elencoJob.stato.running') }}
-                  </span>
+                  <StatusPill :label="t('elencoJob.stato.running')" tone="info" />
                   <span v-if="groupProgress(g)" class="jl-progress-pct">{{ groupProgress(g)!.percent.toFixed(1) }}%</span>
                   <span v-else-if="g.primary?.group_disks_total && g.primary.group_disks_total > 1" class="jl-progress-pct subtle">
                     {{ t('elencoJob.dischi', { fatti: g.jobs.filter(j => jobStatus(j) === 'success').length, totale: g.primary.group_disks_total }) }}
@@ -131,41 +132,35 @@
                 </div>
               </div>
               <template v-else>
-                <span class="jl-status" :class="`s-${groupStatus(g)}`">
-                  <span class="status-dot" /> {{ statusLabel(groupStatus(g)) }}
-                </span>
+                <StatusPill :label="statusLabel(groupStatus(g))" :tone="toni[groupStatus(g)]" />
                 <span v-if="g.jobs.some(j => !j.is_active)" class="badge badge-outline">{{ t('elencoJob.disattivato') }}</span>
                 <span v-if="g.jobs.some(j => j.raw?.richiede_replica_completa && j.raw?.da_riallineare)" class="badge badge-warning" :title="t('elencoJob.completaInCodaAiuto')">{{ t('elencoJob.completaInCoda') }}</span>
                 <span v-else-if="g.jobs.some(j => j.raw?.richiede_replica_completa)" class="badge badge-warning" :title="t('elencoJob.completaRichiestaAiuto')">{{ t('elencoJob.completaRichiesta') }}</span>
               </template>
             </td>
-            <td class="jl-actions" @click.stop>
-              <button
-                class="btn btn-secondary btn-sm"
-                :title="g.primary.is_active ? t('elencoJob.disattivaJob') : t('elencoJob.attivaJob')"
-                @click="$emit('toggle-active', g.primary)"
-              >{{ g.primary.is_active !== false ? '⏸' : '▶' }}</button>
-              <button
-                class="btn btn-secondary btn-sm"
-                @click="$emit('run', g.primary, g)"
-                :title="g.jobs.length > 1 ? t('elencoJob.eseguiTutti', { n: g.jobs.length }) : t('elencoJob.eseguiOra')"
-              >▶</button>
-              <button
-                v-if="g.primary.kind === 'syncoid' || g.primary.kind === 'pve_native'"
-                class="btn btn-secondary btn-sm"
-                @click="$emit('show-log', g.primary)"
-                :title="t('elencoJob.logDalVivo')"
-              >…</button>
-              <button
-                class="btn btn-secondary btn-sm"
-                @click="$emit('edit', g.primary)"
-                :title="t('comune.modifica')"
-              >✎</button>
-              <button
-                class="btn btn-danger btn-sm"
-                @click="$emit('delete', g.primary)"
-                :title="t('comune.elimina')"
-              >×</button>
+            <td class="actions" @click.stop>
+              <div class="row-actions">
+                <button
+                  class="btn btn-sm btn-icon"
+                  :title="g.jobs.length > 1 ? t('elencoJob.eseguiTutti', { n: g.jobs.length }) : t('elencoJob.eseguiOra')"
+                  :aria-label="t('elencoJob.eseguiOra')"
+                  @click="$emit('run', g.primary, g)"
+                ><Icon name="play" :size="14" /></button>
+                <button
+                  v-if="g.primary.kind === 'syncoid' || g.primary.kind === 'pve_native'"
+                  class="btn btn-sm btn-icon"
+                  :title="t('elencoJob.logDalVivo')"
+                  :aria-label="t('elencoJob.logDalVivo')"
+                  @click="$emit('show-log', g.primary)"
+                ><Icon name="scroll-text" :size="14" /></button>
+                <button
+                  class="btn btn-sm btn-icon"
+                  :title="t('comune.modifica')"
+                  :aria-label="t('comune.modifica')"
+                  @click="$emit('edit', g.primary)"
+                ><Icon name="pencil" :size="14" /></button>
+                <RowMenu :items="vociMenu(g.primary)" />
+              </div>
             </td>
           </tr>
           <template v-if="expanded.has(g.key) && g.jobs.length > 1">
@@ -188,9 +183,7 @@
               <td>
                 <div v-if="jobIsLive(j)" class="jl-progress-cell">
                   <div class="jl-progress-row">
-                    <span class="jl-status s-running">
-                      <span class="status-dot" /> {{ t('elencoJob.stato.running') }}
-                    </span>
+                    <StatusPill :label="t('elencoJob.stato.running')" tone="info" />
                     <span v-if="jobProgress(j)" class="jl-progress-pct">{{ jobProgress(j)!.percent.toFixed(1) }}%</span>
                   </div>
                   <div class="jl-progress-bar">
@@ -201,26 +194,22 @@
                     />
                   </div>
                 </div>
-                <span v-else class="jl-status" :class="`s-${jobStatus(j)}`">
-                  <span class="status-dot" /> {{ statusLabel(jobStatus(j)) }}
-                </span>
+                <StatusPill v-else :label="statusLabel(jobStatus(j))" :tone="toni[jobStatus(j)]" />
               </td>
-              <td class="jl-actions">
-                <button
-                  class="btn btn-secondary btn-sm"
-                  :title="j.is_active ? t('elencoJob.disattivaJob') : t('elencoJob.attivaJob')"
-                  @click="$emit('toggle-active', j)"
-                >{{ j.is_active !== false ? '⏸' : '▶' }}</button>
-                <button class="btn btn-secondary btn-sm" @click="$emit('run', j, g)" :title="t('elencoJob.esegui')">▶</button>
-                <button v-if="j.kind === 'syncoid' || j.kind === 'pve_native'" class="btn btn-secondary btn-sm" @click="$emit('show-log', j)" :title="t('elencoJob.logDalVivo')">…</button>
-                <button class="btn btn-secondary btn-sm" @click="$emit('edit', j)" :title="t('comune.modifica')">✎</button>
-                <button class="btn btn-danger btn-sm" @click="$emit('delete', j)" :title="t('comune.elimina')">×</button>
+              <td class="actions">
+                <div class="row-actions">
+                  <button class="btn btn-sm btn-icon" :title="t('elencoJob.esegui')" :aria-label="t('elencoJob.esegui')" @click="$emit('run', j, g)"><Icon name="play" :size="14" /></button>
+                  <button v-if="j.kind === 'syncoid' || j.kind === 'pve_native'" class="btn btn-sm btn-icon" :title="t('elencoJob.logDalVivo')" :aria-label="t('elencoJob.logDalVivo')" @click="$emit('show-log', j)"><Icon name="scroll-text" :size="14" /></button>
+                  <button class="btn btn-sm btn-icon" :title="t('comune.modifica')" :aria-label="t('comune.modifica')" @click="$emit('edit', j)"><Icon name="pencil" :size="14" /></button>
+                  <RowMenu :items="vociMenu(j)" />
+                </div>
               </td>
             </tr>
           </template>
         </template>
       </tbody>
     </table>
+    </div>
   </div>
 </template>
 
@@ -230,6 +219,9 @@ import type { UnifiedJob, JobKind } from '../../stores/replication'
 import { useI18n } from 'vue-i18n'
 import { dataOra, data as soloData } from '../../utils/formato'
 import type { PosizioneVm, RiepilogoCopie } from '../../services/syncJobs'
+import Icon from '../ui/Icon.vue'
+import RowMenu, { type RowMenuItem } from '../ui/RowMenu.vue'
+import StatusPill, { type StatusTone } from '../ui/StatusPill.vue'
 
 interface JobGroup {
   key: string
@@ -280,7 +272,32 @@ function dataBreve(epoch: number | null): string {
   return epoch ? soloData(new Date(epoch * 1000)) : '—'
 }
 
-defineEmits<{
+const toni: Record<'success' | 'failed' | 'running' | 'idle', StatusTone> = {
+  success: 'success', failed: 'danger', running: 'info', idle: 'neutral',
+}
+
+function titoloCopie(g: JobGroup): string {
+  const c = copieDi(g)
+  if (!c) return t('elencoJob.copieApri')
+  if (c.copie === null) return `${t('elencoJob.copieNonSo')} · ${t('elencoJob.copieApri')}`
+  if (c.copie === 0) return `${t('elencoJob.copieZero')} · ${t('elencoJob.copieApri')}`
+  return `${t('elencoJob.copieDi', { n: c.copie, tot: c.da_tenere })} ${t('elencoJob.copieDal', { data: dataBreve(c.piu_vecchia) })} · ${t('elencoJob.copieApri')}`
+}
+
+function vociMenu(j: UnifiedJob): RowMenuItem[] {
+  const attivo = j.is_active !== false
+  return [
+    {
+      label: attivo ? t('elencoJob.disattivaJob') : t('elencoJob.attivaJob'),
+      icon: attivo ? 'pause' : 'power',
+      action: () => emit('toggle-active', j),
+    },
+    { separator: true },
+    { label: t('comune.elimina'), icon: 'trash', danger: true, action: () => emit('delete', j) },
+  ]
+}
+
+const emit = defineEmits<{
   (e: 'edit', j: UnifiedJob): void
   /** Run del singolo job; il secondo argomento (gruppo opzionale) e'
    *  presente quando il click avviene sulla riga aggregata di una VM
@@ -487,69 +504,35 @@ function kindShort(k: JobKind) {
   border-radius: var(--radius-md);
 }
 
-.jl-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.86rem;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.jl-table thead th {
-  text-align: left;
-  background: var(--color-bg-body);
-  color: var(--color-text-secondary);
-  font-weight: 600;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-.jl-row td {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
-  vertical-align: middle;
-}
-.jl-row:last-child td {
-  border-bottom: 0;
-}
 .jl-vm-row {
   cursor: pointer;
   transition: background 0.12s;
 }
-.jl-vm-row:hover {
-  background: var(--color-bg-hover);
-}
-.jl-vm-row.expanded {
+.jl-vm-row.expanded td {
   background: var(--color-primary-dim);
 }
 .jl-job-row td {
-  background: var(--color-bg-body);
-  font-size: 0.8rem;
+  background: var(--color-bg-element);
   color: var(--color-text-secondary);
 }
 .jl-job-row td:first-child {
-  padding-left: 40px;
+  padding-left: 16px;
 }
 
 .jl-toggle {
   background: none;
   border: 0;
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
   cursor: pointer;
-  margin-right: 6px;
+  margin-right: 2px;
   width: 18px;
-  display: inline-block;
+  display: inline-flex;
+  vertical-align: middle;
+  padding: 0;
 }
 .jl-toggle-spacer {
   display: inline-block;
-  width: 24px;
+  width: 20px;
 }
 .jl-vm-block {
   display: inline-flex;
@@ -559,18 +542,17 @@ function kindShort(k: JobKind) {
 .jl-vm-id {
   font-family: var(--font-mono);
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--t-small);
 }
 .jl-vm-name {
   font-weight: 600;
   color: var(--color-text-primary);
 }
 .jl-vm-type {
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  padding: 1px 6px;
+  font-size: var(--t-small);
+  padding: 0 5px;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
 }
 .jl-vm-type.type-qemu {
@@ -582,16 +564,16 @@ function kindShort(k: JobKind) {
   color: var(--color-zfs);
 }
 .jl-job-count {
-  font-size: 0.7rem;
-  padding: 1px 6px;
-  border-radius: 999px;
+  font-size: var(--t-small);
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
   background: var(--color-bg-element);
   color: var(--color-text-secondary);
 }
 
 .jl-job-kind {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   background: var(--color-bg-element);
@@ -619,11 +601,11 @@ function kindShort(k: JobKind) {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: 0.85rem;
+  font-size: var(--t-small);
 }
 .jl-route.subtle {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--t-small);
 }
 .jl-arrow {
   color: var(--color-text-tertiary);
@@ -633,15 +615,16 @@ function kindShort(k: JobKind) {
 }
 
 .jl-schedule {
-  font-size: 0.82rem;
+  font-size: var(--t-small);
 }
 .jl-schedule.subtle {
   color: var(--color-text-secondary);
 }
 .jl-posizione {
-  font-size: 0.72rem;
+  display: inline;
+  margin-left: 8px;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
-  margin-top: 0.15rem;
 }
 .jl-posizione-guasta {
   font-weight: 700;
@@ -651,9 +634,11 @@ function kindShort(k: JobKind) {
   background: none;
   border: 1px solid var(--border-color);
   border-radius: 4px;
-  padding: 0.15rem 0.45rem;
+  padding: 0 6px;
+  height: 22px;
+  font-variant-numeric: tabular-nums;
   color: inherit;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   cursor: pointer;
   text-align: left;
   white-space: nowrap;
@@ -665,48 +650,18 @@ function kindShort(k: JobKind) {
   font-weight: 700;
   border-style: dashed;
 }
-.jl-copie-data {
-  display: block;
-  color: var(--color-text-secondary);
-  font-size: 0.72rem;
-}
 .jl-run {
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: var(--t-small);
 }
 
 .jl-status {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   text-transform: capitalize;
-}
-.jl-status .status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  display: inline-block;
-}
-.jl-status.s-success {
-  color: var(--color-success-fg);
-}
-.jl-status.s-failed {
-  color: var(--color-danger-fg);
-}
-.jl-status.s-running {
-  color: var(--color-warning-fg);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-.jl-status.s-idle {
-  color: var(--color-text-secondary);
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
 }
 
 .jl-progress-pct.subtle {
@@ -727,13 +682,13 @@ function kindShort(k: JobKind) {
 }
 .jl-progress-pct {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   font-weight: 600;
   color: var(--color-text-primary);
 }
 .jl-progress-bar {
   height: 6px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--color-bg-element);
   border-radius: 999px;
   overflow: hidden;
 }

@@ -384,7 +384,7 @@ function formatTime(iso: string) {
 .jlv-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--velo);
   backdrop-filter: blur(4px);
   z-index: 1100;
   display: flex;
@@ -430,7 +430,7 @@ function formatTime(iso: string) {
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 .jlv-meta-item {
@@ -445,7 +445,7 @@ function formatTime(iso: string) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   user-select: none;
 }
@@ -470,7 +470,7 @@ function formatTime(iso: string) {
 .jlv-progress-top {
   display: flex;
   justify-content: space-between;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   margin-bottom: 6px;
 }
@@ -481,7 +481,7 @@ function formatTime(iso: string) {
 }
 .jlv-progress-bar {
   height: 8px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--color-bg-element);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -493,7 +493,7 @@ function formatTime(iso: string) {
 }
 .jlv-progress-sub {
   margin-top: 6px;
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   font-family: var(--font-mono);
   color: var(--color-text-secondary);
 }
@@ -501,12 +501,12 @@ function formatTime(iso: string) {
 .jlv-output {
   flex: 1;
   overflow-y: auto;
-  background: #0b0e13;
+  background: var(--color-bg-element);
   padding: var(--space-3);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   line-height: 1.45;
-  color: #cdd6f4;
+  color: var(--color-info-fg);
 }
 .jlv-output pre {
   margin: 0;
@@ -522,7 +522,7 @@ function formatTime(iso: string) {
   padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--color-border);
   background: var(--color-bg-body);
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 .jlv-error {
@@ -569,17 +569,17 @@ function formatTime(iso: string) {
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   color: var(--color-text-primary);
-  font-size: 0.78rem;
+  font-size: var(--t-small);
 }
 .jlv-fatal-hint {
-  font-size: 0.78rem !important;
+  font-size: var(--t-small) !important;
   color: var(--color-text-secondary);
 }
 .jlv-fatal-detail {
   margin-top: var(--space-2) !important;
   padding: var(--space-2) var(--space-3);
   font-family: var(--font-mono);
-  font-size: 0.74rem !important;
+  font-size: var(--t-small) !important;
   color: var(--color-danger-fg);
   background: var(--color-danger-dim);
   border-radius: var(--radius-sm);

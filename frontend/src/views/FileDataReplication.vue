@@ -8,6 +8,10 @@ import FileReplJobModal from '../components/file-replication/FileReplJobModal.vu
 import FileReplLogModal from '../components/file-replication/FileReplLogModal.vue'
 import FileReplPathMapping from '../components/file-replication/FileReplPathMapping.vue'
 import Icon from '../components/ui/Icon.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
+import SummaryStrip from '../components/ui/SummaryStrip.vue'
+import RowMenu from '../components/ui/RowMenu.vue'
+import StatusPill, { type StatusTone } from '../components/ui/StatusPill.vue'
 import { fileEndpointsApi, type FileEndpoint } from '../services/fileEndpoints'
 import { nasSyncApi, type NasSyncJob, type EndpointCapabilities } from '../services/nasSync'
 import { fileReplicationApi, type FileReplicationJob } from '../services/fileReplication'
@@ -16,7 +20,7 @@ import { cronToHuman } from '../utils/cronHuman'
 import { useI18n } from 'vue-i18n'
 import { dataOra } from '../utils/formato'
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 type TabId = 'all' | 'nas' | 'worm'
 
@@ -132,6 +136,12 @@ function nasDisplayStatus(job: NasSyncJob): string {
   if (job.current_status && job.current_status !== 'idle') return job.current_status
   if (job.last_run_status === 'failed' && catalogFresherThanLastRun(job)) return 'idle'
   return job.current_status || job.last_run_status || 'idle'
+}
+function toneDa(cls: string): StatusTone {
+  return cls === 'text-danger' ? 'danger' : cls === 'text-success' ? 'success' : cls === 'text-warning' ? 'warning' : 'neutral'
+}
+function etichettaStato(s: string): string {
+  return te(`stato.${s}`) ? t(`stato.${s}`) : s
 }
 function nasStatusTone(job: NasSyncJob): string {
   const s = nasDisplayStatus(job)
@@ -368,19 +378,22 @@ const vClickOutside = {
 
 <template>
   <div class="repl-view">
-    <header class="repl-head">
-      <div class="repl-head-left">
-        <h1>{{ t('menu.replicheFileDati') }}</h1>
-        <p class="repl-sub">
-          {{ t('fileDati.sottotitolo') }}
-        </p>
-      </div>
-      <div class="repl-head-actions">
-        <button class="btn btn-secondary mr-2" @click="openNewEndpoint">
+    <PageHeader :title="t('menu.replicheFileDati')" :subtitle="t('fileDati.sottotitolo')" icon="folder">
+      <template #summary>
+        <SummaryStrip :items="[
+          { label: t('fileDati.totali'), value: totalCount },
+          { label: t('comune.attivi'), value: activeCount },
+          { label: t('fileDati.inCorso'), value: runningCount },
+          { label: t('fileDati.falliti'), value: failedCount, tone: failedCount > 0 ? 'err' : '' },
+        ]" />
+      </template>
+      <template #actions>
+        <button class="btn btn-sm btn-icon" :disabled="loading" @click="refresh()" :title="t('comune.aggiorna')" :aria-label="t('comune.aggiorna')"><Icon name="refresh" :size="14" :class="{ spin: loading }" /></button>
+        <button class="btn btn-sm" @click="openNewEndpoint">
           <Icon name="plus" :size="14" /> {{ t('fileDati.endpoint') }}
         </button>
         <div class="new-wrap" v-click-outside="() => (showNewMenu = false)">
-          <button class="btn btn-primary" @click="showNewMenu = !showNewMenu">
+          <button class="btn btn-primary btn-sm" @click="showNewMenu = !showNewMenu">
             <Icon name="plus" :size="14" /> {{ t('fileDati.nuovo') }} <Icon name="chevron-down" :size="14" />
           </button>
           <ul v-if="showNewMenu" class="new-menu">
@@ -398,27 +411,8 @@ const vClickOutside = {
             </li>
           </ul>
         </div>
-      </div>
-    </header>
-
-    <section class="repl-stats">
-      <div class="repl-stat">
-        <span class="repl-stat-label">{{ t('fileDati.totali') }}</span>
-        <span class="repl-stat-val">{{ totalCount }}</span>
-      </div>
-      <div class="repl-stat">
-        <span class="repl-stat-label">{{ t('comune.attivi') }}</span>
-        <span class="repl-stat-val text-success">{{ activeCount }}</span>
-      </div>
-      <div class="repl-stat">
-        <span class="repl-stat-label">{{ t('fileDati.inCorso') }}</span>
-        <span class="repl-stat-val text-warning">{{ runningCount }}</span>
-      </div>
-      <div class="repl-stat">
-        <span class="repl-stat-label">{{ t('fileDati.falliti') }}</span>
-        <span class="repl-stat-val text-danger">{{ failedCount }}</span>
-      </div>
-    </section>
+      </template>
+    </PageHeader>
 
     <NasSyncEndpointForm
       v-if="showEndpointForm"
@@ -427,12 +421,9 @@ const vClickOutside = {
       @cancel="closeEndpointForm"
     />
 
-    <div class="card mb-4">
-      <div class="card-header">
-        <h3>{{ t('fileDati.registrati', { n: endpoints.length }) }}</h3>
-        <button class="btn btn-sm btn-secondary" :disabled="loading" @click="refresh()">{{ t('comune.aggiorna') }}</button>
-      </div>
-      <div class="card-body p-0">
+    <details class="fold mb-3" :open="endpoints.length === 0 || !!endpointError">
+      <summary>{{ t('fileDati.registrati', { n: endpoints.length }) }}</summary>
+      <div>
         <p v-if="endpointError" class="p-3 text-danger">{{ endpointError }}</p>
         <table class="data-table" v-if="endpoints.length">
           <thead>
@@ -456,40 +447,41 @@ const vClickOutside = {
               </td>
               <td><code>{{ ep.host }}:{{ ep.port }}</code></td>
               <td>
-                <span
+                <StatusPill
                   v-if="ep.last_test_status"
-                  :class="ep.last_test_status === 'success' ? 'text-success' : 'text-danger'"
-                  :title="ep.last_test_message || ''"
-                >{{ ep.last_test_status }}</span>
-                <small v-if="ep.last_test_message" class="muted d-block">{{ ep.last_test_message }}</small>
+                  :label="ep.last_test_status === 'success' ? t('comune.ok') : t('comune.fallito')"
+                  :tone="ep.last_test_status === 'success' ? 'success' : 'danger'"
+                />
+                <span v-if="ep.last_test_message" class="cell-ellipsis muted ep-msg" :title="ep.last_test_message">{{ ep.last_test_message }}</span>
                 <span v-else-if="!ep.last_test_status" class="muted">—</span>
               </td>
               <td class="actions">
-                <button class="btn btn-sm btn-secondary" @click="openEditEndpoint(ep)">{{ t('comune.modifica') }}</button>
-                <button class="btn btn-sm btn-primary" @click="testEndpoint(ep.id)">{{ t('comune.prova') }}</button>
-                <button class="btn btn-sm btn-danger" @click="deleteEndpoint(ep)">{{ t('comune.elimina') }}</button>
+                <div class="row-actions">
+                  <button class="btn btn-sm btn-icon" @click="testEndpoint(ep.id)" :title="t('comune.prova')" :aria-label="t('comune.prova')"><Icon name="plug" :size="14" /></button>
+                  <button class="btn btn-sm btn-icon" @click="openEditEndpoint(ep)" :title="t('comune.modifica')" :aria-label="t('comune.modifica')"><Icon name="pencil" :size="14" /></button>
+                  <RowMenu :items="[{ label: t('comune.elimina'), icon: 'trash', danger: true, action: () => deleteEndpoint(ep) }]" />
+                </div>
               </td>
             </tr>
           </tbody>
         </table>
-        <p v-else class="p-4"><i18n-t keypath="fileDati.nessunEndpoint" tag="span"><template #bottone><strong>+ {{ t('fileDati.endpoint') }}</strong></template></i18n-t></p>
+        <p v-else class="p-4"><i18n-t keypath="fileDati.nessunEndpoint" tag="span"><template #bottone><strong>{{ t('fileDati.endpoint') }}</strong></template></i18n-t></p>
       </div>
-    </div>
+    </details>
 
     <div class="card">
       <div class="card-header">
-        <div class="repl-tabs">
+        <div class="tabs">
           <button
             v-for="tab in tabs"
             :key="tab.id"
-            class="repl-tab"
+            class="tab-btn"
             :class="{ active: activeTab === tab.id }"
             @click="activeTab = tab.id"
           >
-            {{ tab.label }} <span class="repl-tab-count">{{ tab.count }}</span>
+            {{ tab.label }} <span class="tab-count">{{ tab.count }}</span>
           </button>
         </div>
-        <button class="btn btn-sm btn-secondary" :disabled="loading" @click="refresh()">{{ t('comune.aggiorna') }}</button>
       </div>
       <div class="card-body p-0">
         <p v-if="listError" class="p-3 text-warning">{{ listError }}</p>
@@ -520,7 +512,7 @@ const vClickOutside = {
                 </td>
                 <td class="sched-cell">
                   <div class="sched-human">{{ cronToHuman(job.schedule) }}</div>
-                  <small v-if="!job.is_active" class="sched-off">disattivato</small>
+                  <small v-if="!job.is_active" class="sched-off">{{ t('elencoJob.disattivato') }}</small>
                   <small v-else-if="job.next_run_at" class="muted d-block">{{ t('fileDati.prossima', { quando: formatDate(job.next_run_at) }) }}</small>
                 </td>
                 <td>
@@ -531,7 +523,7 @@ const vClickOutside = {
                   </small>
                 </td>
                 <td class="fr-job-status">
-                  <span class="fr-status-badge" :class="nasStatusTone(job)">{{ nasStatusLabel(job) }}</span>
+                  <StatusPill :label="etichettaStato(nasStatusLabel(job))" :tone="toneDa(nasStatusTone(job))" />
                   <span
                     v-if="nasStatusSummary(job)" class="fr-status-line"
                     :class="{ 'text-warning': !job.catalog_has_du && sourceHasSsh(job) && !nasIsBusy(job) }"
@@ -543,21 +535,19 @@ const vClickOutside = {
                   >{{ (job.last_run_error || '').length > 80 ? (job.last_run_error || '').slice(0, 80) + '…' : job.last_run_error }}</span>
                 </td>
                 <td class="actions">
-                  <button v-if="nasIsRunning(job)" class="btn btn-sm btn-warning" @click="nasStop(job)">{{ t('fileDati.pausa') }}</button>
-                  <button v-else class="btn btn-sm btn-primary" :disabled="nasIsBusy(job)" @click="nasRun(job)">{{ t('comune.esegui') }}</button>
-                  <button
-                    class="btn btn-sm btn-secondary" :disabled="nasIsBusy(job) || !sourceHasSsh(job)"
-                    :title="t('fileDati.catAiuto')" @click="nasRefreshCatalog(job)"
-                  >{{ nasIsCatalogRefreshing(job) ? t('fileDati.catInCorso') : t('fileDati.catalogo') }}</button>
-                  <button class="btn btn-sm btn-secondary" @click="openNasEdit(job)">{{ t('comune.modifica') }}</button>
-                  <button class="btn btn-sm btn-secondary" @click="openNasLogs(job)">{{ t('comune.registro') }}</button>
-                  <button
-                    v-if="job.resolved_engine === 'rclone_s3'"
-                    class="btn btn-sm btn-secondary"
-                    @click="restoreJob = job"
-                  >{{ t('nasRipristino.avvia') }}</button>
-                  <button class="btn btn-sm btn-secondary" @click="nasToggle(job.id)">{{ job.is_active ? t('comune.spegni') : t('comune.accendi') }}</button>
-                  <button class="btn btn-sm btn-danger" @click="nasDelete(job.id)">{{ t('comune.elimina') }}</button>
+                  <div class="row-actions">
+                    <button v-if="nasIsRunning(job)" class="btn btn-sm btn-icon" @click="nasStop(job)" :title="t('fileDati.pausa')" :aria-label="t('fileDati.pausa')"><Icon name="pause" :size="14" /></button>
+                    <button v-else class="btn btn-sm btn-icon" :disabled="nasIsBusy(job)" @click="nasRun(job)" :title="t('comune.esegui')" :aria-label="t('comune.esegui')"><Icon name="play" :size="14" /></button>
+                    <button class="btn btn-sm btn-icon" @click="openNasLogs(job)" :title="t('comune.registro')" :aria-label="t('comune.registro')"><Icon name="scroll-text" :size="14" /></button>
+                    <button class="btn btn-sm btn-icon" @click="openNasEdit(job)" :title="t('comune.modifica')" :aria-label="t('comune.modifica')"><Icon name="pencil" :size="14" /></button>
+                    <RowMenu :items="[
+                      { label: nasIsCatalogRefreshing(job) ? t('fileDati.catInCorso') : t('fileDati.catalogo'), icon: 'folder', title: t('fileDati.catAiuto'), disabled: nasIsBusy(job) || !sourceHasSsh(job), action: () => nasRefreshCatalog(job) },
+                      { label: t('nasRipristino.avvia'), icon: 'rotate-ccw', hidden: job.resolved_engine !== 'rclone_s3', action: () => { restoreJob = job } },
+                      { label: job.is_active ? t('comune.spegni') : t('comune.accendi'), icon: job.is_active ? 'pause' : 'power', action: () => nasToggle(job.id) },
+                      { separator: true },
+                      { label: t('comune.elimina'), icon: 'trash', danger: true, action: () => nasDelete(job.id) },
+                    ]" />
+                  </div>
                 </td>
               </tr>
             </template>
@@ -577,7 +567,7 @@ const vClickOutside = {
                 </td>
                 <td class="sched-cell">
                   <div class="sched-human">{{ cronToHuman(job.schedule) }}</div>
-                  <small v-if="!job.is_active" class="sched-off">disattivato</small>
+                  <small v-if="!job.is_active" class="sched-off">{{ t('elencoJob.disattivato') }}</small>
                   <small v-else-if="job.next_run_at" class="muted d-block">{{ t('fileDati.prossima', { quando: formatDate(job.next_run_at) }) }}</small>
                 </td>
                 <td>
@@ -588,20 +578,26 @@ const vClickOutside = {
                   </small>
                 </td>
                 <td>
-                  <span :class="wormIsRunning(job) ? 'text-warning' : (job.current_status === 'failed' || job.last_run_status === 'failed') ? 'text-danger' : job.last_run_status === 'success' ? 'text-success' : ''">
-                    {{ wormIsRunning(job) ? 'running' : job.current_status || job.last_run_status || 'idle' }}
-                  </span>
+                  <StatusPill
+                    :label="etichettaStato(wormIsRunning(job) ? 'running' : job.current_status || job.last_run_status || 'idle')"
+                    :tone="wormIsRunning(job) ? 'info' : (job.current_status === 'failed' || job.last_run_status === 'failed') ? 'danger' : job.last_run_status === 'success' ? 'success' : 'neutral'"
+                  />
                   <small v-if="wormIsRunning(job) && wormProgressLabel(job.id)" class="muted d-block">{{ wormProgressLabel(job.id) }}</small>
                   <small v-if="job.last_run_error" class="muted d-block text-danger" :title="job.last_run_error">
                     {{ job.last_run_error.length > 120 ? job.last_run_error.slice(0, 120) + '…' : job.last_run_error }}
                   </small>
                 </td>
                 <td class="actions">
-                  <button class="btn btn-sm btn-primary" @click="wormRun(job)">{{ t('comune.esegui') }}</button>
-                  <button class="btn btn-sm btn-secondary" @click="openWormEdit(job)">{{ t('comune.modifica') }}</button>
-                  <button class="btn btn-sm btn-secondary" @click="openWormLogs(job)">{{ t('comune.registro') }}</button>
-                  <button class="btn btn-sm btn-secondary" @click="wormToggle(job.id)">{{ job.is_active ? t('comune.spegni') : t('comune.accendi') }}</button>
-                  <button class="btn btn-sm btn-danger" @click="wormDelete(job.id)">{{ t('comune.elimina') }}</button>
+                  <div class="row-actions">
+                    <button class="btn btn-sm btn-icon" @click="wormRun(job)" :title="t('comune.esegui')" :aria-label="t('comune.esegui')"><Icon name="play" :size="14" /></button>
+                    <button class="btn btn-sm btn-icon" @click="openWormLogs(job)" :title="t('comune.registro')" :aria-label="t('comune.registro')"><Icon name="scroll-text" :size="14" /></button>
+                    <button class="btn btn-sm btn-icon" @click="openWormEdit(job)" :title="t('comune.modifica')" :aria-label="t('comune.modifica')"><Icon name="pencil" :size="14" /></button>
+                    <RowMenu :items="[
+                      { label: job.is_active ? t('comune.spegni') : t('comune.accendi'), icon: job.is_active ? 'pause' : 'power', action: () => wormToggle(job.id) },
+                      { separator: true },
+                      { label: t('comune.elimina'), icon: 'trash', danger: true, action: () => wormDelete(job.id) },
+                    ]" />
+                  </div>
                 </td>
               </tr>
             </template>
@@ -630,7 +626,7 @@ const vClickOutside = {
 
 <style scoped>
 .repl-view { padding: 0; }
-.repl-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; gap: 16px; }
+.ep-msg { max-width: 360px; margin-left: 6px; }
 .repl-sub { opacity: 0.75; margin-top: 4px; max-width: 680px; }
 .repl-head-actions { display: flex; align-items: flex-start; }
 .new-wrap { position: relative; }
@@ -642,40 +638,32 @@ const vClickOutside = {
 .new-menu li { padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; }
 .new-menu li:hover { background: var(--color-bg-hover); }
 .new-menu li strong { display: block; font-size: 0.85rem; }
-.new-menu li small { opacity: 0.7; font-size: 0.72rem; }
-.repl-stats { display: flex; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
-.repl-stat { background: var(--bg-secondary, #1a1a2e); padding: 12px 20px; border-radius: 8px; min-width: 120px; }
-.repl-stat-label { display: block; font-size: 0.75rem; opacity: 0.7; }
+.new-menu li small { opacity: 0.7; font-size: var(--t-small); }
+.repl-stats { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.repl-stat { background: var(--bg-secondary, #1a1a2e); padding: 12px 14px; border-radius: 8px; min-width: 120px; }
+.repl-stat-label { display: block; font-size: var(--t-small); opacity: 0.7; }
 .repl-stat-val { font-size: 1.5rem; font-weight: 700; }
-.repl-tabs { display: flex; gap: 4px; }
-.repl-tab {
-  background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
-  padding: 4px 12px; cursor: pointer; color: var(--color-text-secondary); font-size: 0.85rem;
-}
-.repl-tab.active { background: var(--color-bg-element); color: var(--color-text-primary); border-color: var(--color-border); }
-.repl-tab-count { opacity: 0.6; font-size: 0.75rem; }
-.type-badge { font-size: 0.7rem; padding: 2px 8px; border-radius: var(--radius-sm); white-space: nowrap; }
-.type-nas { background: rgba(46, 204, 113, .15); color: #2ecc71; }
-.type-worm { background: rgba(88, 166, 255, .15); color: #58a6ff; }
+.type-badge { font-size: var(--t-small); padding: 2px 8px; border-radius: var(--radius-sm); white-space: nowrap; }
+.type-nas { background: var(--color-success-dim); color: var(--color-success-fg); }
+.type-worm { background: var(--color-info-dim); color: var(--color-info-fg); }
 .sched-cell { min-width: 180px; }
 .sched-human { font-size: 0.85rem; }
-.sched-off { display: block; margin-top: 2px; font-size: 0.72rem; color: var(--color-warning-fg, #d29922); }
-.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.sched-off { display: block; margin-top: 2px; font-size: var(--t-small); color: var(--color-warning-fg, #d29922); }
 .fr-job-structure { min-width: 240px; max-width: 380px; vertical-align: top; }
-.fr-job-status { min-width: 160px; max-width: 240px; vertical-align: top; font-size: 0.78rem; line-height: 1.35; }
-.fr-status-badge { display: inline-block; font-weight: 600; font-size: 0.8rem; }
-.fr-status-line { display: block; margin-top: 2px; opacity: 0.72; font-size: 0.72rem; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fr-status-hint { display: block; margin-top: 1px; font-size: 0.68rem; opacity: 0.45; }
-.fr-status-err { display: block; margin-top: 2px; font-size: 0.7rem; color: #e74c3c; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.badge { font-size: 0.75rem; background: #333; padding: 2px 8px; border-radius: 4px; }
+.fr-job-status { min-width: 160px; max-width: 240px; vertical-align: top; font-size: var(--t-small); line-height: 1.35; }
+.fr-status-badge { display: inline-block; font-weight: 600; font-size: var(--t-small); }
+.fr-status-line { display: block; margin-top: 2px; opacity: 0.72; font-size: var(--t-small); max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-status-hint { display: block; margin-top: 1px; font-size: var(--t-small); opacity: 0.45; }
+.fr-status-err { display: block; margin-top: 2px; font-size: var(--t-small); color: var(--color-danger-fg); max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge { font-size: var(--t-small); background: var(--color-bg-element); padding: 2px 8px; border-radius: 4px; }
 .muted { opacity: 0.65; font-size: 0.85rem; }
 .d-block { display: block; margin-top: 2px; max-width: 320px; }
 .mr-2 { margin-right: 8px; }
 .p-4 { padding: 16px; }
-.engine-chip { display: inline-block; font-size: .7rem; padding: 1px 8px; border-radius: 10px; margin-bottom: 4px; }
-.engine-direct { background: rgba(46, 204, 113, .15); color: #2ecc71; }
-.engine-rclone { background: rgba(241, 196, 15, .15); color: #f1c40f; }
-.caps-cell .badge { margin-right: 4px; font-size: .7rem; }
-.badge-ok { background: rgba(46, 204, 113, .18); color: #2ecc71; }
-.badge-off { background: rgba(255,255,255,.06); opacity: .55; }
+.engine-chip { display: inline-block; font-size: var(--t-small); padding: 1px 8px; border-radius: 10px; margin-bottom: 4px; }
+.engine-direct { background: var(--color-success-dim); color: var(--color-success-fg); }
+.engine-rclone { background: var(--color-warning-dim); color: var(--color-warning-fg); }
+.caps-cell .badge { margin-right: 4px; font-size: var(--t-small); }
+.badge-ok { background: var(--color-success-dim); color: var(--color-success-fg); }
+.badge-off { background: var(--color-bg-element); opacity: .55; }
 </style>

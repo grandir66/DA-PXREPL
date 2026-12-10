@@ -5,6 +5,17 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.41.0] - 2026-12-10
+
+### Modifiche
+- **Interfaccia chiara col marchio Domarc e più compatta, da lavoro.** Riccardo (10/12) la trovava troppo «giocosa»: troppo spazio, pulsanti con testi lunghi che andavano a capo, righe delle tabelle alte che allungavano le pagine. Fondo `#EDEDED`, font Signika (incluso nel pacchetto, niente richieste esterne), menu laterale navy più stretto, pulsante primario ciano con testo navy, testo a 13-14 px ovunque.
+- **Stati con segno, non solo col colore** (Riccardo è daltonico): pastiglie piene ✓ riuscito, ▲ attenzione, ✕ fallito, ● neutro.
+- **Tabelle basse**: righe da 32 px su una riga sola, intestazione navy che resta ferma scorrendo. I comandi della riga sono al massimo tre icone (con la descrizione al passaggio del mouse) più «⋯» per il resto, ed eliminare sta sempre lì dentro.
+- **Riepiloghi su una riga** accanto al titolo al posto dei riquadri grandi (Repliche, VM, Nodi, Cluster, Snapshot VM, Repliche file dati, Backup PBS, Dashboard). In VM le cifre filtrano l'elenco e le macchine si possono raggruppare per nodo.
+- **Più voci chiuse di base**: gli endpoint di Repliche file dati, «Crea un job» in Backup host, «Unisci un nodo» in Cluster, la spiegazione PBS/repliche in Backup PBS. La descrizione della pagina sta nella «ⓘ» accanto al titolo.
+- Cluster: i nodi sono una tabella con CPU e RAM a barra, i dettagli si aprono sulla riga.
+- Testi nuovi in italiano e in inglese.
+
 ## [3.40.1] - 2026-12-10
 
 ### Correzioni

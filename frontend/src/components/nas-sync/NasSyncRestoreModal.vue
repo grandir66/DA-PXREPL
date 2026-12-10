@@ -213,7 +213,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.modal-overlay { position: fixed; inset: 0; background: var(--velo); display: flex; align-items: center; justify-content: center; z-index: 1000; }
 .modal-card { background: var(--bg-card, #1e2430); border-radius: 10px; width: min(760px, 94vw); max-height: 90vh; display: flex; flex-direction: column; }
 .modal-head, .modal-foot { display: flex; align-items: center; gap: 8px; padding: 14px 18px; }
 .modal-head { justify-content: space-between; border-bottom: 1px solid var(--border-color, #333); }

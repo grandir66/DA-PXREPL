@@ -181,6 +181,6 @@ watch(() => [props.cartella, props.sotto], () => leggi(), { immediate: true })
 .bb-file { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; font-weight: inherit; margin: 0; }
 .bb-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bb-dato { white-space: nowrap; font-size: .85em; opacity: .8; }
-.bb-versioni { padding: 4px 4px 8px 30px; }
+.bb-versioni { padding: 4px 4px 8px 16px; }
 .bb-versione { display: flex; align-items: center; gap: 12px; padding: 2px 0; font-size: .9em; }
 </style>

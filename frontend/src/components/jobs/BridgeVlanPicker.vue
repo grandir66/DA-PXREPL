@@ -149,7 +149,7 @@ function onVlanChange(v: string) {
 }
 .bv-label {
   min-width: 100px;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 .bv-select {
@@ -169,7 +169,7 @@ function onVlanChange(v: string) {
   flex-wrap: wrap;
 }
 .bv-hint {
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -180,7 +180,7 @@ function onVlanChange(v: string) {
   border: 1px solid var(--color-border);
   border-radius: 999px;
   color: var(--color-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   cursor: pointer;
   font-family: var(--font-mono);
 }
@@ -194,6 +194,6 @@ function onVlanChange(v: string) {
   background: var(--color-danger-dim);
   color: var(--color-danger-fg);
   border-radius: var(--radius-sm);
-  font-size: 0.78rem;
+  font-size: var(--t-small);
 }
 </style>

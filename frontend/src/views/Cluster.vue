@@ -346,133 +346,98 @@
          </div>
          
          <div v-else-if="lastAnalysis">
-             <!-- Cluster Summary -->
-             <div class="monitor-summary mb-6">
-                 <div class="summary-card">
-                     <span class="summary-label">{{ t('cluster.nodi') }}</span>
-                     <span class="summary-value">{{ Object.keys(lastAnalysis.nodes || {}).length }}</span>
-                 </div>
-                 <div class="summary-card">
-                     <span class="summary-label">VMs</span>
-                     <span class="summary-value">{{ totalVMs }}</span>
-                 </div>
-                 <div class="summary-card">
-                     <span class="summary-label">CTs</span>
-                     <span class="summary-value">{{ totalCTs }}</span>
-                 </div>
-                 <div class="summary-card" v-if="store.clusterStatus">
-                     <span class="summary-label">Quorum</span>
-                     <span class="summary-value" :class="store.clusterStatus.quorum ? 'text-success' : 'text-danger'">
-                         {{ store.clusterStatus.quorum ? 'OK' : 'NO' }}
-                     </span>
-                 </div>
-             </div>
+             <SummaryStrip class="mb-3" :items="riepilogoCluster" />
 
-             <!-- Nodes Grid -->
-             <div class="nodes-grid">
-                <div v-for="(node, nodeName) in lastAnalysis.nodes" :key="nodeName" class="node-card" :class="getNodeHealthClass(node)">
-                    <div class="node-header">
-                        <div class="node-title">
-                            <h3 @click="navigateToNode(String(nodeName))" 
-                                style="cursor: pointer; color: var(--accent);" 
-                                :title="t('cluster.vediNodo')">{{ nodeName }}</h3>
-                            <span class="node-status" :class="getNodeStatusClass(node)">{{ getNodeStatus(node) }}</span>
-                        </div>
-                        <div class="node-score" :class="getScoreClass(node.pressure_score)">
-                            {{ t('cluster.punteggio', { n: node.pressure_score.toFixed(1) }) }}
-                        </div>
-                    </div>
-
-                    <div class="metrics-grid">
-                        <!-- CPU -->
-                        <div class="metric-item">
-                            <div class="metric-label">
-                                <span>CPU</span>
-                                <span class="metric-value">{{ formatPercentDirect(node.cpu_usage_percent) }}</span>
-                            </div>
-                            <div class="progress-bar">
-                                <div class="progress-fill" :class="getProgressClass(node.cpu_usage_percent)" :style="{ width: node.cpu_usage_percent + '%' }"></div>
-                            </div>
-                        </div>
-                        <!-- Memory -->
-                        <div class="metric-item">
-                            <div class="metric-label">
-                                <span>RAM</span>
-                                <span class="metric-value">{{ formatPercentDirect(node.memory_usage_percent) }}</span>
-                            </div>
-                            <div class="progress-bar">
-                                <div class="progress-fill" :class="getProgressClass(node.memory_usage_percent)" :style="{ width: node.memory_usage_percent + '%' }"></div>
-                            </div>
-                            <div class="metric-subtext">{{ formatBytes(node.memory_used) }} / {{ formatBytes(node.memory_total) }}</div>
-                        </div>
-                        <!-- Network -->
-                        <div class="metric-item">
-                            <div class="metric-label">
-                                <span><Icon name="download" :size="14" /> {{ t('cluster.reteIn') }}</span>
-                                <span class="metric-value">{{ formatBytes(node.network_in || 0) }}/s</span>
-                            </div>
-                        </div>
-                        <div class="metric-item">
-                            <div class="metric-label">
-                                <span><Icon name="upload" :size="14" /> {{ t('cluster.reteOut') }}</span>
-                                <span class="metric-value">{{ formatBytes(node.network_out || 0) }}/s</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Guest Indicators (Running Guests) -->
-                    <div class="guest-indicators">
-                        <div class="guest-indicators-header">
-                            <span class="indicator-title">{{ t('cluster.accese', { n: getGuestsForNode(String(nodeName)).length }) }}</span>
-                            <button class="btn-xs btn-text" @click="toggleTopology(String(nodeName))">
-                                {{ showTopology[nodeName] ? t('cluster.nascondiTopo') : t('cluster.mostraTopo') }}
-                            </button>
-                        </div>
-                        <div class="guest-chips-grid">
-                            <div 
-                                v-for="guest in getGuestsForNode(String(nodeName))" 
-                                :key="guest.id"
-                                class="guest-chip clickable-guest"
-                                :class="guest.type"
-                                :title="getGuestTooltip(guest)"
-                                @click="navigateToVM(guest)"
-                                style="cursor: pointer;"
-                            >
-                                <span class="chip-icon"><Icon :name="guest.type === 'vm' ? 'monitor' : 'box'" :size="14" /></span>
-                                <span class="chip-id">{{ guest.name || guest.id }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Network Topology View -->
-                    <div v-if="showTopology[nodeName]" class="network-topology">
-                        <h4><Icon name="network" /> {{ t('nodi.topologia') }}</h4>
-                        <div v-for="(bridge, bridgeName) in getNetworkTopology(String(nodeName))" :key="bridgeName" class="topology-bridge">
-                            <div class="bridge-header"><Icon name="network" :size="14" /> {{ bridgeName }}</div>
-                            <div v-for="(vlan, vlanId) in bridge" :key="vlanId" class="topology-vlan">
-                                <div class="vlan-header"><Icon name="tag" :size="14" /> VLAN {{ vlanId === 'untagged' ? t('cluster.senzaTag') : vlanId }}</div>
-                                <div class="vlan-guests">
-                                    <div v-for="guest in vlan" :key="guest.id" class="topology-guest" :class="guest.type">
-                                        <Icon :name="guest.type === 'vm' ? 'monitor' : 'box'" :size="14" /> <strong>{{ guest.name || guest.id }}</strong> ({{ guest.iface }})
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="node-footer">
-                        <div class="guest-counts">
-                            <span class="guest-badge vm">{{ t('cluster.nVm', { n: getGuestCount(String(nodeName), 'qemu') }) }}</span>
-                            <span class="guest-badge ct">{{ t('cluster.nCt', { n: getGuestCount(String(nodeName), 'lxc') }) }}</span>
-                        </div>
-                    </div>
-                </div>
+             <!-- Nodi: una riga per nodo, VM accese e topologia nella riga che si apre -->
+             <div class="table-container">
+             <table class="data-table">
+               <thead>
+                 <tr>
+                   <th>{{ t('comune.nodo') }}</th>
+                   <th>{{ t('comune.stato') }}</th>
+                   <th class="num">{{ t('cluster.punteggioCol') }}</th>
+                   <th>CPU</th>
+                   <th>RAM</th>
+                   <th class="num">{{ t('cluster.reteIn') }}</th>
+                   <th class="num">{{ t('cluster.reteOut') }}</th>
+                   <th class="num">VM</th>
+                   <th class="num">CT</th>
+                   <th class="actions"></th>
+                 </tr>
+               </thead>
+               <tbody>
+                 <template v-for="(node, nodeName) in lastAnalysis.nodes" :key="nodeName">
+                   <tr class="cl-riga" @click="apriNodo(String(nodeName))">
+                     <td>
+                       <Icon :name="nodoAperto[nodeName] ? 'chevron-down' : 'chevron-right'" :size="14" class="text-muted cl-chevron" />
+                       <button type="button" class="cl-nome" @click.stop="navigateToNode(String(nodeName))" :title="t('cluster.vediNodo')">{{ nodeName }}</button>
+                     </td>
+                     <td><StatusPill :label="getNodeStatus(node)" :tone="toneNodo(node)" /></td>
+                     <td class="num">{{ node.pressure_score.toFixed(1) }}</td>
+                     <td>
+                       <span class="meter-cell">
+                         <span class="meter"><span :class="livelloPerc(node.cpu_usage_percent)" :style="{ width: Math.min(100, node.cpu_usage_percent) + '%' }" /></span>
+                         {{ formatPercentDirect(node.cpu_usage_percent) }}
+                       </span>
+                     </td>
+                     <td>
+                       <span class="meter-cell" :title="formatPercentDirect(node.memory_usage_percent)">
+                         <span class="meter"><span :class="livelloPerc(node.memory_usage_percent)" :style="{ width: Math.min(100, node.memory_usage_percent) + '%' }" /></span>
+                         {{ formatBytes(node.memory_used) }} / {{ formatBytes(node.memory_total) }}
+                       </span>
+                     </td>
+                     <td class="num">{{ formatBytes(node.network_in || 0) }}/s</td>
+                     <td class="num">{{ formatBytes(node.network_out || 0) }}/s</td>
+                     <td class="num">{{ getGuestCount(String(nodeName), 'qemu') }}</td>
+                     <td class="num">{{ getGuestCount(String(nodeName), 'lxc') }}</td>
+                     <td class="actions" @click.stop>
+                       <button class="btn btn-sm btn-icon" :class="{ 'btn-on': showTopology[nodeName] }" @click="toggleTopology(String(nodeName)); nodoAperto[nodeName] = true" :title="showTopology[nodeName] ? t('cluster.nascondiTopo') : t('cluster.mostraTopo')" :aria-label="t('cluster.mostraTopo')">
+                         <Icon name="network" :size="14" />
+                       </button>
+                     </td>
+                   </tr>
+                   <tr v-if="nodoAperto[nodeName]" class="cl-dettaglio">
+                     <td colspan="10" class="wrap">
+                       <div class="cl-sottotitolo">{{ t('cluster.accese', { n: getGuestsForNode(String(nodeName)).length }) }}</div>
+                       <div class="guest-chips-grid">
+                         <button
+                           v-for="guest in getGuestsForNode(String(nodeName))"
+                           :key="guest.id"
+                           type="button"
+                           class="guest-chip"
+                           :title="getGuestTooltip(guest)"
+                           @click="navigateToVM(guest)"
+                         >
+                           <Icon :name="guest.type === 'vm' ? 'monitor' : 'box'" :size="13" />
+                           {{ guest.name || guest.id }}
+                         </button>
+                       </div>
+                       <div v-if="showTopology[nodeName]" class="network-topology">
+                         <div class="cl-sottotitolo">{{ t('nodi.topologia') }}</div>
+                         <div v-for="(bridge, bridgeName) in getNetworkTopology(String(nodeName))" :key="bridgeName" class="topology-bridge">
+                           <div class="bridge-header"><Icon name="network" :size="14" /> {{ bridgeName }}</div>
+                           <div v-for="(vlan, vlanId) in bridge" :key="vlanId" class="topology-vlan">
+                             <div class="vlan-header"><Icon name="tag" :size="14" /> VLAN {{ vlanId === 'untagged' ? t('cluster.senzaTag') : vlanId }}</div>
+                             <div class="vlan-guests">
+                               <div v-for="guest in vlan" :key="guest.id" class="topology-guest" :class="guest.type">
+                                 <Icon :name="guest.type === 'vm' ? 'monitor' : 'box'" :size="14" /> <strong>{{ guest.name || guest.id }}</strong> ({{ guest.iface }})
+                               </div>
+                             </div>
+                           </div>
+                         </div>
+                       </div>
+                     </td>
+                   </tr>
+                 </template>
+               </tbody>
+             </table>
              </div>
          </div>
 
          <!-- Add Node (Available if needed, or moved to Config) -->
-         <div class="card mt-6">
-            <h4><Icon name="plus" /> {{ t('cluster.unisci') }}</h4>
+         <details class="fold mt-3">
+            <summary>{{ t('cluster.unisci') }}</summary>
+            <div class="fold-body">
             <div class="form-grid">
                 <div class="form-group">
                     <label>{{ t('cluster.ipNuovo') }}</label>
@@ -485,6 +450,7 @@
                 </button>
             </div>
         </div>
+         </details>
       </div>
 
       <!-- HA MANAGER TAB -->
@@ -654,6 +620,8 @@ import { ref, reactive, onMounted, computed, watch } from 'vue';
 import { confirmDangerous } from '../stores/confirm';
 import Icon from '../components/ui/Icon.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
+import SummaryStrip, { type SummaryItem } from '../components/ui/SummaryStrip.vue';
+import StatusPill, { type StatusTone } from '../components/ui/StatusPill.vue';
 import { useRouter } from 'vue-router';
 import { useHAStore } from '../stores/ha_store';
 import haService from '../services/ha';
@@ -688,6 +656,23 @@ const clusterConfig = reactive({
 
 // --- Existing Monitor State ---
 const showTopology = ref<Record<string, boolean>>({});
+// Righe dei nodi chiuse di base: si aprono per vedere VM accese e topologia.
+const nodoAperto = ref<Record<string, boolean>>({});
+const apriNodo = (nome: string) => { nodoAperto.value[nome] = !nodoAperto.value[nome]; };
+const toneNodo = (node: any): StatusTone =>
+    node.pressure_score > 50 ? 'danger' : node.pressure_score > 20 ? 'warning' : 'success';
+const livelloPerc = (p: number) => (p >= 90 ? 'alto' : p >= 80 ? 'medio' : '');
+const riepilogoCluster = computed<SummaryItem[]>(() => {
+    const voci: SummaryItem[] = [
+        { label: t('cluster.nodi'), value: Object.keys(lastAnalysis.value?.nodes || {}).length },
+        { label: 'VM', value: totalVMs.value },
+        { label: 'CT', value: totalCTs.value },
+    ];
+    if (store.clusterStatus) {
+        voci.push({ label: 'Quorum', value: store.clusterStatus.quorum ? '✓ OK' : '✕ NO', tone: store.clusterStatus.quorum ? 'ok' : 'err' });
+    }
+    return voci;
+});
 
 // New Node State
 const newNodeIP = ref('');
@@ -1175,27 +1160,9 @@ const getNodeStatus = (node: any) => {
     return t('cluster.sSano');
 };
 
-const getNodeStatusClass = (node: any) => {
-    if (node.pressure_score > 50) return 'status-critical';
-    if (node.pressure_score > 20) return 'status-warning';
-    return 'status-healthy';
-};
 
-const getScoreClass = (score: number) => {
-    if (score > 50) return 'score-critical';
-    if (score > 20) return 'score-warning';
-    return 'score-healthy';
-};
 
-const getNodeHealthClass = (node: any) => {
-   return getNodeStatusClass(node);
-};
 
-const getProgressClass = (percent: number) => {
-    if (percent > 80) return 'bg-danger';
-    if (percent > 60) return 'bg-warning';
-    return 'bg-success';
-};
 
 const getGuestTooltip = (guest: any) => {
     const name = guest.name || guest.id;
@@ -1253,98 +1220,95 @@ const getNetworkTopology = (nodeName: string) => {
 </script>
 
 <style scoped>
-.cluster-page { padding: 20px; max-width: 1600px; margin: 0 auto; }
-.page-header { display: flex; justify-content: space-between; margin-bottom: 24px; }
+.cluster-page { }
+.page-header { display: flex; justify-content: space-between; margin-bottom: 16px; }
 .page-title { font-size: 1.8rem; font-weight: bold; margin: 0; }
 .page-subtitle { color: var(--text-secondary); margin: 4px 0 0 0; }
-.tabs { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--border-color); padding-bottom: 1px; }
-.tab-btn { background: none; border: none; padding: 10px 20px; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; }
-.tab-btn:hover { color: var(--text-primary); }
-.tab-btn.active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); }
-.tab-btn.danger-tab:hover { color: #fe4242; }
-.tab-btn.danger-tab.active { color: #fe4242; border-bottom-color: #fe4242; }
+.tab-btn.danger-tab:hover { color: var(--color-danger-fg); }
+.tab-btn.danger-tab.active { color: var(--color-danger-fg); border-bottom-color: var(--color-danger-fg); }
 
-.card { background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+.card { margin-bottom: var(--space-3); }
 .form-grid { display: grid; gap: 16px; max-width: 600px; }
 .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .full-width { grid-column: 1 / -1; }
 .form-input { width: 100%; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; }
 .form-group label { display: block; margin-bottom: 6px; color: var(--text-secondary); font-size: 0.9rem; }
-.btn { padding: 8px 16px; border-radius: 6px; font-weight: 500; cursor: pointer; border: none; }
-.btn-primary { background: var(--accent-primary); color: #000; }
-.btn-secondary { background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color); }
-.btn-danger { background: rgba(239,68,68,0.2); color: #f87171; }
-.btn-warning { background: rgba(245,158,11,0.2); color: #fbbf24; }
-.badge { padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
-.badge-success { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-.badge-danger { background: rgba(239, 68, 68, 0.2); color: #f87171; }
-.badge-info { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+.badge { padding: 2px 8px; border-radius: 4px; font-size: var(--t-small); font-weight: 600; text-transform: uppercase; }
+.badge-success { background: var(--color-success-dim); color: var(--color-success-fg); }
+.badge-danger { background: var(--color-danger-dim); color: var(--color-danger-fg); }
+.badge-info { background: var(--color-info-dim); color: var(--color-info-fg); }
 
 /* Cluster Status Badge */
 .cluster-status-badge { padding: 6px 16px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; }
-.cluster-status-badge.status-initialized { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
-.cluster-status-badge.status-warning { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
-.cluster-status-badge.status-not-configured { background: rgba(100, 116, 139, 0.2); color: #94a3b8; border: 1px solid rgba(100, 116, 139, 0.3); }
+.cluster-status-badge.status-initialized { background: var(--color-success-dim); color: var(--color-success-fg); border: 1px solid var(--color-success); }
+.cluster-status-badge.status-warning { background: var(--color-warning-dim); color: var(--color-warning-fg); border: 1px solid var(--color-warning-fg); }
+.cluster-status-badge.status-not-configured { background: var(--color-bg-element); color: var(--color-info-fg); border: 1px solid var(--color-border); }
 .data-table { width: 100%; border-collapse: collapse; }
-.data-table th { text-align: left; padding: 12px; color: var(--text-secondary); border-bottom: 2px solid var(--border-color); font-size: 0.85rem; }
-.data-table td { padding: 12px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+.data-table th { text-align: left; padding: 4px 10px; color: var(--text-secondary); border-bottom: 2px solid var(--border-color); font-size: 0.85rem; }
+.data-table td { padding: 4px 10px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
 .cluster-status-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 16px; }
 .status-item { display: flex; flex-direction: column; background: var(--bg-secondary); padding: 12px; border-radius: 6px; }
-.status-item .label { font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; }
+.status-item .label { font-size: var(--t-small); color: var(--text-secondary); text-transform: uppercase; }
 .status-item strong { font-size: 1.2rem; margin-top: 4px; }
 .spinner-sm { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-.text-xs { font-size: 0.75rem; }
+.text-xs { font-size: var(--t-small); }
 .text-sm { font-size: 0.875rem; }
 .font-mono { font-family: monospace; }
 /* Monitor Styles */
 .monitor-panel { animation: fadeIn 0.3s ease; }
 .monitor-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
 .summary-card { background: var(--bg-surface); border: 1px solid var(--border-color); padding: 16px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; }
-.summary-label { font-size: 0.8rem; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 4px; }
+.summary-label { font-size: var(--t-small); text-transform: uppercase; color: var(--text-secondary); margin-bottom: 4px; }
 .summary-value { font-size: 1.8rem; font-weight: bold; }
-.text-success { color: #34d399; }
-.text-danger { color: #f87171; }
+.text-success { color: var(--color-success-fg); }
+.text-danger { color: var(--color-danger-fg); }
 
-.nodes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px; }
+.nodes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 14px; }
 .node-card { background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; transition: transform 0.2s, box-shadow 0.2s; }
-.node-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
-.node-card.status-critical { border-color: #f87171; box-shadow: 0 0 0 1px #f87171 inset; }
-.node-card.status-warning { border-color: #fbbf24; }
+.node-card:hover { box-shadow: var(--shadow-sm); }
+.node-card.status-critical { border-color: var(--color-danger-fg); box-shadow: inset 4px 0 0 var(--color-danger); }
+.node-card.status-warning { border-color: var(--color-warning-fg); }
 
 .node-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color); }
 .node-title h3 { margin: 0 0 4px 0; font-size: 1.1rem; }
-.node-status { font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase; }
-.node-status.status-healthy { background: rgba(16, 185, 129, 0.1); color: #34d399; }
-.node-status.status-warning { background: rgba(245, 158, 11, 0.1); color: #fbbf24; }
-.node-status.status-critical { background: rgba(239, 68, 68, 0.1); color: #f87171; }
+.node-status { font-size: var(--t-small); padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase; }
+.node-status.status-healthy { background: var(--color-success-dim); color: var(--color-success-fg); }
+.node-status.status-warning { background: var(--color-warning-dim); color: var(--color-warning-fg); }
+.node-status.status-critical { background: var(--color-danger-dim); color: var(--color-danger-fg); }
 
-.node-score { font-size: 0.8rem; font-weight: bold; padding: 4px 8px; border-radius: 4px; background: rgba(255,255,255,0.05); }
-.score-healthy { color: #34d399; }
-.score-warning { color: #fbbf24; }
-.score-critical { color: #f87171; }
+.node-score { font-size: var(--t-small); font-weight: bold; padding: 4px 8px; border-radius: 4px; background: var(--color-bg-element); }
+.score-healthy { color: var(--color-success-fg); }
+.score-warning { color: var(--color-warning-fg); }
+.score-critical { color: var(--color-danger-fg); }
 
 .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .metric-item { background: var(--bg-secondary); padding: 8px 12px; border-radius: 6px; }
-.metric-label { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px; }
+.metric-label { display: flex; justify-content: space-between; font-size: var(--t-small); color: var(--text-secondary); margin-bottom: 4px; }
 .metric-value { color: var(--text-primary); font-weight: 600; }
-.progress-bar { height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; margin-top: 4px; }
-.progress-fill { height: 100%; border-radius: 2px; transition: width 0.3s ease; background: #3b82f6; }
-.bg-success { background: #34d399; }
-.bg-warning { background: #fbbf24; }
-.bg-danger { background: #f87171; }
-.metric-subtext { font-size: 0.7rem; color: var(--text-disabled); margin-top: 2px; text-align: right; }
+.progress-bar { height: 4px; background: var(--color-bg-element); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.progress-fill { height: 100%; border-radius: 2px; transition: width 0.3s ease; background: var(--color-info); }
+.bg-success { background: var(--color-success); }
+.bg-warning { background: var(--color-warning); }
+.bg-danger { background: var(--color-danger); }
+.metric-subtext { font-size: var(--t-small); color: var(--text-disabled); margin-top: 2px; text-align: right; }
 
 /* Guest Indicators */
 .guest-indicators { margin-top: 16px; background: var(--bg-secondary); padding: 10px; border-radius: 8px; }
 .guest-indicators-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.indicator-title { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
+.indicator-title { font-size: var(--t-small); font-weight: 600; color: var(--text-secondary); }
 .guest-chips-grid { display: flex; flex-wrap: wrap; gap: 4px; }
-.guest-chip { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; cursor: help; border: 1px solid transparent; }
-.guest-chip.vm { background: rgba(59, 130, 246, 0.15); color: #3b82f6; border-color: rgba(59, 130, 246, 0.2); }
-.guest-chip.ct { background: rgba(168, 85, 247, 0.15); color: #a855f7; border-color: rgba(168, 85, 247, 0.2); }
-.guest-chip:hover { filter: brightness(1.1); }
-.btn-text { background: none; border: none; padding: 0; color: var(--accent-primary); cursor: pointer; font-size: 0.75rem; text-decoration: underline; }
+.guest-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 6px; border-radius: 4px; font: inherit; font-size: var(--t-small); cursor: pointer; background: var(--color-bg-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); }
+.guest-chip.vm { background: var(--color-info-dim); color: var(--color-info-fg); border-color: var(--color-border); }
+.guest-chip.ct { background: var(--color-bg-element); color: var(--color-text-secondary); border-color: var(--color-border); }
+.guest-chip:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.cl-riga { cursor: pointer; }
+.cl-chevron { vertical-align: -2px; margin-right: 4px; }
+.cl-nome { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--color-text-primary); cursor: pointer; }
+.cl-nome:hover { color: var(--color-primary); text-decoration: underline; }
+.cl-dettaglio td { background: var(--color-bg-element); padding: 4px 10px; }
+.cl-sottotitolo { font-size: var(--t-small); color: var(--color-text-secondary); margin: 2px 0 6px; }
+.btn-text { background: none; border: none; padding: 0; color: var(--accent-primary); cursor: pointer; font-size: var(--t-small); text-decoration: underline; }
 
 /* Network Topology - New Styles */
 .topology-panel { padding: 16px; }
@@ -1352,7 +1316,7 @@ const getNetworkTopology = (nodeName: string) => {
 .topology-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-    gap: 20px;
+    gap: 14px;
 }
 
 .topology-node-card {
@@ -1377,8 +1341,8 @@ const getNetworkTopology = (nodeName: string) => {
     width: 40px;
     height: 40px;
     border-radius: 8px;
-    background: rgba(59, 130, 246, 0.15);
-    border: 1px solid rgba(59, 130, 246, 0.2);
+    background: var(--color-info-dim);
+    border: 1px solid var(--color-border);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1389,13 +1353,13 @@ const getNetworkTopology = (nodeName: string) => {
     padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 14px;
 }
 
 .topology-section {}
 
 .topology-section-title {
-    font-size: 0.75rem;
+    font-size: var(--t-small);
     text-transform: uppercase;
     color: var(--text-secondary);
     font-weight: 600;
@@ -1417,14 +1381,14 @@ const getNetworkTopology = (nodeName: string) => {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
     border-radius: 4px;
-    font-size: 0.8rem;
+    font-size: var(--t-small);
     font-family: var(--font-mono);
 }
 
 .topology-iface-chip.active {
-    background: rgba(16, 185, 129, 0.1);
-    border-color: rgba(16, 185, 129, 0.3);
-    color: #34d399;
+    background: var(--color-success-dim);
+    border-color: var(--color-success);
+    color: var(--color-success-fg);
 }
 
 .iface-dot {
@@ -1435,8 +1399,8 @@ const getNetworkTopology = (nodeName: string) => {
 }
 
 .iface-dot.active {
-    background: #10b981;
-    box-shadow: 0 0 6px #10b981;
+    background: var(--color-success);
+    box-shadow: none;
 }
 
 .topology-bridges-list {
@@ -1457,7 +1421,7 @@ const getNetworkTopology = (nodeName: string) => {
     justify-content: space-between;
     align-items: center;
     padding: 10px 12px;
-    background: rgba(0,0,0,0.2);
+    background: var(--color-bg-element);
     border-bottom: 1px solid var(--border-color);
 }
 
@@ -1465,11 +1429,11 @@ const getNetworkTopology = (nodeName: string) => {
     font-family: var(--font-mono);
     font-weight: 600;
     font-size: 0.9rem;
-    color: #fbbf24;
+    color: var(--color-warning-fg);
 }
 
 .bridge-cidr {
-    font-size: 0.7rem;
+    font-size: var(--t-small);
     padding: 2px 6px;
     background: var(--bg-body);
     border-radius: 4px;
@@ -1482,13 +1446,13 @@ const getNetworkTopology = (nodeName: string) => {
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    background: rgba(0,0,0,0.15);
+    background: var(--color-bg-element);
     border-bottom: 1px solid var(--border-color);
     flex-wrap: wrap;
 }
 
 .bridge-ports-label {
-    font-size: 0.7rem;
+    font-size: var(--t-small);
     color: var(--text-tertiary);
     text-transform: uppercase;
     font-weight: 600;
@@ -1505,7 +1469,7 @@ const getNetworkTopology = (nodeName: string) => {
     align-items: center;
     gap: 4px;
     padding: 2px 8px;
-    font-size: 0.75rem;
+    font-size: var(--t-small);
     font-family: var(--font-mono);
     background: var(--bg-body);
     border: 1px solid var(--border-color);
@@ -1514,16 +1478,16 @@ const getNetworkTopology = (nodeName: string) => {
 }
 
 .bridge-port-chip.bond {
-    background: rgba(59, 130, 246, 0.1);
-    border-color: rgba(59, 130, 246, 0.3);
-    color: #60a5fa;
+    background: var(--color-info-dim);
+    border-color: var(--color-info);
+    color: var(--color-info-fg);
 }
 
 .bond-mode-badge {
-    font-size: 0.65rem;
+    font-size: var(--t-small);
     padding: 1px 4px;
-    background: rgba(16, 185, 129, 0.2);
-    color: #34d399;
+    background: var(--color-success-dim);
+    color: var(--color-success-fg);
     border-radius: 3px;
     font-weight: 600;
     text-transform: uppercase;
@@ -1545,18 +1509,18 @@ const getNetworkTopology = (nodeName: string) => {
 
 .slaves-arrow {
     color: var(--text-tertiary);
-    font-size: 0.8rem;
+    font-size: var(--t-small);
     margin: 0 2px;
 }
 
 .slave-nic {
-    font-size: 0.7rem;
+    font-size: var(--t-small);
     font-family: var(--font-mono);
     padding: 1px 6px;
-    background: rgba(139, 92, 246, 0.1);
-    border: 1px solid rgba(139, 92, 246, 0.3);
+    background: var(--color-bg-element);
+    border: 1px solid var(--color-border);
     border-radius: 3px;
-    color: #a78bfa;
+    color: var(--color-text-secondary);
 }
 
 .topology-guests {
@@ -1574,7 +1538,7 @@ const getNetworkTopology = (nodeName: string) => {
     background: var(--bg-body);
     border: 1px solid var(--border-color);
     border-radius: 4px;
-    font-size: 0.8rem;
+    font-size: var(--t-small);
     transition: border-color 0.2s;
 }
 
@@ -1582,8 +1546,8 @@ const getNetworkTopology = (nodeName: string) => {
     border-color: var(--accent-primary);
 }
 
-.topology-guest-item.vm { border-left: 3px solid #3b82f6; }
-.topology-guest-item.ct { border-left: 3px solid #a855f7; }
+.topology-guest-item.vm { border-left: 3px solid var(--color-info); }
+.topology-guest-item.ct { border-left: 3px solid var(--color-border); }
 
 .guest-icon {
     font-size: 1rem;
@@ -1607,21 +1571,21 @@ const getNetworkTopology = (nodeName: string) => {
 }
 
 .guest-id {
-    font-size: 0.7rem;
+    font-size: var(--t-small);
     color: var(--text-tertiary);
 }
 
 .no-guests {
-    font-size: 0.8rem;
+    font-size: var(--t-small);
     color: var(--text-tertiary);
     text-align: center;
     padding: 12px;
     font-style: italic;
 }
 
-.node-footer { margin-top: 12px; border-top: 1px solid var(--border-color); padding-top: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--text-secondary); }
+.node-footer { margin-top: 12px; border-top: 1px solid var(--border-color); padding-top: 12px; display: flex; justify-content: space-between; align-items: center; font-size: var(--t-small); color: var(--text-secondary); }
 .guest-counts { display: flex; gap: 8px; }
 .guest-badge { padding: 2px 6px; border-radius: 4px; background: var(--bg-secondary); border: 1px solid var(--border-color); }
-.guest-badge.vm { color: #3b82f6; }
-.guest-badge.ct { color: #a855f7; }
+.guest-badge.vm { color: var(--color-info-fg); }
+.guest-badge.ct { color: var(--color-text-secondary); }
 </style>

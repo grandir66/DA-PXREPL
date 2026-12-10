@@ -75,7 +75,7 @@ const emit = defineEmits<{
 
 <style scoped>
 .fb-node { list-style: none; }
-.fb-children { list-style: none; margin: 0; padding-left: 20px; }
+.fb-children { list-style: none; margin: 0; padding-left: 14px; }
 .fb-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .fb-row.excluded { opacity: 0.55; }
 .fb-expand { background: none; border: none; cursor: pointer; width: 20px; color: inherit; }
@@ -83,5 +83,5 @@ const emit = defineEmits<{
 .fb-label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .fb-label.fb-disabled { opacity: 0.5; cursor: not-allowed; }
 .fb-label.fb-included { opacity: 0.85; }
-.fb-badge { font-size: 0.7rem; opacity: 0.7; }
+.fb-badge { font-size: var(--t-small); opacity: 0.7; }
 </style>

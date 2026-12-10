@@ -165,8 +165,8 @@ const doSetup = async () => {
     min-height: 100vh;
     background-color: var(--color-bg-body);
     background-image: 
-        radial-gradient(at 0% 0%, rgba(88, 166, 255, 0.1) 0px, transparent 50%), 
-        radial-gradient(at 100% 100%, rgba(35, 134, 54, 0.05) 0px, transparent 50%);
+        radial-gradient(at 0% 0%, var(--color-info-dim) 0px, transparent 50%), 
+        radial-gradient(at 100% 100%, var(--color-success-dim) 0px, transparent 50%);
 }
 
 .login-box {
@@ -174,7 +174,7 @@ const doSetup = async () => {
     max-width: 400px;
     padding: 3rem 2.5rem;
     border-color: var(--color-border);
-    background: rgba(22, 27, 34, 0.95); /* surface color with opacity */
+    background: var(--color-bg-element); /* surface color with opacity */
     backdrop-filter: blur(10px);
 }
 
@@ -233,6 +233,6 @@ const doSetup = async () => {
 .alert-danger {
     background: var(--color-danger-dim);
     color: var(--color-danger-fg);
-    border: 1px solid rgba(248, 81, 73, 0.2);
+    border: 1px solid var(--color-border);
 }
 </style>

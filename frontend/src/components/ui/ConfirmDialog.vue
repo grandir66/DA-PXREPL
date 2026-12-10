@@ -57,7 +57,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .confirm-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--velo);
   backdrop-filter: blur(4px);
   z-index: 4500;
   display: flex;

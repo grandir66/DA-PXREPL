@@ -5,26 +5,15 @@
       :subtitle="t('cruscotto.sottotitolo')"
       icon="home"
     >
+      <template #summary>
+        <SummaryStrip :items="kpis.map(k => ({ key: k.id, label: k.label, value: k.value, title: k.detail }))" />
+      </template>
       <template #actions>
-        <button class="btn btn-secondary btn-sm" :disabled="loading" @click="refreshData()">
+        <button class="btn btn-sm btn-icon" :disabled="loading" @click="refreshData()" :title="loading ? t('comune.aggiornoInCorso') : t('comune.aggiorna')" :aria-label="t('comune.aggiorna')">
           <Icon name="refresh" :size="14" :class="{ spin: loading }" />
-          {{ loading ? t('comune.aggiornoInCorso') : t('comune.aggiorna') }}
         </button>
       </template>
     </PageHeader>
-
-    <section class="kpi-grid">
-      <div class="kpi" v-for="k in kpis" :key="k.id">
-        <div class="kpi-icon" :class="`kpi-icon-${k.tone}`">
-          <Icon :name="k.icon" :size="18" />
-        </div>
-        <div class="kpi-text">
-          <span class="kpi-label">{{ k.label }}</span>
-          <span class="kpi-value">{{ k.value }}</span>
-          <span class="kpi-detail">{{ k.detail }}</span>
-        </div>
-      </div>
-    </section>
 
     <section
       v-if="replicationHealth"
@@ -38,14 +27,12 @@
             {{ t('cruscotto.saluteSotto') }}
           </p>
         </div>
-        <span
-          class="health-badge"
-          :class="replicationHealth.overdue_count > 0 ? 'health-badge-warn' : 'health-badge-ok'"
-        >
-          {{ replicationHealth.overdue_count > 0
+        <StatusPill
+          :tone="replicationHealth.overdue_count > 0 ? 'warning' : 'success'"
+          :label="replicationHealth.overdue_count > 0
             ? t('cruscotto.inRitardoN', { n: replicationHealth.overdue_group_count || replicationHealth.overdue_count })
-            : t('cruscotto.tuttoOk') }}
-        </span>
+            : t('cruscotto.tuttoOk')"
+        />
         <RouterLink v-if="replicationHealth.overdue_count > 0" to="/replication" class="btn btn-secondary btn-sm">
           {{ t('cruscotto.vaiRepliche') }}
         </RouterLink>
@@ -134,9 +121,8 @@
           <h2 class="card-title">{{ t('cruscotto.prestazioni') }}</h2>
           <p class="card-sub">{{ t('cruscotto.prestazioniSotto') }}</p>
         </div>
-        <button class="btn btn-secondary btn-sm" :disabled="loadingMetrics" @click="loadNodesMetrics">
+        <button class="btn btn-sm btn-icon" :disabled="loadingMetrics" @click="loadNodesMetrics" :title="t('comune.aggiorna')" :aria-label="t('comune.aggiorna')">
           <Icon name="refresh" :size="14" :class="{ spin: loadingMetrics }" />
-          {{ t('comune.aggiorna') }}
         </button>
       </div>
 
@@ -168,14 +154,12 @@
               </div>
             </td>
             <td>
-              <div class="metric-row">
+              <div class="metric-row" :title="`${(m.memory?.used_gb || 0).toFixed(1)} / ${(m.memory?.total_gb || 0).toFixed(1)} GiB`">
                 <div class="bar">
                   <div class="bar-fill" :style="barStyle(m.memory?.usage_percent || 0, 90, 75)" />
                 </div>
                 <span class="metric-num">{{ (m.memory?.usage_percent || 0).toFixed(1) }}%</span>
-              </div>
-              <div class="metric-detail">
-                {{ (m.memory?.used_gb || 0).toFixed(1) }} / {{ (m.memory?.total_gb || 0).toFixed(1) }} GiB
+                <span class="metric-detail">{{ (m.memory?.used_gb || 0).toFixed(1) }} / {{ (m.memory?.total_gb || 0).toFixed(1) }} GiB</span>
               </div>
             </td>
             <td>
@@ -204,6 +188,8 @@ import PageHeader from '../components/ui/PageHeader.vue'
 import Icon from '../components/ui/Icon.vue'
 import LoadingState from '../components/ui/LoadingState.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
+import SummaryStrip from '../components/ui/SummaryStrip.vue'
+import StatusPill from '../components/ui/StatusPill.vue'
 import { useI18n } from 'vue-i18n'
 import { dataOra } from '../utils/formato'
 
@@ -326,59 +312,9 @@ function formatDelay(hours?: number | null): string {
 .dashboard {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-3);
 }
 
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-3);
-}
-.kpi {
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.kpi-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.kpi-icon-zfs { background: rgba(115, 183, 86, 0.15); color: var(--color-zfs); }
-.kpi-icon-pbs { background: rgba(224, 93, 68, 0.15); color: var(--color-pbs); }
-.kpi-icon-info { background: var(--color-info-dim); color: var(--color-info-fg); }
-.kpi-icon-neutral { background: var(--color-bg-element); color: var(--color-text-secondary); }
-.kpi-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.kpi-label {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--color-text-secondary);
-  font-weight: 600;
-}
-.kpi-value {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--color-text-primary);
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-.kpi-detail {
-  font-size: 0.72rem;
-  color: var(--color-text-secondary);
-}
 
 .card {
   background: var(--color-bg-surface);
@@ -404,27 +340,27 @@ function formatDelay(hours?: number | null): string {
 }
 .card-sub {
   margin: 2px 0 0;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 
 .card-alert {
-  border-color: rgba(245, 158, 11, 0.35);
+  border-color: var(--color-warning-fg);
 }
 
 .health-badge {
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   font-weight: 600;
   padding: 0.25rem 0.6rem;
   border-radius: 999px;
   white-space: nowrap;
 }
 .health-badge-ok {
-  background: rgba(34, 197, 94, 0.15);
+  background: var(--color-success-dim);
   color: var(--color-success-fg, #4ade80);
 }
 .health-badge-warn {
-  background: rgba(245, 158, 11, 0.15);
+  background: var(--color-warning-dim);
   color: var(--color-warning-fg, #fbbf24);
 }
 
@@ -437,7 +373,7 @@ function formatDelay(hours?: number | null): string {
 .health-running {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border);
-  background: rgba(59, 130, 246, 0.06);
+  background: var(--color-info-dim);
   font-size: 0.86rem;
 }
 .running-list {
@@ -456,16 +392,14 @@ function formatDelay(hours?: number | null): string {
 }
 .health-table th {
   text-align: left;
-  padding: 10px var(--space-4);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   background: var(--color-bg-body);
   border-bottom: 1px solid var(--color-border);
 }
 .health-table td {
-  padding: 10px var(--space-4);
+  padding: 4px 10px;
   border-bottom: 1px solid var(--color-border);
   vertical-align: middle;
 }
@@ -473,7 +407,7 @@ function formatDelay(hours?: number | null): string {
   border-bottom: 0;
 }
 .health-sub {
-  font-size: 0.72rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   margin-top: 2px;
 }
@@ -491,10 +425,10 @@ function formatDelay(hours?: number | null): string {
 }
 .health-table-compact td,
 .health-table-compact th {
-  padding: 8px var(--space-4);
+  padding: 4px 10px;
 }
 .row-overdue td {
-  background: rgba(245, 158, 11, 0.04);
+  background: var(--color-warning-dim);
 }
 
 .metrics-table {
@@ -504,16 +438,14 @@ function formatDelay(hours?: number | null): string {
 }
 .metrics-table th {
   text-align: left;
-  padding: 10px var(--space-4);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   background: var(--color-bg-body);
   border-bottom: 1px solid var(--color-border);
 }
 .metrics-table td {
-  padding: 10px var(--space-4);
+  padding: 4px 10px;
   border-bottom: 1px solid var(--color-border);
   vertical-align: middle;
 }
@@ -546,14 +478,14 @@ function formatDelay(hours?: number | null): string {
   font-size: 0.82rem;
 }
 .metric-detail {
-  font-size: 0.72rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   margin-top: 4px;
   font-family: var(--font-mono);
 }
 .load {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 

@@ -1,129 +1,92 @@
 <template>
  <div class="vms-page">
  <PageHeader :title="t('vm.titolo')" :subtitle="t('vm.sottotitolo')" icon="monitor">
+ <template #summary>
+ <SummaryStrip clickable :items="riepilogo" @select="filtroStato = filtroStato === $event ? 'all' : ($event as FiltroStato)" />
+ </template>
  <template #actions>
- <button class="btn btn-secondary btn-sm" @click="loadVMs(false)" :disabled="loading">
- <Icon name="refresh" :size="14" :class="{ spin: loading }" />
- {{ loading ? t('comune.aggiornoInCorso') : t('comune.aggiorna') }}
+ <input type="text" v-model="search" :placeholder="t('vm.cerca')" class="form-input search-input">
+ <button class="btn btn-sm" :class="{ 'btn-on': raggruppa }" :aria-pressed="raggruppa" :title="t('vm.raggruppaAiuto')" @click="raggruppa = !raggruppa">
+ <Icon name="layers" :size="14" />{{ t('vm.raggruppa') }}
  </button>
- <button class="btn btn-primary btn-sm" @click="loadVMs(true)" :disabled="loading" :title="t('vm.dalVivoAiuto')">
+ <button class="btn btn-sm btn-icon" @click="loadVMs(false)" :disabled="loading" :title="loading ? t('comune.aggiornoInCorso') : t('comune.aggiorna')" :aria-label="t('comune.aggiorna')">
+ <Icon name="refresh" :size="14" :class="{ spin: loading }" />
+ </button>
+ <button class="btn btn-sm" @click="loadVMs(true)" :disabled="loading" :title="t('vm.dalVivoAiuto')">
  {{ t('vm.dalVivo') }}
  </button>
- <input type="text" v-model="search" :placeholder="t('vm.cerca')" class="form-input search-input">
  </template>
  </PageHeader>
 
- <!-- Stats Summary -->
- <div class="grid-3 mb-4">
- <div class="card stat-mini">
- <div class="stat-value">{{ vms.length }}</div>
- <div class="stat-label">{{ t('vm.totali') }}</div>
- </div>
- <div class="card stat-mini">
- <div class="stat-value text-success">{{ runningCount }}</div>
- <div class="stat-label">{{ t('vm.accese') }}</div>
- </div>
- <div class="card stat-mini">
- <div class="stat-value text-secondary">{{ vms.length - runningCount }}</div>
- <div class="stat-label">{{ t('vm.spente') }}</div>
- </div>
- </div>
-
- <div class="card">
  <div class="table-container">
- <table class="data-table w-full">
+ <table class="data-table">
  <thead>
  <tr>
- <th width="80" @click="sortBy('vmid')" class="cursor-pointer hover:text-accent select-none">
+ <th class="sortable" style="width: 70px" @click="sortBy('vmid')">
  ID <span v-if="sortKey === 'vmid'">{{ sortDesc ? '↓' : '↑' }}</span>
  </th>
- <th @click="sortBy('name')" class="cursor-pointer hover:text-accent select-none">
+ <th class="sortable" @click="sortBy('name')">
  {{ t('comune.nome') }} <span v-if="sortKey === 'name'">{{ sortDesc ? '↓' : '↑' }}</span>
  </th>
- <th width="120" style="min-width: 120px;" @click="sortBy('node')" class="cursor-pointer hover:text-accent select-none">
+ <th class="sortable" style="width: 120px" @click="sortBy('node')">
  Host <span v-if="sortKey === 'node'">{{ sortDesc ? '↓' : '↑' }}</span>
  </th>
- <th width="100" @click="sortBy('status')" class="cursor-pointer hover:text-accent select-none">
+ <th class="sortable" style="width: 90px" @click="sortBy('status')">
  {{ t('comune.stato') }} <span v-if="sortKey === 'status'">{{ sortDesc ? '↓' : '↑' }}</span>
  </th>
- <th width="180">{{ t('vm.allocazioni') }}</th>
- <th width="420" class="text-right">{{ t('comune.azioni') }}</th>
+ <th style="width: 220px">{{ t('vm.allocazioni') }}</th>
+ <th class="actions">{{ t('comune.azioni') }}</th>
  </tr>
  </thead>
  <tbody>
- <tr v-for="vm in filteredVMs" :key="vm.vmid + '-' + vm.node">
- <td class="font-mono font-bold text-accent">{{ vm.vmid }}</td>
- <td style="width: 250px;">
- <div class="flex items-center gap-2">
- <span class="font-medium text-lg cursor-pointer hover:text-accent border-b border-dashed border-secondary hover:border-accent" @click="openVMInfoModal(vm)">
- {{ vm.name }}
- </span>
- <span class="badge text-xs" :class="vm.type === 'lxc' ? 'badge-warning' : 'badge-info'">
- {{ vm.type === 'lxc' ? 'CT' : 'VM' }}
- </span>
- </div>
- <div v-if="vm.net0_ip" class="text-xs font-mono text-secondary mt-1">
- {{ vm.net0_ip }}
- </div>
+ <template v-for="g in gruppi" :key="g.nodo">
+ <tr v-if="raggruppa" class="vm-gruppo" @click="apriChiudiGruppo(g.nodo)">
+ <td colspan="6">
+ <Icon :name="gruppoAperto(g.nodo) ? 'chevron-down' : 'chevron-right'" :size="14" />
+ <b>{{ g.nodo }}</b>
+ <span class="text-muted">{{ t('vm.gruppoRiga', { n: g.vms.length, accese: g.accese }) }}</span>
+ </td>
+ </tr>
+ <template v-if="!raggruppa || gruppoAperto(g.nodo)">
+ <tr v-for="vm in g.vms" :key="vm.vmid + '-' + vm.node">
+ <td class="font-mono">{{ vm.vmid }}</td>
+ <td>
+ <button type="button" class="vm-nome" @click="openVMInfoModal(vm)" :title="t('vm.dettagliVm')">{{ vm.name }}</button>
+ <span class="badge vm-tipo">{{ vm.type === 'lxc' ? 'CT' : 'VM' }}</span>
+ <span v-if="vm.net0_ip" class="text-mono text-muted vm-ip">{{ vm.net0_ip }}</span>
  </td>
  <td>
- <router-link :to="'/nodes?openInfo=' + vm.node" class="badge badge-outline text-sm no-underline hover:bg-accent hover:text-white transition-colors" :title="t('vm.vaiNodo')">
- {{ vm.node }}
- </router-link>
+ <router-link :to="'/nodes?openInfo=' + vm.node" class="vm-nodo" :title="t('vm.vaiNodo')">{{ vm.node }}</router-link>
  </td>
  <td>
- <span class="badge" :class="vm.status === 'running' ? 'badge-success' : 'badge-secondary'">
- <span class="status-dot"></span>
- {{ vm.status === 'running' ? 'ON' : 'OFF' }}
- </span>
- <div v-if="vm.loading" class="text-xs text-accent mt-1">{{ t('stato.running') }}…</div>
+ <StatusPill :label="vm.status === 'running' ? 'ON' : 'OFF'" :tone="vm.status === 'running' ? 'success' : 'neutral'" />
+ <Icon v-if="vm.loading" name="refresh" :size="13" class="spin text-muted" />
  </td>
- <td class="resource-cell">
- <!-- Allocated Resources (Text) -->
- <div class="text-xs space-y-1">
- <span class="font-mono text-primary font-bold mr-2">{{ t('nodi.core', { n: vm.maxcpu || 1 }) }}</span>
- <span class="font-mono text-primary font-bold mr-2">{{ formatSize(vm.maxmem || 0) }} RAM</span>
- <span class="font-mono text-primary" v-if="vm.maxdisk">{{ formatSize(vm.maxdisk || 0) }} HD</span>
- </div>
+ <td class="text-muted">
+ {{ t('nodi.core', { n: vm.maxcpu || 1 }) }} · {{ formatSize(vm.maxmem || 0) }} RAM<template v-if="vm.maxdisk"> · {{ formatSize(vm.maxdisk || 0) }} HD</template>
  </td>
- <td class="text-right">
- <div class="flex justify-end gap-2">
- <button class="btn btn-sm btn-outline" @click="openVMInfoModal(vm)" :title="t('vm.dettagliVm')">
- {{ t('nodi.info') }}
+ <td class="actions">
+ <div class="row-actions">
+ <button class="btn btn-sm btn-icon" @click="openBackupModal(vm)" title="Backup PBS" aria-label="Backup PBS">
+ <Icon name="database" :size="14" />
  </button>
- <button class="btn btn-sm btn-cyan" @click="openBackupModal(vm)" title="Backup PBS">
- Backup PBS
+ <button class="btn btn-sm btn-icon" @click="openReplicationWizard(vm)" :title="t('vm.configuraReplica')" :aria-label="t('vm.configuraReplica')">
+ <Icon name="archive" :size="14" />
  </button>
- <button class="btn btn-sm btn-primary" @click="openReplicationWizard(vm)" :title="t('vm.configuraReplica')">
- {{ t('vm.replica') }}
+ <button class="btn btn-sm btn-icon" @click="openSnapshotModal(vm)" title="Snapshot" aria-label="Snapshot">
+ <Icon name="camera" :size="14" />
  </button>
- <button class="btn btn-sm btn-dark" @click="openSnapshotModal(vm)" title="Snapshot">
- Snapshot
- </button>
- <!-- Start/Stop mini actions -->
- <button v-if="vm.status === 'stopped'" 
- class="btn btn-success btn-xs btn-icon" 
- @click="manageState(vm, 'start')"
- :disabled="vm.loading"
- :title="t('vm.avviaVm')">
- <Icon name="play" :size="14" />
- </button>
- <button v-else 
- class="btn btn-danger btn-xs btn-icon" 
- @click="manageState(vm, 'shutdown')"
- :disabled="vm.loading"
- :title="t('vm.spegniVm')">
- <Icon name="stop" :size="14" />
- </button>
+ <RowMenu :items="vociVm(vm)" />
  </div>
  </td>
  </tr>
+ </template>
+ </template>
  <tr v-if="filteredVMs.length === 0 && !loading">
- <td colspan="6" class="empty-state-cell text-center py-8 text-secondary">{{ t('vm.nessuna') }}</td>
+ <td colspan="6" class="empty-state-cell">{{ t('vm.nessuna') }}</td>
  </tr>
  </tbody>
  </table>
- </div>
  </div>
 
  <!-- Snapshot Modal -->
@@ -137,7 +100,7 @@
  <div v-if="snapshotTab === 'proxmox'">
  <div class="action-bar mb-4 bg-dark-soft p-3 rounded flex justify-between items-center">
  <span class="text-sm text-secondary">{{ t('vm.snapStandard') }}</span>
- <button class="btn btn-primary btn-sm" @click="showCreatePveSnapshot = true" v-if="!showCreatePveSnapshot">{{ t('vm.snapCrea') }}</button>
+ <button class="btn btn-primary btn-sm" @click="showCreatePveSnapshot = true" v-if="!showCreatePveSnapshot"><Icon name="plus" :size="14" />{{ t('vm.snapCrea') }}</button>
  </div>
 
  <!-- Create Form -->
@@ -705,6 +668,9 @@ import { confirmDangerous } from '../stores/confirm';
 import { useRoute } from 'vue-router';
 import PageHeader from '../components/ui/PageHeader.vue';
 import Icon from '../components/ui/Icon.vue';
+import SummaryStrip, { type SummaryItem } from '../components/ui/SummaryStrip.vue';
+import RowMenu, { type RowMenuItem } from '../components/ui/RowMenu.vue';
+import StatusPill from '../components/ui/StatusPill.vue';
 import { useI18n } from 'vue-i18n';
 import { dataOra } from '../utils/formato';
 import vmsService, { type VM, type Snapshot, type Backup, type SanoidConfig, type ZFSSnapshot, type RitornoStato } from '../services/vms';
@@ -837,6 +803,8 @@ const allSnapshots = computed(() => [...snapshots.value, ...groupedZfsSnapshots.
 const runningCount = computed(() => vms.value.filter(v => v.status === 'running').length);
 const filteredVMs = computed(() => {
  let result = vms.value;
+ if (filtroStato.value === 'running') result = result.filter(v => v.status === 'running');
+ else if (filtroStato.value === 'stopped') result = result.filter(v => v.status !== 'running');
  if (search.value) {
  const term = search.value.toLowerCase();
  result = result.filter(v => 
@@ -855,6 +823,51 @@ const filteredVMs = computed(() => {
  return 0;
  });
 });
+
+// Riepilogo in una riga, cliccabile come filtro sullo stato.
+type FiltroStato = 'all' | 'running' | 'stopped'
+const filtroStato = ref<FiltroStato>('all');
+const riepilogo = computed<SummaryItem[]>(() => [
+ { key: 'all', label: t('vm.totali'), value: vms.value.length, active: filtroStato.value === 'all' },
+ { key: 'running', label: t('vm.accese'), value: runningCount.value, tone: 'ok', active: filtroStato.value === 'running' },
+ { key: 'stopped', label: t('vm.spente'), value: vms.value.length - runningCount.value, active: filtroStato.value === 'stopped' },
+]);
+
+// Raggruppamento per nodo: gruppi chiusi; con una ricerca si aprono da soli.
+const raggruppa = ref(localStorage.getItem('dapx.vm.raggruppa') !== '0');
+watch(raggruppa, (v) => localStorage.setItem('dapx.vm.raggruppa', v ? '1' : '0'));
+const gruppiAperti = ref<Set<string>>(new Set());
+function gruppoAperto(nodo: string): boolean {
+ return search.value.trim() !== '' || gruppiAperti.value.has(nodo);
+}
+function apriChiudiGruppo(nodo: string) {
+ const s = new Set(gruppiAperti.value);
+ if (s.has(nodo)) s.delete(nodo); else s.add(nodo);
+ gruppiAperti.value = s;
+}
+const gruppi = computed(() => {
+ if (!raggruppa.value) return [{ nodo: '', vms: filteredVMs.value, accese: 0 }];
+ const per = new Map<string, typeof filteredVMs.value>();
+ for (const v of filteredVMs.value) {
+ const n = v.node || '?';
+ if (!per.has(n)) per.set(n, []);
+ per.get(n)!.push(v);
+ }
+ return [...per.entries()]
+ .sort(([a], [b]) => a.localeCompare(b))
+ .map(([nodo, lista]) => ({ nodo, vms: lista, accese: lista.filter(v => v.status === 'running').length }));
+});
+
+function vociVm(vm: VM): RowMenuItem[] {
+ const accesa = vm.status === 'running';
+ return [
+ { label: t('vm.dettagliVm'), icon: 'info', action: () => openVMInfoModal(vm) },
+ { separator: true },
+ accesa
+ ? { label: t('vm.spegniVm'), icon: 'power-off', disabled: !!vm.loading, action: () => manageState(vm, 'shutdown') }
+ : { label: t('vm.avviaVm'), icon: 'play', disabled: !!vm.loading, action: () => manageState(vm, 'start') },
+ ];
+}
 
 const route = useRoute();
 
@@ -1376,58 +1389,50 @@ const getPolicyBadge = (name: string) => {
 
 <style scoped>
 /* Reuse existing styles plus new ones */
-.vms-page { max-width: 1800px; margin: 0 auto; padding: 20px; }
-.page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
 .header-actions { display: flex; gap: 12px; }
-.search-input { width: 300px; padding: 8px 16px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); }
+.search-input { width: 240px; }
+.sortable { cursor: pointer; user-select: none; }
+.vm-gruppo td { background: var(--color-bg-element); cursor: pointer; font-size: var(--t-small); }
+.vm-gruppo td :deep(svg) { vertical-align: -2px; margin-right: 4px; color: var(--color-text-secondary); }
+.vm-gruppo td .text-muted { margin-left: 8px; }
+.vm-nome { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--color-text-primary); cursor: pointer; }
+.vm-nome:hover { color: var(--color-primary); text-decoration: underline; }
+.vm-tipo { margin-left: 6px; height: 18px; padding: 0 4px; }
+.vm-ip { margin-left: 8px; }
+.vm-nodo { color: var(--color-text-primary); text-decoration: none; }
+.vm-nodo:hover { color: var(--color-primary); text-decoration: underline; }
 
-.data-table { width: 100%; border-collapse: collapse; }
-.data-table th { text-align: left; padding: 16px; color: var(--text-secondary); font-weight: 600; font-size: 0.85rem; border-bottom: 2px solid var(--border-color); white-space: nowrap; }
-.data-table td { padding: 16px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
 .text-accent { color: var(--accent-primary); }
 .text-secondary { color: var(--text-secondary); }
-.text-xs { font-size: 0.75rem; }
 .text-right { text-align: right; }
-.font-mono { font-family: monospace; }
 .font-bold { font-weight: 700; }
 .w-full { width: 100%; }
 
-.badge { padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
-.badge-info { background: rgba(59, 130, 246, 0.1); color: #60a5fa; }
-.badge-warning { background: rgba(245, 158, 11, 0.1); color: #fbbf24; }
-.badge-success { background: rgba(16, 185, 129, 0.1); color: #34d399; }
-.badge-secondary { background: rgba(107, 114, 128, 0.1); color: #9ca3af; }
-.badge-purple { background: rgba(139, 92, 246, 0.1); color: #a78bfa; }
+.badge-info { background: var(--color-info-dim); color: var(--color-info-fg); }
+.badge-warning { background: var(--color-warning-dim); color: var(--color-warning-fg); }
+.badge-success { background: var(--color-success-dim); color: var(--color-success-fg); }
+.badge-secondary { background: var(--color-bg-element); color: var(--color-text-secondary); }
+.badge-purple { background: var(--color-bg-element); color: var(--color-text-secondary); }
 .status-dot { height: 8px; width: 8px; border-radius: 50%; background-color: currentColor; display: inline-block; margin-right: 6px; }
 
-.btn { padding: 8px 16px; border-radius: 6px; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s; }
-.btn-sm { padding: 6px 12px; font-size: 0.85rem; }
-.btn-xs { padding: 4px 8px; font-size: 0.75rem; }
-.btn-primary { background: var(--accent-primary); color: var(--color-text-primary); }
-.btn-secondary { background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color); }
-.btn-danger { background: rgba(239, 68, 68, 0.1); color: #f87171; }
-.btn-warning { background: rgba(245, 158, 11, 0.1); color: #fbbf24; }
-.btn-cyan { background: rgba(6, 182, 212, 0.1); color: #22d3ee; }
-.btn-dark { background: rgba(0,0,0,0.3); color: var(--text-primary); }
 
-.card { background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; }
 .bg-dark-soft { background: var(--bg-secondary); }
 
 /* Stats */
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .stat-mini { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; }
 .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--text-primary); }
-.stat-label { font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+.stat-label { font-size: var(--t-small); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
 
 /* Tabs */
-.tabs { display: flex; border-bottom: 2px solid var(--border-color); gap: 20px; }
+.tabs { display: flex; border-bottom: 2px solid var(--border-color); gap: 14px; }
 .tab-btn { background: none; border: none; padding: 10px 0; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; }
 .tab-btn.active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); }
 
 /* Switch */
 .switch { position: relative; display: inline-block; width: 40px; height: 24px; }
 .switch input { opacity: 0; width: 0; height: 0; }
-.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 24px; }
+.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--color-bg-element); transition: .4s; border-radius: 24px; }
 .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 4px; bottom: 4px; background-color: var(--color-text-primary); transition: .4s; border-radius: 50%; }
 input:checked + .slider { background-color: var(--accent-primary); }
 input:checked + .slider:before { transform: translateX(16px); }
@@ -1438,7 +1443,6 @@ input:checked + .slider:before { transform: translateX(16px); }
 .form-select { width: 100%; padding: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); border-radius: 4px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
-.btn-group { display: flex; gap: 4px; }
 
 /* VM Info Modal Styles */
 .vm-details-grid {
@@ -1466,7 +1470,7 @@ input:checked + .slider:before { transform: translateX(16px); }
 }
 .vm-details-grid .full-width { grid-column: 1 / -1; }
 .vm-details-grid .simple-table { width: 100%; font-size: 0.9rem; }
-.vm-details-grid .simple-table td { padding: 4px 0; }
+.vm-details-grid .simple-table td { padding: 4px 10px; }
 .vm-details-grid .simple-table td:first-child { color: var(--text-secondary); width: 40%; }
 .disk-item, .network-item { 
  padding: 8px; 

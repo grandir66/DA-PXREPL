@@ -32,12 +32,12 @@ onMounted(async () => {
 .admin-gate {
   display: flex;
   justify-content: center;
-  padding: 48px 16px;
+  padding: 24px 16px;
 }
 .admin-gate-card {
   text-align: center;
   max-width: 420px;
-  padding: 32px;
+  padding: 16px;
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -48,6 +48,6 @@ onMounted(async () => {
 }
 .admin-gate-card p {
   color: var(--color-text-secondary);
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 </style>

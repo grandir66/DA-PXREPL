@@ -1386,7 +1386,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   display: block;
   margin-top: 6px;
   padding: 8px 10px;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   background: var(--color-bg-element);
   border-radius: var(--radius-sm);
@@ -1402,7 +1402,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .jm-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: var(--velo);
   backdrop-filter: blur(6px);
   z-index: 1000;
   display: flex;
@@ -1438,7 +1438,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   color: var(--color-text-primary);
 }
 .jm-mode {
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   padding: 2px 8px;
@@ -1505,16 +1505,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   height: 22px;
   border-radius: 999px;
   background: var(--color-bg-element);
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   font-weight: 700;
 }
 .jm-step.active .jm-step-num {
   background: var(--color-primary);
-  color: #0b1320;
+  color: var(--color-text-primary);
 }
 .jm-step.done .jm-step-num {
   background: var(--color-success);
-  color: #0b1320;
+  color: var(--color-text-primary);
 }
 
 .jm-body {
@@ -1552,12 +1552,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   grid-column: 1 / -1;
 }
 .field label {
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
 .field small {
-  font-size: 0.72rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 .checkbox-row {
@@ -1610,14 +1610,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .jm-vm-id {
   font-family: var(--font-mono);
   color: var(--color-text-secondary);
-  font-size: 0.78rem;
+  font-size: var(--t-small);
 }
 .jm-vm-name {
   font-weight: 600;
   font-size: 0.88rem;
 }
 .jm-vm-type {
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   text-transform: uppercase;
   padding: 1px 6px;
   border: 1px solid var(--color-border);
@@ -1633,7 +1633,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   color: var(--color-zfs);
 }
 .jm-vm-status {
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   text-align: right;
   color: var(--color-text-secondary);
   text-transform: uppercase;
@@ -1654,14 +1654,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .jm-disks th,
 .jm-disks td {
   text-align: left;
-  padding: 6px 8px;
+  padding: 4px 10px;
   border-bottom: 1px solid var(--color-border);
 }
 .jm-disks th {
   color: var(--color-text-secondary);
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: var(--t-small);
   font-weight: 600;
 }
 .jm-disks td.num,
@@ -1685,7 +1683,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 }
 .jm-badge-iso {
   margin-left: 6px;
-  font-size: 0.65rem;
+  font-size: var(--t-small);
 }
 
 .jm-empty {
@@ -1716,7 +1714,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   gap: var(--space-2);
 }
 .jm-summary-chip {
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   padding: 4px 8px;
   background: var(--color-bg-element);
   border: 1px solid var(--color-border);
@@ -1761,7 +1759,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .jm-advance-hint {
   flex: 1 1 100%;
   margin: var(--space-2) 0 0;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--color-warning-fg);
   text-align: right;
 }

@@ -96,7 +96,7 @@ function iconFor(k: ToastKind): string {
 .toast-message {
   margin-top: 2px;
   color: var(--color-text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   word-wrap: break-word;
 }
 .toast-close {

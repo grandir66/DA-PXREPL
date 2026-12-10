@@ -5,107 +5,91 @@
  :subtitle="t('nodi.sottotitolo')"
  icon="server"
  >
+ <template #summary>
+ <SummaryStrip :items="riepilogoNodi" />
+ </template>
  <template #actions>
- <router-link :to="{ name: 'sanoid-syncoid' }" class="btn btn-secondary btn-sm">
-  {{ t('menu.sanoid') }}
- </router-link>
- <button class="btn btn-primary btn-sm" @click="openModal">
- {{ t('nodi.nuovo') }}
- </button>
- <button class="btn btn-secondary btn-sm" @click="loadNodes" :disabled="loading">
+ <button class="btn btn-sm btn-icon" @click="loadNodes" :disabled="loading" :title="loading ? t('comune.aggiornoInCorso') : t('comune.aggiorna')" :aria-label="t('comune.aggiorna')">
  <Icon name="refresh" :size="14" :class="{ spin: loading }" />
- {{ loading ? t('comune.aggiornoInCorso') : t('comune.aggiorna') }}
+ </button>
+ <button class="btn btn-primary btn-sm" @click="openModal">
+ <Icon name="plus" :size="14" />{{ t('nodi.nuovo') }}
  </button>
  </template>
  </PageHeader>
 
- <div class="card">
  <div class="table-container">
  <table class="data-table">
  <thead>
  <tr>
  <th>{{ t('comune.nome') }}</th>
- <th>Hostname</th>
  <th>{{ t('comune.stato') }}</th>
- <th>CPU</th>
+ <th class="num">CPU</th>
  <th>RAM</th>
  <th>Storage</th>
- <th>VM</th>
- <th>{{ t('nodi.temp') }}</th>
+ <th class="num">VM</th>
+ <th v-if="mostraTemp" class="num">{{ t('nodi.temp') }}</th>
  <th>{{ t('nodi.vers') }}</th>
  <th>Sanoid</th>
- <th>{{ t('comune.azioni') }}</th>
+ <th class="actions">{{ t('comune.azioni') }}</th>
  </tr>
  </thead>
  <tbody>
  <tr v-for="node in nodes" :key="node.id">
- <td><strong>{{ node.name }}</strong></td>
- <td>{{ node.hostname }}</td>
  <td>
- <span class="badge" :class="node.is_online ? 'badge-success' : 'badge-danger'">
- <span class="status-dot"></span>
- {{ node.is_online ? t('comune.inLinea') : t('comune.nonInLineaStato') }}
+ <button type="button" class="nodo-nome" @click="showNodeDetails(node)" :title="t('comune.dettagli')">{{ node.name }}</button>
+ <span class="text-mono text-muted nodo-host">{{ node.hostname }}</span>
+ </td>
+ <td>
+ <StatusPill :label="node.is_online ? t('comune.inLinea') : t('comune.nonInLineaStato')" :tone="node.is_online ? 'success' : 'danger'" />
+ </td>
+ <td class="num">
+ <span v-if="node.cpu?.cores">{{ node.cpu.cores }}</span>
+ <span v-else class="text-muted">{{ t('comune.nd') }}</span>
+ </td>
+ <td>
+ <span v-if="node.memory?.total_gb" class="meter-cell" :title="t('nodi.usata', { q: formatSize((node.memory.used_gb || 0) * 1024 ** 3) })">
+ <span class="meter"><span :class="livello(node.memory.used_gb, node.memory.total_gb)" :style="{ width: perc(node.memory.used_gb, node.memory.total_gb) + '%' }" /></span>
+ {{ formatSize((node.memory.used_gb || 0) * 1024 ** 3) }} / {{ formatSize(node.memory.total_gb * 1024 ** 3) }}
  </span>
+ <span v-else class="text-muted">{{ t('comune.nd') }}</span>
  </td>
  <td>
- <span v-if="node.cpu?.cores">{{ t('nodi.core', { n: node.cpu.cores }) }}</span>
- <span v-else class="text-secondary">{{ t('comune.nd') }}</span>
- </td>
- <td>
- <div v-if="node.memory?.total_gb">
- <div>{{ formatSize(node.memory.total_gb * 1024 * 1024 * 1024) }}</div>
- <div class="text-sm text-secondary">
- {{ t('nodi.usata', { q: formatSize((node.memory.used_gb || 0) * 1024 * 1024 * 1024) }) }}
- </div>
- </div>
- <span v-else class="text-secondary">{{ t('comune.nd') }}</span>
- </td>
- <td>
- <div v-if="node.storage_total_gb && node.storage_total_gb > 0">
- <div>{{ formatSize(node.storage_total_gb * 1024 * 1024 * 1024) }}</div>
- <div class="text-sm text-secondary">
- {{ t('nodi.usato', { q: formatSize((node.storage_used_gb || 0) * 1024 * 1024 * 1024) }) }}
- </div>
- </div>
- <span v-else class="text-secondary">{{ t('comune.nd') }}</span>
- </td>
- <td>
- <router-link :to="'/vms?search=' + node.name" class="no-underline hover:text-accent transition-colors" :title="t('nodi.vediVm')">
- <span v-if="node.vm_count !== undefined">
- {{ node.vm_count }} 
- <span v-if="node.running_vm_count && node.running_vm_count > 0" style="color: var(--accent-primary);">
- {{ t('nodi.accese', { n: node.running_vm_count }) }}
+ <span v-if="node.storage_total_gb && node.storage_total_gb > 0" class="meter-cell" :title="t('nodi.usato', { q: formatSize((node.storage_used_gb || 0) * 1024 ** 3) })">
+ <span class="meter"><span :class="livello(node.storage_used_gb, node.storage_total_gb)" :style="{ width: perc(node.storage_used_gb, node.storage_total_gb) + '%' }" /></span>
+ {{ formatSize((node.storage_used_gb || 0) * 1024 ** 3) }} / {{ formatSize(node.storage_total_gb * 1024 ** 3) }}
  </span>
- </span>
- <span v-else class="text-secondary">-</span>
+ <span v-else class="text-muted">{{ t('comune.nd') }}</span>
+ </td>
+ <td class="num">
+ <router-link v-if="node.vm_count !== undefined" :to="'/vms?search=' + node.name" class="nodo-vm" :title="t('nodi.vediVm') + (node.running_vm_count ? ' ' + t('nodi.accese', { n: node.running_vm_count }) : '')">
+ {{ node.running_vm_count || 0 }}/{{ node.vm_count }}
  </router-link>
+ <span v-else class="text-muted">—</span>
+ </td>
+ <td v-if="mostraTemp" class="num">
+ <span v-if="node.temperature_highest_c">{{ node.temperature_highest_c }}°C</span>
+ <span v-else class="text-muted">{{ t('comune.nd') }}</span>
  </td>
  <td>
- <span v-if="node.temperature_highest_c">
- {{ node.temperature_highest_c }}°C
+ <span v-if="node.proxmox_version" class="cell-ellipsis nodo-vers" :title="node.proxmox_version">{{ node.proxmox_version }}</span>
+ <span v-else class="text-muted">—</span>
+ </td>
+ <td>
+ <template v-if="node.node_type === 'pve'">
+ <span v-if="node.sanoid_installed" class="nodo-sanoid" :title="t('nodi.sanoidInstallato')">
+ ✓ {{ node.sanoid_version || 'OK' }}
+ <button class="btn btn-xs btn-icon" @click.stop="updateSanoid(node)" :title="t('nodi.aggiornaSanoid')" :aria-label="t('nodi.aggiornaSanoid')"><Icon name="arrow-up" :size="13" /></button>
  </span>
- <span v-else class="text-secondary">{{ t('comune.nd') }}</span>
+ <button v-else class="btn btn-xs" @click="installSanoid(node)" :title="t('nodi.installaSanoid')">{{ t('comune.installa') }}</button>
+ </template>
+ <span v-else class="text-muted">—</span>
  </td>
- <td>
- <span v-if="node.proxmox_version">{{ node.proxmox_version }}</span>
- <span v-else class="text-secondary">-</span>
- </td>
- <td>
- <div v-if="node.node_type === 'pve'">
- <span v-if="node.sanoid_installed" class="badge badge-success" :title="t('nodi.sanoidInstallato')">
- <Icon name="check-circle" :size="14" class="text-success" /> {{ node.sanoid_version || 'OK' }}
- <button class="btn-icon-sm" @click.stop="updateSanoid(node)" :title="t('nodi.aggiornaSanoid')">⬆️</button>
- </span>
- <button v-else class="btn btn-warning btn-xs" @click="installSanoid(node)" :title="t('nodi.installaSanoid')">{{ t('comune.installa') }}</button>
- </div>
- <span v-else class="text-secondary">-</span>
- </td>
- <td>
- <div class="btn-group">
- <button class="btn btn-secondary btn-sm" @click="showNodeDetails(node)" :title="t('comune.dettagli')">{{ t('nodi.info') }}</button>
- <button class="btn btn-secondary btn-sm" @click="testNode(node)" :title="t('nodi.provaConnessione')">{{ t('nodi.prova') }}</button>
- <button class="btn btn-primary btn-sm" @click="editNode(node)" :title="t('comune.modifica')">{{ t('comune.modifica') }}</button>
- <button class="btn btn-danger btn-sm" @click="deleteNode(node)" :title="t('comune.elimina')"><Icon name="trash" :size="14" /></button>
+ <td class="actions">
+ <div class="row-actions">
+ <button class="btn btn-sm btn-icon" @click="testNode(node)" :title="t('nodi.provaConnessione')" :aria-label="t('nodi.provaConnessione')"><Icon name="plug" :size="14" /></button>
+ <button class="btn btn-sm btn-icon" @click="editNode(node)" :title="t('comune.modifica')" :aria-label="t('comune.modifica')"><Icon name="pencil" :size="14" /></button>
+ <RowMenu :items="vociNodo(node)" />
  </div>
  </td>
  </tr>
@@ -117,7 +101,6 @@
  </tr>
  </tbody>
  </table>
- </div>
  </div>
 
  <!-- Host Details Modal -->
@@ -473,17 +456,48 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import nodesService, { type Node } from '../services/nodes';
 import PageHeader from '../components/ui/PageHeader.vue';
 import Icon from '../components/ui/Icon.vue';
+import SummaryStrip, { type SummaryItem } from '../components/ui/SummaryStrip.vue';
+import RowMenu, { type RowMenuItem } from '../components/ui/RowMenu.vue';
+import StatusPill from '../components/ui/StatusPill.vue';
 import { confirmDelete } from '../stores/confirm';
 import { useToast, errorMessage } from '../stores/toast';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
 const nodes = ref<Node[]>([]);
+
+// Riepilogo in una riga e righe compatte (Riccardo, 10/12/2026).
+const riepilogoNodi = computed<SummaryItem[]>(() => {
+ const inLinea = nodes.value.filter(n => n.is_online).length;
+ const fuori = nodes.value.length - inLinea;
+ return [
+ { label: t('nodi.titolo'), value: nodes.value.length },
+ { label: t('comune.inLinea'), value: inLinea, tone: 'ok' },
+ { label: t('comune.nonInLineaStato'), value: fuori, tone: fuori > 0 ? 'err' : '' },
+ ];
+});
+// La colonna della temperatura compare solo se almeno un nodo la legge.
+const mostraTemp = computed(() => nodes.value.some(n => n.temperature_highest_c));
+function perc(usato?: number | null, totale?: number | null): number {
+ if (!totale) return 0;
+ return Math.min(100, Math.max(0, ((usato || 0) / totale) * 100));
+}
+function livello(usato?: number | null, totale?: number | null): string {
+ const p = perc(usato, totale);
+ return p >= 90 ? 'alto' : p >= 80 ? 'medio' : '';
+}
+function vociNodo(node: Node): RowMenuItem[] {
+ return [
+ { label: t('comune.dettagli'), icon: 'info', action: () => showNodeDetails(node) },
+ { separator: true },
+ { label: t('comune.elimina'), icon: 'trash', danger: true, action: () => deleteNode(node) },
+ ];
+}
 const loading = ref(false);
 const refreshing = ref(false);
 const showModal = ref(false);
@@ -834,8 +848,13 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
 
 <style scoped>
 .text-secondary { color: var(--text-secondary); }
-.text-sm { font-size: 0.85em; }
-.empty-state-cell { text-align: center; padding: 30px; color: var(--text-secondary); }
+.nodo-nome { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--color-text-primary); cursor: pointer; }
+.nodo-nome:hover { color: var(--color-primary); text-decoration: underline; }
+.nodo-host { margin-left: 8px; }
+.nodo-vm { color: var(--color-text-primary); text-decoration: none; font-variant-numeric: tabular-nums; }
+.nodo-vm:hover { color: var(--color-primary); text-decoration: underline; }
+.nodo-vers { max-width: 220px; }
+.nodo-sanoid { display: inline-flex; align-items: center; gap: 4px; color: var(--color-success-fg); }
 .spinner-sm {
  display: inline-block;
  width: 12px; height: 12px;
@@ -856,28 +875,28 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
 /* Modal Styles */
 .modal-overlay {
  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
- background: rgba(0,0,0,0.5);
+ background: var(--velo);
  display: flex; align-items: center; justify-content: center;
  z-index: 1000;
 }
 .modal-content {
  background: var(--bg-surface);
- padding: 24px;
+ padding: 16px;
  border-radius: 8px;
  width: 500px;
  max-width: 90%;
- box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+ box-shadow: var(--shadow-sm);
 }
 .modal-header {
  display: flex; justify-content: space-between; align-items: center;
- margin-bottom: 20px;
+ margin-bottom: 14px;
 }
 .close-btn { background: none; border: none; font-size: 24px; color: var(--text-secondary); cursor: pointer; }
 .form-group { margin-bottom: 16px; }
 .form-group label { display: block; margin-bottom: 6px; color: var(--text-secondary); font-size: 0.9em; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .modal-footer {
- display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;
+ display: flex; justify-content: flex-end; gap: 12px; margin-top: 16px;
 }
 .btn-icon-sm {
  background: none; border: none; cursor: pointer; font-size: 0.9em; padding: 0 4px; opacity: 0.7;
@@ -919,15 +938,15 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
  border-bottom: 1px solid var(--border-color);
  padding-bottom: 8px;
 }
-.kpi-row { display: flex; gap: 24px; margin-bottom: 12px; }
+.kpi-row { display: flex; gap: 16px; margin-bottom: 12px; }
 .kpi { display: flex; flex-direction: column; }
 .kpi .val { font-size: 1.5rem; font-weight: bold; color: var(--color-text-primary); }
-.kpi .lbl { font-size: 0.75rem; color: var(--text-secondary); }
+.kpi .lbl { font-size: var(--t-small); color: var(--text-secondary); }
 
 .list-info { font-size: 0.9rem; color: var(--text-primary); }
 
 .progress-bar-container {
- height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin-bottom: 8px;
+ height: 8px; background: var(--color-bg-element); border-radius: 4px; overflow: hidden; margin-bottom: 8px;
 }
 .progress-bar { height: 100%; background: var(--success); transition: width 0.3s; }
 
@@ -936,7 +955,7 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
 .text-danger { color: var(--failure); }
 
 .simple-table { width: 100%; font-size: 0.9rem; }
-.simple-table td { padding: 4px 0; border-bottom: 1px solid var(--border-color); }
+.simple-table td { padding: 4px 10px; border-bottom: 1px solid var(--border-color); }
 .simple-table td:first-child { color: var(--text-secondary); width: 40%; }
 
 .pool-item { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--border-color); }
@@ -962,14 +981,14 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
  justify-content: space-between;
  align-items: center;
  padding: 10px 14px;
- background: rgba(234, 179, 8, 0.1);
+ background: var(--color-warning-dim);
  border-bottom: 1px solid var(--border-color);
 }
 
 .bridge-name {
  font-weight: 600;
  font-family: var(--font-mono);
- color: #fbbf24;
+ color: var(--color-warning-fg);
 }
 
 .bridge-cidr {
@@ -983,12 +1002,12 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
  align-items: center;
  gap: 8px;
  flex-wrap: wrap;
- background: rgba(0, 0, 0, 0.2);
+ background: var(--color-bg-element);
  border-bottom: 1px solid var(--border-color);
 }
 
 .bridge-ports-label {
- font-size: 0.75rem;
+ font-size: var(--t-small);
  color: var(--text-secondary);
  text-transform: uppercase;
 }
@@ -1010,25 +1029,25 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
  display: inline-flex;
  align-items: center;
  gap: 4px;
- font-size: 0.75rem;
+ font-size: var(--t-small);
  font-family: var(--font-mono);
  padding: 2px 8px;
- background: rgba(96, 165, 250, 0.1);
- border: 1px solid rgba(96, 165, 250, 0.3);
+ background: var(--color-info-dim);
+ border: 1px solid var(--color-info);
  border-radius: 4px;
- color: #60a5fa;
+ color: var(--color-info-fg);
 }
 
 .bridge-port-chip.bond {
- background: rgba(96, 165, 250, 0.2);
- color: #60a5fa;
+ background: var(--color-info-dim);
+ color: var(--color-info-fg);
 }
 
 .bond-mode-badge {
- font-size: 0.65rem;
+ font-size: var(--t-small);
  padding: 1px 4px;
- background: rgba(16, 185, 129, 0.2);
- color: #34d399;
+ background: var(--color-success-dim);
+ color: var(--color-success-fg);
  border-radius: 3px;
  font-weight: 600;
  text-transform: uppercase;
@@ -1043,17 +1062,17 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
 
 .slaves-arrow {
  color: var(--text-tertiary);
- font-size: 0.8rem;
+ font-size: var(--t-small);
 }
 
 .slave-nic {
- font-size: 0.7rem;
+ font-size: var(--t-small);
  font-family: var(--font-mono);
  padding: 1px 6px;
- background: rgba(139, 92, 246, 0.1);
- border: 1px solid rgba(139, 92, 246, 0.3);
+ background: var(--color-bg-element);
+ border: 1px solid var(--color-border);
  border-radius: 3px;
- color: #a78bfa;
+ color: var(--color-text-secondary);
 }
 
 .topology-guests {
@@ -1071,7 +1090,7 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
  background: var(--bg-body);
  border: 1px solid var(--border-color);
  border-radius: 4px;
- font-size: 0.8rem;
+ font-size: var(--t-small);
 }
 
 .topology-guest-item:hover {
@@ -1089,7 +1108,7 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
 }
 
 .guest-id {
- font-size: 0.7rem;
+ font-size: var(--t-small);
  color: var(--text-secondary);
 }
 
@@ -1097,12 +1116,12 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
  padding: 12px;
  text-align: center;
  color: var(--text-tertiary);
- font-size: 0.8rem;
+ font-size: var(--t-small);
 }
 
 .badge-purple {
- background: rgba(139, 92, 246, 0.2);
- color: #a78bfa;
+ background: var(--color-bg-element);
+ color: var(--color-text-secondary);
  padding: 2px 6px;
  border-radius: 4px;
 }
@@ -1110,6 +1129,6 @@ const getGuestVlanOnBridge = (guest: any, bridgeName: string): string | null => 
 .mt-3 { margin-top: 12px; }
 .mt-2 { margin-top: 8px; }
 .ml-2 { margin-left: 8px; }
-.text-xs { font-size: 0.75rem; }
+.text-xs { font-size: var(--t-small); }
 
 </style>

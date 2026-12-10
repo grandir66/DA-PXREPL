@@ -220,7 +220,7 @@ function parseIntOrNull(s: string): number | null {
 }
 .vm-reg-help {
   margin: var(--space-1) 0 0;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 .vm-reg-grid {
@@ -247,12 +247,12 @@ function parseIntOrNull(s: string): number | null {
   grid-column: 1 / -1;
 }
 .field label {
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   font-weight: 600;
   color: var(--color-text-secondary);
 }
 .field small {
-  font-size: 0.72rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 .checkbox-row {
@@ -268,7 +268,7 @@ code {
   background: var(--color-bg-element);
   padding: 1px 4px;
   border-radius: 3px;
-  font-size: 0.78em;
+  font-size: var(--t-small);
 }
 
 @media (max-width: 720px) {

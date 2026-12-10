@@ -38,7 +38,7 @@ function close() {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--velo);
   backdrop-filter: blur(4px);
   display: flex;
   justify-content: center;
@@ -51,7 +51,7 @@ function close() {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  box-shadow: var(--shadow-lg);
   width: 90%;
   max-height: 90vh;
   display: flex;

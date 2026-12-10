@@ -198,8 +198,8 @@ function statusIcon(status: string) {
   margin-bottom: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--color-bg-element);
+  border: 1px solid var(--color-border);
   font-size: 0.82rem;
 }
 .frfc-head {
@@ -209,9 +209,9 @@ function statusIcon(status: string) {
   gap: 12px;
   flex-wrap: wrap;
   margin-bottom: 6px;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
 }
-.frfc-summary { font-size: 0.75rem; }
+.frfc-summary { font-size: var(--t-small); }
 .frfc-parent {
   display: flex;
   align-items: baseline;
@@ -219,24 +219,24 @@ function statusIcon(status: string) {
   margin: 0 0 8px;
   padding: 6px 8px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--color-bg-element);
+  border: 1px solid var(--color-border);
 }
 .frfc-parent--group {
   margin-bottom: 4px;
 }
 .frfc-parent-label {
-  font-size: 0.68rem;
+  font-size: var(--t-small);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.55;
   flex-shrink: 0;
 }
 .frfc-parent-path {
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   font-weight: 600;
   word-break: break-all;
-  color: #7ec8e3;
+  color: var(--color-info-fg);
 }
 .frfc-group {
   margin-bottom: 10px;
@@ -246,7 +246,7 @@ function statusIcon(status: string) {
 }
 .frfc-current {
   margin: 0 0 8px;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
 }
 .frfc-list {
   list-style: none;
@@ -255,7 +255,7 @@ function statusIcon(status: string) {
   max-height: 360px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  scrollbar-color: var(--color-border-hover) transparent;
 }
 .frfc-list::-webkit-scrollbar {
   width: 6px;
@@ -265,7 +265,7 @@ function statusIcon(status: string) {
   background: transparent;
 }
 .frfc-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--color-bg-element);
   border-radius: 4px;
 }
 .frfc-list::-webkit-scrollbar-corner {
@@ -278,13 +278,13 @@ function statusIcon(status: string) {
   display: flex;
   gap: 8px;
   padding: 5px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--color-border);
 }
 .frfc-item:last-child { border-bottom: none; }
 .frfc-item--done { opacity: 0.72; }
 .frfc-item--skipped { opacity: 0.8; }
 .frfc-item--in_progress {
-  background: rgba(240, 173, 78, 0.08);
+  background: var(--color-warning-dim);
   margin: 0 -6px;
   padding: 5px 6px;
   border-radius: 6px;
@@ -294,14 +294,14 @@ function statusIcon(status: string) {
   width: 16px;
   flex-shrink: 0;
   text-align: center;
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   line-height: 1.4;
 }
-.frfc-item--done .frfc-icon { color: #28a745; }
-.frfc-item--skipped .frfc-icon { color: #5bc0de; }
-.frfc-item--in_progress .frfc-icon { color: #f0ad4e; }
-.frfc-item--pending .frfc-icon { color: rgba(255, 255, 255, 0.35); }
-.frfc-item--catalogued .frfc-icon { color: rgba(255, 255, 255, 0.45); }
+.frfc-item--done .frfc-icon { color: var(--color-success-fg); }
+.frfc-item--skipped .frfc-icon { color: var(--color-info-fg); }
+.frfc-item--in_progress .frfc-icon { color: var(--color-warning-fg); }
+.frfc-item--pending .frfc-icon { color: var(--color-text-tertiary); }
+.frfc-item--catalogued .frfc-icon { color: var(--color-text-secondary); }
 .frfc-body { flex: 1; min-width: 0; }
 .frfc-row {
   display: flex;
@@ -311,37 +311,37 @@ function statusIcon(status: string) {
 }
 .frfc-name {
   font-weight: 500;
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   word-break: break-word;
 }
 .frfc-path {
   display: block;
   margin-top: 2px;
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   word-break: break-all;
   opacity: 0.75;
 }
 .frfc-size {
-  font-size: 0.72rem;
+  font-size: var(--t-small);
   white-space: nowrap;
 }
 .frfc-bar {
   height: 4px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--color-bg-element);
   border-radius: 3px;
   overflow: hidden;
   margin-top: 4px;
 }
 .frfc-bar-fill {
   height: 100%;
-  background: #f0ad4e;
+  background: var(--color-warning);
   transition: width 0.4s ease;
 }
 .frfc-progress {
   display: block;
   margin-top: 2px;
-  font-size: 0.72rem;
+  font-size: var(--t-small);
 }
 .muted { opacity: 0.7; }
 </style>

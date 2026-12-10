@@ -354,8 +354,8 @@ onUnmounted(() => {
 }
 
 .warning-box {
- background: rgba(255, 193, 7, 0.1);
- border: 1px solid rgba(255, 193, 7, 0.3);
+ background: var(--color-warning-dim);
+ border: 1px solid var(--color-warning-fg);
  border-radius: 4px;
  padding: 1rem;
  margin-bottom: 1.5rem;
@@ -389,8 +389,8 @@ onUnmounted(() => {
 .error-message {
  margin-top: 1rem;
  padding: 1rem;
- background: rgba(220, 53, 69, 0.1);
- border: 1px solid rgba(220, 53, 69, 0.3);
+ background: var(--color-danger-dim);
+ border: 1px solid var(--color-danger-fg);
  border-radius: 4px;
  color: var(--color-error);
 }
@@ -431,22 +431,22 @@ onUnmounted(() => {
 }
 
 .badge-success {
- background: rgba(40, 167, 69, 0.2);
+ background: var(--color-success-dim);
  color: var(--color-success);
 }
 
 .badge-secondary {
- background: rgba(108, 117, 125, 0.2);
+ background: var(--color-bg-element);
  color: var(--text-secondary);
 }
 
 .badge-warning {
- background: rgba(255, 193, 7, 0.2);
- color: #ffc107;
+ background: var(--color-warning-dim);
+ color: var(--color-warning-fg);
 }
 
 .badge-danger {
- background: rgba(220, 53, 69, 0.2);
+ background: var(--color-danger-dim);
  color: var(--color-error);
 }
 </style>

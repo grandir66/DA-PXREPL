@@ -519,7 +519,7 @@ async function executeRestore() {
   gap: 0.75rem;
   width: 100%;
   padding: 0.75rem 1rem;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--color-bg-element);
   border: none;
   border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.06));
   color: inherit;
@@ -530,7 +530,7 @@ async function executeRestore() {
 }
 
 .vm-group-head:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--color-bg-element);
 }
 
 .vm-group.expanded .vm-group-head {
@@ -565,7 +565,7 @@ async function executeRestore() {
 }
 
 .vm-group-meta {
-  font-size: 0.8rem;
+  font-size: var(--t-small);
   color: var(--text-secondary, #9ca3af);
   margin-top: 0.15rem;
 }
@@ -605,7 +605,7 @@ async function executeRestore() {
 }
 
 .date-chain-item.latest {
-  background: rgba(34, 197, 94, 0.06);
+  background: var(--color-success-dim);
 }
 
 .date-chain-when {
@@ -626,7 +626,7 @@ async function executeRestore() {
 }
 
 .badge-xs {
-  font-size: 0.65rem;
+  font-size: var(--t-small);
   padding: 0.1rem 0.35rem;
 }
 

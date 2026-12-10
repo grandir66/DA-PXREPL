@@ -457,7 +457,7 @@ onMounted(tutto)
 .ps-barra-testo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; color: var(--color-text-primary); text-shadow: 0 0 4px var(--color-bg-body), 0 0 2px var(--color-bg-body); }
 .ps-numeri { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
 .ps-numeri > div { display: flex; flex-direction: column; gap: 2px; }
-.ps-etichetta { font-size: 0.75rem; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+.ps-etichetta { font-size: var(--t-small); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
 .ps-valore { font-size: 1.5rem; font-weight: 600; }
 .ps-valore-p { font-size: 0.95rem; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .ps-storico { margin-top: var(--space-5); border-top: 1px solid var(--color-border); padding-top: var(--space-4); }
@@ -471,23 +471,23 @@ onMounted(tutto)
 .ps-g-totale { stroke: var(--color-text-secondary); stroke-width: 1; stroke-dasharray: 8 6; vector-effect: non-scaling-stroke; }
 .ps-g-usato { fill: none; stroke: var(--color-text-primary); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .ps-g-dedup { fill: none; stroke: var(--color-text-secondary); stroke-width: 1.5; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
-.ps-legenda { display: flex; gap: var(--space-4); flex-wrap: wrap; font-size: 0.8rem; margin-top: var(--space-2); }
+.ps-legenda { display: flex; gap: var(--space-4); flex-wrap: wrap; font-size: var(--t-small); margin-top: var(--space-2); }
 .ps-l { display: inline-block; width: 26px; height: 0; vertical-align: middle; border-top: 3px solid var(--color-text-primary); }
 .ps-l-totale { border-top: 1px dashed var(--color-text-secondary); }
 .ps-l-dedup { border-top: 2px dotted var(--color-text-secondary); }
 .ps-riepilogo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-3); }
 .ps-casella { text-align: left; background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); color: var(--color-text-primary); cursor: pointer; display: flex; flex-direction: column; gap: var(--space-2); }
 .ps-casella.attivo { border-color: var(--color-text-primary); border-width: 2px; }
-.ps-casella-titolo { font-size: 0.8rem; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+.ps-casella-titolo { font-size: var(--t-small); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
 .ps-conteggi { display: flex; flex-direction: column; gap: 2px; }
 .ps-conteggi > span { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 1.05rem; }
-.ps-conteggi small { font-weight: 400; font-size: 0.8rem; color: var(--color-text-secondary); }
+.ps-conteggi small { font-weight: 400; font-size: var(--t-small); color: var(--color-text-secondary); }
 .ps-conteggi > span.zero { font-weight: 400; color: var(--color-text-tertiary); }
-.ps-nota { margin: calc(-1 * var(--space-2)) 0 0; font-size: 0.8rem; }
+.ps-nota { margin: calc(-1 * var(--space-2)) 0 0; font-size: var(--t-small); }
 .ps-tutto { display: flex; align-items: center; gap: 6px; }
 .ps-apribile { cursor: pointer; }
 .ps-stato-testo { margin: 0 0 var(--space-2); font-weight: 600; }
-.ps-log { margin: 0; padding: var(--space-3); background: var(--color-bg-body); border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: 0.8rem; white-space: pre-wrap; max-height: 320px; overflow: auto; }
+.ps-log { margin: 0; padding: var(--space-3); background: var(--color-bg-body); border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: var(--t-small); white-space: pre-wrap; max-height: 320px; overflow: auto; }
 .ps-pagine { justify-content: flex-end; margin-top: var(--space-3); }
 @media (max-width: 1100px) { .ps-riepilogo { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ps-numeri { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

@@ -21,7 +21,7 @@ import {
   MemoryStick, Layers, Zap, Save, Key, Mail, Send, Clipboard, History, GitBranch, Share2,
   Link, Plug, Eraser, Tag, Waypoints, Boxes,
   Wrench, Camera, Square as SquareIcon, BarChart3, Lightbulb, Hand, ScrollText,
-  AlarmClock, SkipForward, CalendarDays, CalendarRange,
+  AlarmClock, SkipForward, CalendarDays, CalendarRange, Ellipsis, PowerOff, FlaskConical,
 } from 'lucide-vue-next'
 
 // Mappa nome-kebab → componente lucide. Backend a icone lucide con API invariata
@@ -58,6 +58,7 @@ const MAP: Record<string, Component> = {
   lightbulb: Lightbulb, hand: Hand, 'scroll-text': ScrollText,
   'alarm-clock': AlarmClock, 'skip-forward': SkipForward,
   'calendar-days': CalendarDays, 'calendar-range': CalendarRange,
+  more: Ellipsis, 'power-off': PowerOff, test: FlaskConical,
 }
 
 const props = withDefaults(

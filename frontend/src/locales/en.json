@@ -79,7 +79,8 @@
     "prova": "Test",
     "esegui": "Run",
     "spegni": "Off",
-    "accendi": "On"
+    "accendi": "On",
+    "altreAzioni": "More actions"
   },
   "menu": {
     "operativo": "Operations",
@@ -285,7 +286,7 @@
   "repliche": {
     "titolo": "Replication & backup",
     "sottotitolo": "ZFS replication (Syncoid), native PVE replication, and replication through PBS when the storage is not ZFS. Protection backups to PBS are under {link}.",
-    "nuovoJob": "+ New job",
+    "nuovoJob": "New job",
     "zfs": "ZFS replication (Syncoid)",
     "zfsSotto": "ZFS send/receive between two PVE nodes",
     "pveNativa": "Native Proxmox replication",
@@ -642,7 +643,7 @@
     "snapProxmox": "Proxmox snapshots",
     "snapSanoid": "Sanoid configuration",
     "snapStandard": "Standard Proxmox VE snapshots (RAM optional)",
-    "snapCrea": "+ Create snapshot",
+    "snapCrea": "Create snapshot",
     "snapNuovo": "New Proxmox snapshot",
     "snapNome": "Snapshot name",
     "snapRam": "Include RAM",
@@ -848,7 +849,10 @@
     "errSnapshot": "Snapshot failed",
     "confRipristino": "Start the restore?",
     "ripristinoAvviato": "Restore started",
-    "errRipristino": "Restore failed"
+    "errRipristino": "Restore failed",
+    "raggruppa": "By node",
+    "raggruppaAiuto": "Group machines by node",
+    "gruppoRiga": "{n} machines, {accese} running"
   },
   "syslog": {
     "titolo": "Remote syslog",
@@ -975,7 +979,7 @@
   },
   "utenti": {
     "titolo": "Users",
-    "nuovoBtn": "+ New user",
+    "nuovoBtn": "New user",
     "auth": "Auth",
     "nuovo": "New user",
     "nomeCompleto": "Full name",
@@ -1152,7 +1156,7 @@
     "serveNodi": "To create the job: pick the source and destination nodes.",
     "serveVm": "To create the job: pick the VM.",
     "sottotitolo": "Move and copy VMs between nodes",
-    "nuovaBtn": "+ New migration",
+    "nuovaBtn": "New migration",
     "percorso": "Source → Destination",
     "pianificazione": "Schedule",
     "esegui": "Run",
@@ -1188,7 +1192,7 @@
   },
   "snapVm": {
     "sottotitolo": "Scheduled native Proxmox snapshots with retention (label and number of copies). Several VMs per job, also selected by tag or node. Does not interfere with Sanoid/Syncoid.",
-    "nuovo": "+ New job",
+    "nuovo": "New job",
     "totali": "Total jobs",
     "inCorso": "Running",
     "falliti": "Failed or partial",
@@ -1375,12 +1379,12 @@
     "inCorso": "Running",
     "falliti": "Failed (last run)",
     "vs": "Backup or replication?",
-    "nuovo": "+ New PBS backup",
+    "nuovo": "New PBS backup",
     "inventario": "Inventory and restore",
     "smtp": "Set up SMTP notifications",
     "apri": "Open",
     "jobNota": "VM backup jobs to PBS (no automatic restore).",
-    "nuovoJob": "+ New job",
+    "nuovoJob": "New job",
     "logNota": "PBS backup, restore and replication logs (last 50).",
     "logCarico": "Loading logs…",
     "logNessuno": "No recent PBS logs.",
@@ -1444,7 +1448,7 @@
     "nNever": "No notifications, excluded from the summary",
     "oggetto": "Email subject",
     "creazione": "Creating…",
-    "crea": "+ Create job",
+    "crea": "Create job",
     "configurati": "Configured jobs",
     "colConserva": "Retention",
     "ultima": "Last run",
@@ -1788,7 +1792,8 @@
     "confAggiungiNodo": "Add {ip} to the cluster?",
     "confTogli": "DANGER: remove {nome} from the cluster? The node must be OFFLINE.",
     "confTogli2": "Are you really sure? This can break quorum.",
-    "confPulisci": "Clean up references to {nome}?"
+    "confPulisci": "Clean up references to {nome}?",
+    "punteggioCol": "Score"
   },
   "esiti": {
     "titolo": "Job results to Domarc",

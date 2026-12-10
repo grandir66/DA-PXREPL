@@ -203,16 +203,16 @@ defineExpose({ loadJobs })
 }
 .loading-state, .empty-state { padding: 2rem; text-align: center; color: var(--color-text-secondary); }
 .job-id { font-weight: 600; }
-.vm-info { font-size: 0.8rem; color: var(--color-text-secondary); }
+.vm-info { font-size: var(--t-small); color: var(--color-text-secondary); }
 .status-badge {
-  padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+  padding: 2px 8px; border-radius: 999px; font-size: var(--t-small); font-weight: 600;
 }
-.status-ok { background: rgba(34, 197, 94, 0.15); color: var(--color-success-fg); }
-.status-error { background: rgba(239, 68, 68, 0.15); color: var(--color-danger-fg); }
+.status-ok { background: var(--color-success-dim); color: var(--color-success-fg); }
+.status-error { background: var(--color-danger-dim); color: var(--color-danger-fg); }
 .status-disabled { background: var(--color-bg-element); color: var(--color-text-secondary); }
-.error-text { font-size: 0.72rem; color: var(--color-danger-fg); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.next-sync { font-size: 0.75rem; color: var(--color-text-secondary); }
-.dapx-job-list { margin: 4px 0 0; padding-left: 1rem; font-size: 0.75rem; color: var(--color-text-secondary); }
+.error-text { font-size: var(--t-small); color: var(--color-danger-fg); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-sync { font-size: var(--t-small); color: var(--color-text-secondary); }
+.dapx-job-list { margin: 4px 0 0; padding-left: 1rem; font-size: var(--t-small); color: var(--color-text-secondary); }
 .actions-cell { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .btn-icon { background: none; border: none; cursor: pointer; color: var(--color-danger-fg); }
 .import-note { font-size: 0.82rem; max-width: 720px; }

@@ -71,5 +71,5 @@ const updatePassword = async () => {
 .mt-4 { margin-top: 16px; }
 .form-group { margin-bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
 .form-input { padding: 8px; border-radius: 4px; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); width: 100%; max-width: 400px; }
-.card-section { padding: 16px; background: rgba(255,255,255,0.05); border-radius: 8px; }
+.card-section { padding: 16px; background: var(--color-bg-element); border-radius: 8px; }
 </style>

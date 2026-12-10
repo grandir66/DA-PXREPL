@@ -263,21 +263,21 @@ watch(() => [props.visible, props.jobId], ([v]) => { if (v) carica() }, { immedi
 .cd-intro { margin: 0 0 0.75rem; color: var(--color-text-secondary); }
 .cd-intro strong { color: var(--color-text-primary, inherit); }
 .cd-tabella { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-.cd-tabella th, .cd-tabella td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border-color); text-align: left; }
+.cd-tabella th, .cd-tabella td { padding: 4px 10px; border-bottom: 1px solid var(--border-color); text-align: left; }
 .cd-num { text-align: right !important; }
-.cd-mono { font-family: var(--font-mono); font-size: 0.8rem; }
+.cd-mono { font-family: var(--font-mono); font-size: var(--t-small); }
 .cd-azioni { text-align: right !important; white-space: nowrap; }
 .cd-parziale, .cd-avviso { font-weight: 600; }
 .cd-vuoto, .cd-errore { padding: 1.5rem; text-align: center; color: var(--color-text-secondary); }
 .cd-prova { margin-top: 1rem; padding: 0.9rem; border: 1px solid var(--border-color); border-radius: 6px; }
 .cd-prova h4 { margin: 0 0 0.6rem; font-size: 0.95rem; }
 .cd-campi { display: flex; flex-wrap: wrap; gap: 0.9rem; align-items: flex-end; }
-.cd-campi label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; }
+.cd-campi label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--t-small); }
 .cd-campi .cd-casella { flex-direction: row; align-items: center; gap: 0.4rem; padding-bottom: 0.4rem; }
-.cd-nota { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--color-text-secondary); }
+.cd-nota { margin: 0.6rem 0 0; font-size: var(--t-small); color: var(--color-text-secondary); }
 .cd-bottoni { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.7rem; }
-.cd-perde { margin: 0.4rem 0 0.6rem 1.1rem; padding: 0; font-size: 0.8rem; word-break: break-all; }
-.cd-conferma { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; max-width: 16rem; }
+.cd-perde { margin: 0.4rem 0 0.6rem 1.1rem; padding: 0; font-size: var(--t-small); word-break: break-all; }
+.cd-conferma { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--t-small); max-width: 16rem; }
 .cd-azioni .btn + .btn { margin-left: 0.35rem; }
 .cd-altri { margin-top: 1rem; font-size: 0.82rem; color: var(--color-text-secondary); }
 .cd-altri ul { margin: 0.4rem 0 0 1.1rem; padding: 0; }

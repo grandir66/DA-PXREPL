@@ -75,7 +75,7 @@ function shortPath(path: string) {
 .frpm-head {
   margin: 0 0 4px;
   opacity: 0.75;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
 }
 .frpm-list {
   list-style: none;
@@ -95,17 +95,17 @@ function shortPath(path: string) {
 }
 .frpm-row code,
 .frpm-head code {
-  font-size: 0.8em;
+  font-size: var(--t-small);
   word-break: break-all;
 }
 .frpm-empty,
 .frpm-more {
   margin: 0;
   opacity: 0.6;
-  font-size: 0.78rem;
+  font-size: var(--t-small);
 }
 .frpm-compact {
-  font-size: 0.78rem;
+  font-size: var(--t-small);
 }
 .frpm-compact .frpm-row {
   gap: 4px;

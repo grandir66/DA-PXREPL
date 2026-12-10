@@ -4,6 +4,10 @@ import { cronToHuman } from '../utils/cronHuman'
 import axios from 'axios'
 import { onMounted, onUnmounted, ref } from 'vue'
 import Icon from '../components/ui/Icon.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
+import SummaryStrip from '../components/ui/SummaryStrip.vue'
+import RowMenu from '../components/ui/RowMenu.vue'
+import StatusPill, { type StatusTone } from '../components/ui/StatusPill.vue'
 import VmSnapshotBrowserModal from '../components/vm-snapshot/VmSnapshotBrowserModal.vue'
 import VmSnapshotJobModal from '../components/vm-snapshot/VmSnapshotJobModal.vue'
 import VmSnapshotLogModal from '../components/vm-snapshot/VmSnapshotLogModal.vue'
@@ -49,6 +53,10 @@ function resolvedVmCount(job: VmSnapshotJob) {
   const results = job.run_state?.results
   if (results?.length) return results.length
   return job.targets.length || null
+}
+
+const toneStato: Record<string, StatusTone> = {
+  'vs-running': 'info', 'vs-success': 'success', 'vs-partial': 'warning', 'vs-failed': 'danger', 'vs-idle': 'neutral',
 }
 
 function statusBadge(job: VmSnapshotJob): { label: string; cls: string } {
@@ -137,29 +145,23 @@ onUnmounted(() => {
 
 <template>
   <div class="vs-view">
-    <header class="vs-head">
+    <PageHeader :title="t('menu.snapshotVm')" :subtitle="t('snapVm.sottotitolo')" icon="camera">
+      <template #summary>
+        <SummaryStrip :items="[
+          { label: t('snapVm.totali'), value: stats.total },
+          { label: t('comune.attivi'), value: stats.active },
+          { label: t('snapVm.inCorso'), value: stats.running },
+          { label: t('snapVm.falliti'), value: stats.failed, tone: stats.failed > 0 ? 'err' : '' },
+        ]" />
+      </template>
+      <template #actions>
+        <button class="btn btn-sm btn-icon" :disabled="loading" @click="refresh()" :title="t('comune.aggiorna')" :aria-label="t('comune.aggiorna')"><Icon name="refresh" :size="14" :class="{ spin: loading }" /></button>
+        <button class="btn btn-primary btn-sm" @click="openNewJob"><Icon name="plus" :size="14" />{{ t('snapVm.nuovo') }}</button>
+      </template>
+    </PageHeader>
+
+    <div class="table-container">
       <div>
-        <h1>{{ t('menu.snapshotVm') }}</h1>
-        <p class="vs-sub">
-          {{ t('snapVm.sottotitolo') }}
-        </p>
-      </div>
-      <button class="btn btn-primary" @click="openNewJob">{{ t('snapVm.nuovo') }}</button>
-    </header>
-
-    <section class="vs-stats">
-      <div class="vs-stat"><span class="vs-stat-label">{{ t('snapVm.totali') }}</span><span class="vs-stat-val">{{ stats.total }}</span></div>
-      <div class="vs-stat"><span class="vs-stat-label">{{ t('comune.attivi') }}</span><span class="vs-stat-val text-success">{{ stats.active }}</span></div>
-      <div class="vs-stat"><span class="vs-stat-label">{{ t('snapVm.inCorso') }}</span><span class="vs-stat-val text-warning">{{ stats.running }}</span></div>
-      <div class="vs-stat"><span class="vs-stat-label">{{ t('snapVm.falliti') }}</span><span class="vs-stat-val text-danger">{{ stats.failed }}</span></div>
-    </section>
-
-    <div class="card">
-      <div class="card-header">
-        <h3>{{ t('snapVm.configurati') }}</h3>
-        <button class="btn btn-sm btn-secondary" :disabled="loading" @click="refresh()">{{ t('comune.aggiorna') }}</button>
-      </div>
-      <div class="card-body p-0">
         <p v-if="runError" class="p-3 text-danger">{{ runError }}</p>
         <table v-if="jobs.length" class="data-table">
           <thead>
@@ -182,7 +184,7 @@ onUnmounted(() => {
                     class="btn btn-sm vs-expander"
                     :title="expandedJob === job.id ? t('snapVm.chiudiDett') : t('snapVm.dettUltima')"
                     @click="expandedJob = expandedJob === job.id ? null : job.id"
-                  >{{ expandedJob === job.id ? '▾' : '▸' }}</button>
+                  ><Icon :name="expandedJob === job.id ? 'chevron-down' : 'chevron-right'" :size="14" /></button>
                 </td>
                 <td>
                   <strong>{{ job.name }}</strong>
@@ -202,7 +204,7 @@ onUnmounted(() => {
                   <small v-if="job.last_run_duration_sec" class="d-block muted">{{ job.last_run_duration_sec }}s</small>
                 </td>
                 <td>
-                  <span class="vs-status" :class="statusBadge(job).cls">{{ statusBadge(job).label }}</span>
+                  <StatusPill :label="statusBadge(job).label" :tone="toneStato[statusBadge(job).cls] ?? 'neutral'" />
                   <small v-if="jobIsRunning(job) && progressByJob[job.id]?.total" class="d-block muted">
                     {{ progressByJob[job.id]?.current }}/{{ progressByJob[job.id]?.total }}
                     — {{ progressByJob[job.id]?.vm }}
@@ -211,15 +213,18 @@ onUnmounted(() => {
                     {{ job.last_run_error }}
                   </small>
                 </td>
-                <td class="vs-actions">
-                  <button class="btn btn-sm btn-primary" :disabled="jobIsRunning(job)" :title="t('snapVm.eseguiOra')" @click="runJob(job)">{{ t('snapVm.esegui') }}</button>
-                  <button class="btn btn-sm btn-secondary" :title="t('snapVm.sfoglia')" @click="openBrowser(job)">{{ t('snapVm.snapshot') }}</button>
-                  <button class="btn btn-sm btn-secondary" @click="openEditJob(job)">{{ t('comune.modifica') }}</button>
-                  <button class="btn btn-sm btn-secondary" @click="openLog(job)">{{ t('comune.registro') }}</button>
-                  <button class="btn btn-sm" :class="job.is_active ? 'btn-warning' : 'btn-success'"
-                          :title="job.is_active ? t('snapVm.disattiva') : t('snapVm.attiva')"
-                          @click="toggleJob(job)">{{ job.is_active ? t('snapVm.off') : t('snapVm.on') }}</button>
-                  <button class="btn btn-sm btn-danger" @click="deleteJob(job)">{{ t('comune.elimina') }}</button>
+                <td class="actions">
+                  <div class="row-actions">
+                    <button class="btn btn-sm btn-icon" :disabled="jobIsRunning(job)" :title="t('snapVm.eseguiOra')" :aria-label="t('snapVm.eseguiOra')" @click="runJob(job)"><Icon name="play" :size="14" /></button>
+                    <button class="btn btn-sm btn-icon" :title="t('snapVm.sfoglia')" :aria-label="t('snapVm.sfoglia')" @click="openBrowser(job)"><Icon name="camera" :size="14" /></button>
+                    <button class="btn btn-sm btn-icon" :title="t('comune.modifica')" :aria-label="t('comune.modifica')" @click="openEditJob(job)"><Icon name="pencil" :size="14" /></button>
+                    <RowMenu :items="[
+                      { label: t('comune.registro'), icon: 'scroll-text', action: () => openLog(job) },
+                      { label: job.is_active ? t('snapVm.disattiva') : t('snapVm.attiva'), icon: job.is_active ? 'pause' : 'power', action: () => toggleJob(job) },
+                      { separator: true },
+                      { label: t('comune.elimina'), icon: 'trash', danger: true, action: () => deleteJob(job) },
+                    ]" />
+                  </div>
                 </td>
               </tr>
               <tr v-if="expandedJob === job.id">
@@ -263,7 +268,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.vs-view { padding: 20px; }
+.vs-view { }
 .vs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
 .vs-sub { opacity: .7; font-size: .875rem; margin-top: 4px; max-width: 640px; }
 .vs-stats { display: flex; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -271,26 +276,26 @@ onUnmounted(() => {
   background: var(--bg-secondary, #1a1a1a); border-radius: 10px;
   padding: 10px 18px; display: flex; flex-direction: column; min-width: 110px;
 }
-.vs-stat-label { font-size: .75rem; opacity: .65; }
+.vs-stat-label { font-size: var(--t-small); opacity: .65; }
 .vs-stat-val { font-size: 1.4rem; font-weight: 700; }
 .vs-chip {
-  display: inline-block; font-size: .75rem; padding: 2px 9px; border-radius: 10px;
-  background: rgba(52, 152, 219, .16); color: #3498db; font-weight: 600;
+  display: inline-block; font-size: var(--t-small); padding: 2px 9px; border-radius: 10px;
+  background: var(--color-info-dim); color: var(--color-info-fg); font-weight: 600;
 }
-.vs-chip-ram { background: rgba(155, 89, 182, .16); color: #9b59b6; margin-left: 4px; }
-.vs-status { font-size: .75rem; padding: 2px 9px; border-radius: 10px; }
-.vs-running { background: rgba(241, 196, 15, .18); color: #f1c40f; }
-.vs-success { background: rgba(46, 204, 113, .18); color: #2ecc71; }
-.vs-partial { background: rgba(230, 126, 34, .18); color: #e67e22; }
-.vs-failed { background: rgba(231, 76, 60, .18); color: #e74c3c; }
-.vs-idle { background: rgba(255,255,255,.08); opacity: .7; }
+.vs-chip-ram { background: var(--color-bg-element); color: var(--color-text-secondary); margin-left: 4px; }
+.vs-status { font-size: var(--t-small); padding: 2px 9px; border-radius: 10px; }
+.vs-running { background: var(--color-warning-dim); color: var(--color-warning-fg); }
+.vs-success { background: var(--color-success-dim); color: var(--color-success-fg); }
+.vs-partial { background: var(--color-warning-dim); color: var(--color-warning-fg); }
+.vs-failed { background: var(--color-danger-dim); color: var(--color-danger-fg); }
+.vs-idle { background: var(--color-bg-element); opacity: .7; }
 .vs-actions { display: flex; gap: 4px; flex-wrap: wrap; }
 .vs-inactive { opacity: .55; }
 .vs-expander { padding: 0 6px; }
-.vs-detail-cell { background: rgba(255,255,255,.02); }
+.vs-detail-cell { background: var(--color-bg-element); }
 .vs-results { list-style: none; padding: 4px 0 8px; margin: 0; font-size: .82rem; display: flex; flex-direction: column; gap: 2px; }
 .vs-error-line { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .muted { opacity: .65; }
 .d-block { display: block; }
-.text-warning { color: #f1c40f; }
+.text-warning { color: var(--color-warning-fg); }
 </style>

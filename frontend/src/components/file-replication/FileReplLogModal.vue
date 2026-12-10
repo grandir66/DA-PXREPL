@@ -181,12 +181,12 @@ onUnmounted(stopPolling)
 .frl-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--velo);
   z-index: 1200;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 16px;
 }
 .frl-modal {
   width: min(900px, 100%);
@@ -206,14 +206,14 @@ onUnmounted(stopPolling)
 .frl-structure {
   margin-bottom: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--color-border);
 }
 .frl-report {
   margin-bottom: 12px;
   padding: 12px;
   border-radius: 8px;
-  background: rgba(40, 167, 69, 0.08);
-  border: 1px solid rgba(40, 167, 69, 0.25);
+  background: var(--color-success-dim);
+  border: 1px solid var(--color-border);
 }
 .frl-meta {
   margin: 4px 0 8px;
@@ -227,7 +227,7 @@ onUnmounted(stopPolling)
   font-size: 0.85rem;
 }
 .frl-running {
-  color: #f0ad4e;
+  color: var(--color-warning-fg);
   margin-bottom: 8px;
   display: flex;
   align-items: center;
@@ -251,15 +251,15 @@ onUnmounted(stopPolling)
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #f0ad4e;
+  background: var(--color-warning);
   animation: pulse 1s infinite;
 }
 @keyframes pulse {
   50% { opacity: 0.3; }
 }
 .frl-error {
-  background: rgba(220, 53, 69, 0.12);
-  border: 1px solid rgba(220, 53, 69, 0.35);
+  background: var(--color-danger-dim);
+  border: 1px solid var(--color-danger-fg);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 12px;

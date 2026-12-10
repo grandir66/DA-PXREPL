@@ -481,6 +481,6 @@ async function testConnection() {
 .ep-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .caps-box { border: 1px solid var(--border-color, #333); border-radius: 8px; padding: 10px 14px; }
 .caps-badges { display: flex; gap: 8px; }
-.badge-ok { background: rgba(46, 204, 113, .18); color: #2ecc71; }
-.badge-off { background: rgba(255,255,255,.06); opacity: .6; }
+.badge-ok { background: var(--color-success-dim); color: var(--color-success-fg); }
+.badge-off { background: var(--color-bg-element); opacity: .6; }
 </style>

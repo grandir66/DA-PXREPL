@@ -179,7 +179,7 @@ onMounted(loadInfo)
 }
 .pub-key textarea {
   font-family: monospace;
-  font-size: 0.75rem;
+  font-size: var(--t-small);
 }
 .actions-row {
   display: flex;
@@ -188,16 +188,16 @@ onMounted(loadInfo)
   margin-top: 16px;
 }
 .test-results {
-  margin-top: 24px;
+  margin-top: 16px;
 }
-.text-success { color: #00b894; }
-.text-danger { color: #ff5252; }
+.text-success { color: var(--color-info-fg); }
+.text-danger { color: var(--color-danger-fg); }
 .help-text {
   color: var(--text-secondary);
   font-size: 0.9rem;
 }
 .loading-state {
-  padding: 24px;
+  padding: 16px;
   color: var(--text-secondary);
 }
 </style>

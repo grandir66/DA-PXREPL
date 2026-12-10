@@ -339,17 +339,17 @@ onMounted(loadEndpoints)
 
 <style scoped>
 .modal-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,.55);
+  position: fixed; inset: 0; background: var(--velo);
   display: flex; align-items: center; justify-content: center; z-index: 1000;
 }
 .modal-card {
   background: var(--bg-primary, #111); border-radius: 12px;
   width: min(720px, 94vw); max-height: 90vh; overflow: auto;
 }
-.modal-head, .modal-foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; }
-.modal-body { padding: 0 20px 16px; }
-.modal-error { padding: 0 20px 12px; color: var(--danger, #e74c3c); font-size: 0.875rem; }
-.steps { display: flex; gap: 12px; padding: 0 20px 12px; font-size: 0.85rem; opacity: 0.7; }
+.modal-head, .modal-foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px; }
+.modal-body { padding: 0 14px 16px; }
+.modal-error { padding: 0 14px 12px; color: var(--danger, #e74c3c); font-size: 0.875rem; }
+.steps { display: flex; gap: 12px; padding: 0 14px 12px; font-size: 0.85rem; opacity: 0.7; }
 .steps .active { opacity: 1; font-weight: 600; }
 .mt-3 { margin-top: 12px; }
 .mb-3 { margin-bottom: 12px; }

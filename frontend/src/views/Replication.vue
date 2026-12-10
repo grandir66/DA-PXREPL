@@ -1,20 +1,15 @@
 <template>
   <div class="repl-view">
-    <header class="repl-head">
-      <div class="repl-head-left">
-        <h1>{{ t('repliche.titolo') }}</h1>
-        <i18n-t keypath="repliche.sottotitolo" tag="p" class="repl-sub">
-          <template #link><router-link :to="{ name: 'pbs-backup' }">{{ t('menu.pbsBackup') }}</router-link></template>
-        </i18n-t>
-      </div>
-      <div class="repl-head-actions">
-        <router-link :to="{ name: 'pbs-backup' }" class="btn btn-secondary mr-2">
-          {{ t('menu.pbsBackup') }}
-        </router-link>
+    <PageHeader :title="t('repliche.titolo')" :subtitle="t('repliche.sottotitolo', { link: t('menu.pbsBackup') })">
+      <template #summary>
+        <SummaryStrip :items="riepilogo" />
+      </template>
+      <template #actions>
         <div class="repl-new-wrap" v-click-outside="closeNewMenu">
           <button class="btn btn-primary" @click="newMenuOpen = !newMenuOpen">
+            <Icon name="plus" :size="14" />
             {{ t('repliche.nuovoJob') }}
-            <span class="caret">▾</span>
+            <Icon name="chevron-down" :size="14" />
           </button>
           <ul v-if="newMenuOpen" class="repl-new-menu">
             <li @click="openCreate('syncoid')">
@@ -54,40 +49,21 @@
             </li>
           </ul>
         </div>
-      </div>
-    </header>
-
-    <section class="repl-stats">
-      <div class="repl-stat">
-        <span class="repl-stat-label">{{ t('repliche.jobTotali') }}</span>
-        <span class="repl-stat-val">{{ replicationJobs.length }}</span>
-      </div>
-      <div class="repl-stat">
-        <span class="repl-stat-label">{{ t('comune.attivi') }}</span>
-        <span class="repl-stat-val text-success">{{ activeCount }}</span>
-      </div>
-      <div class="repl-stat">
-        <span class="repl-stat-label">{{ t('repliche.inEsecuzione') }}</span>
-        <span class="repl-stat-val text-warning">{{ runningCount }}</span>
-      </div>
-      <div class="repl-stat">
-        <span class="repl-stat-label">{{ t('repliche.falliti') }}</span>
-        <span class="repl-stat-val text-danger">{{ failedCount }}</span>
-      </div>
-    </section>
+      </template>
+    </PageHeader>
 
     <LottiReplica :lotti="lotti" @cambiato="dopoLotto" />
 
-    <nav class="repl-tabs">
+    <nav class="tabs">
       <button
         v-for="tab in tabs"
         :key="tab.id"
-        class="repl-tab"
+        class="tab-btn"
         :class="{ active: activeTab === tab.id }"
         @click="activeTab = tab.id"
       >
         {{ t(`repliche.scheda.${tab.id}`) }}
-        <span v-if="tab.count != null" class="repl-tab-count">{{ tab.count }}</span>
+        <span v-if="tab.count != null" class="tab-count">{{ tab.count }}</span>
       </button>
     </nav>
 
@@ -161,6 +137,8 @@ import syncJobsService from '../services/syncJobs'
 import recoveryJobsService from '../services/recoveryJobs'
 import { pveReplicationService, type PVEReplicationJob, type PVEReplicationSummary } from '../services/pveReplication'
 import Icon from '../components/ui/Icon.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
+import SummaryStrip, { type SummaryItem } from '../components/ui/SummaryStrip.vue'
 import { useI18n } from 'vue-i18n'
 
 const store = useReplicationStore()
@@ -210,6 +188,13 @@ const runningCount = computed(() => replicationJobs.value.filter(isJobRunning).l
 const failedCount = computed(() =>
   replicationJobs.value.filter(j => ['error', 'failed'].includes((j.last_status || '').toLowerCase())).length
 )
+
+const riepilogo = computed<SummaryItem[]>(() => [
+  { label: t('repliche.jobTotali'), value: replicationJobs.value.length },
+  { label: t('comune.attivi'), value: activeCount.value },
+  { label: t('repliche.inEsecuzione'), value: runningCount.value },
+  { label: t('repliche.falliti'), value: failedCount.value, tone: failedCount.value > 0 ? 'err' : '' },
+])
 
 let pollHandle: number | null = null
 
@@ -428,8 +413,7 @@ const vClickOutside = {
 .repl-view {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-5);
+  gap: var(--space-3);
 }
 
 .repl-head {
@@ -454,7 +438,7 @@ const vClickOutside = {
 }
 .caret {
   margin-left: 6px;
-  font-size: 0.75rem;
+  font-size: var(--t-small);
   opacity: 0.7;
 }
 .repl-new-menu {
@@ -489,7 +473,7 @@ const vClickOutside = {
 }
 .repl-new-menu small {
   display: block;
-  font-size: 0.74rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
 }
 .kind-sigla {
@@ -498,7 +482,7 @@ const vClickOutside = {
   padding: 1px 5px;
   border: 1px solid currentColor;
   border-radius: 4px;
-  font-size: 0.65rem;
+  font-size: var(--t-small);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-align: center;
@@ -533,7 +517,7 @@ const vClickOutside = {
   gap: 4px;
 }
 .repl-stat-label {
-  font-size: 0.7rem;
+  font-size: var(--t-small);
   color: var(--color-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -554,48 +538,9 @@ const vClickOutside = {
   color: var(--color-danger-fg) !important;
 }
 
-.repl-tabs {
-  display: flex;
-  gap: 2px;
-  border-bottom: 1px solid var(--color-border);
-}
-.repl-tab {
-  background: none;
-  border: 0;
-  padding: var(--space-3) var(--space-4);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  font-weight: 600;
-  font-size: 0.86rem;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.repl-tab:hover {
-  color: var(--color-text-primary);
-}
-.repl-tab.active {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
-}
-.repl-tab-count {
-  font-size: 0.7rem;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--color-bg-element);
-  color: var(--color-text-secondary);
-}
-.repl-tab.active .repl-tab-count {
-  background: var(--color-primary-dim);
-  color: var(--color-primary);
-}
 
 .repl-main {
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
+  min-width: 0;
 }
 
 .info-banner {
