@@ -395,3 +395,20 @@ Aggiunta di Riccardo, 09/12: «anche pensare eventualmente come installare da-re
 - [x] DTS alla 3.30.0 il 09/12 (Riccardo: «Sì, DTS»): nessuna corsa in piedi prima, snapshot `pre-pxrepl-3300-20261209` dell'LXC 124 su DTS-PX-04, da 3.29.1 a 3.30.0. Verifica: health healthy, scheduler running, nessun errore nel journal, le quattro tabelle `pbs_*` create, database a 600. **La lettura dai PBS a DTS è spenta** (nessuna riga `pbs_raccolta_enabled`): si accende dalla scheda «Stato PBS» quando Riccardo lo decide (DTS1-PBS e DTS2-PBS sono del cliente). Non lette le corse successive. Lo snapshot si toglie quando è confermato.
 - [x] Sessioni «reader» su PBS-DA, guardato il 09/12 in sola lettura (elenco dei task e `/var/log/proxmox-backup/api/access.log`): arrivano da `192.168.16.2` con `proxmox-backup-client` e l'utente `backup@pbs`, una cinquantina ogni notte a mezzanotte (23:00 UTC), ognuna su uno snapshot diverso, e quasi tutte chiudono con «connection reset». Non è DA-PXREPL (l'LXC 332 non ha quell'indirizzo): è qualcosa sul nodo Proxmox che ha `192.168.16.2` e che ogni notte apre gli snapshot. Non è un guasto dei backup.
 - [ ] Da decidere con Riccardo: cercare sul nodo `192.168.16.2` cosa gira a mezzanotte e apre gli snapshot del PBS (non è di questo progetto)
+
+## 2026-12-10 — Repliche di file a DTS: arriva tutto a destinazione?
+
+Riccardo, 10/12: «bisognerebbe verificare se nella replica delle file share (il job della cartella Duerre) tutti i file vengono presi dall'origine… non è chiaro guardando l'interfaccia se vengono prese solo le cartelle di primo livello… ci ha messo forse un po' troppo poco». E poi: «i resoconti sono illeggibili come sono fatti».
+
+Misura del 10/12, sola lettura, dall'LXC 124 di DTS (3.33.0): conteggio con `find` sul Synology e prova a vuoto `rsync -a -n --stats` con le stesse esclusioni del job.
+
+- [x] Job 3 «Duerre_share» (`/Duerre`, Synology-DTS2 → QNAP): all'origine 69.344 file in 4.142 cartelle, fino a 15 livelli, 40,56 GB; rsync ne considera 69.048 e **da copiare ne restano 0**. I 296 di differenza sono esclusi apposta (290 per nome: `*.lnk`, `*.tmp`, `Thumbs.db`, `desktop.ini`, `~$*`; 6 in cartelle di sistema). 1 voce non leggibile dall'utente `backup`.
+- [x] Job 1 «Rsync1»: `/Arca_2000p` 0 da copiare; `/FTP_BACKUP` 12 file nati dopo la corsa delle 02:00; `/Piegatubi` 67 e `/Targhette Bugatti` 7 file che cambiano di continuo (sola data): normale.
+- [ ] Job 2 «Funzione» (`/Comune`, `/Funzione`, `/Users`, `/disegni_pdf`, circa 5 TB): **non misurato**, la prova dura più di mezz'ora e carica il Synology: da lanciare quando lo dice Riccardo. Ogni notte chiude «con avvisi» (rsync uscita 23, file saltati): l'elenco dei file saltati non è salvato da nessuna parte.
+- [ ] Difetti trovati, da correggere nel prodotto:
+  - il registro di una corsa è l'uscita grezza di rsync (righe di avanzamento attaccate, troncate): non dice cartelle viste, file controllati, copiati, saltati, esclusi. È il «resoconto illeggibile»;
+  - il totale del catalogo (`du`) conta anche cestino, snapshot e `@eaDir`: `/Arca_2000p` risulta 446 GB ma i dati da copiare sono 4,46 GB (2,6 milioni di file stanno in cartelle escluse). L'interfaccia fa credere a una cartella cento volte più grande;
+  - il contatore della prima corsa di Duerre dice 65.980 file, quelli veri sono 69.048;
+  - `*.lnk` è escluso senza che si veda (collegamenti degli utenti non copiati);
+  - nel passo finale le cartelle già fatte sono escluse per nome senza `/` iniziale: una sottocartella con lo stesso nome dentro una cartella nuova verrebbe saltata (`backend/services/nas_sync/execution.py`, `_step_exclude_lines`).
+
