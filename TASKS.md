@@ -53,7 +53,7 @@ segno) c'è solo nelle schede PBS. Font Inter e tema scuro, non quelli del march
 - [x] lint e build verdi, 3.41.0 rilasciata e messa a Domarc, ogni pagina guardata a
   1920 il 10/12; quattro difetti visti a schermo corretti nella 3.41.1 (intestazioni del
   Cluster, barra dello spazio PBS, font dei pulsanti, riquadri di Sanoid), riguardati.
-  Snapshot `pre-ui-chiara-20261210` dell'LXC 332 su 192.168.40.4, da togliere.
+  Snapshot `pre-ui-chiara-20261210` dell'LXC 332 su 192.168.40.4 tolto il 10/12 (Riccardo: «sì, toglilo»).
 - [ ] DTS: solo quando lo dice Riccardo.
 - [ ] Da fare in un secondo giro (non visti o non toccati): le finestre dei wizard
   (`JobModal`, `NasSyncJobModal`, `VmSnapshotJobModal`: righe dell'elenco VM a fondo
