@@ -559,6 +559,9 @@ Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli 
 - [ ] (era) installazione da noVNC (Riccardo; account locale **adminDA**, voce `kdbx:macchine/win11-template/admin-locale` creata il 10/12, password da aggiungere da DA-Link), driver virtio, guest agent, applicativi base (elenco da Riccardo)
 - [ ] sysprep /generalize /oobe /shutdown (+ unattend.xml?), poi `qm template 111`
 - 2026-12-10 Riccardo: agent nel template **Wazuh, ESET, Zabbix**; cloni in dominio **domarc.it** con **naming standard**; accesso da thin client o altri sistemi (RDP).
+- 2026-12-10 Riccardo: nome dei cloni **DA-VDI-<iniziali utente>** (DA-VDI-RG, DA-VDI-ML, DA-VDI-AR…); ESET lo installa lui dopo, macchina per macchina; Wazuh 192.168.4.19 (4.14.9) e Zabbix 192.168.4.15 (8.0.0).
+- [~] applicativi nel template (script in C:\Windows\Temp\inst.ps1, registro install-template.log): Chrome, Firefox, Notepad++, WinSCP, PuTTY, WireGuard, Sysmon (config SwiftOnSecurity), 7-Zip, Adobe Reader, Microsoft 365 Apps (it-it, licenza per computer condiviso), agent Wazuh 4.14.9 e Zabbix agent 2 8.0.0 spenti fino al primo avvio del clone (SetupComplete.cmd li accende)
+- [ ] nome del clone: idea, il nome si mette nel seriale SMBIOS del clone (`qm set <id> --smbios1 serial=DA-VDI-RG`) e lo script di specialize lo legge, rinomina e fa il join; da scrivere come script di clonazione sul nodo
 - [ ] naming standard e OU di destinazione (da Riccardo); account di join al dominio in `domarc.kdbx`
 - [ ] agent senza identità nel template: Wazuh installato senza registrazione (niente `client.keys`, si registra al primo avvio col nome nuovo), Zabbix agent 2 con `HostnameItem=system.hostname`, ESET Management Agent con rilevamento dei cloni in ESET PROTECT
 - [ ] RDP acceso con NLA, utenti del dominio nel gruppo Desktop remoto
