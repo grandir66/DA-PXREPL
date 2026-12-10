@@ -1,5 +1,18 @@
 # TASKS — DA-PXREPL
 
+
+## 2026-12-10 — PX-NAS: poco spazio visibile per le repliche, e spazio da liberare
+
+Riccardo, 10/12: «verifica perché nella replica verso px-nas ho così poco spazio visibile quando il proxmox mostra più spazio; inoltre dovremmo liberare spazio».
+
+Misurato il 10/12 in sola lettura su PX-NAS (`192.168.99.1`), pool `ZFS-LARGE` (mirror):
+- `zpool list`: 18,2T, 9,70T scritti, **8,49T liberi** (è quello che Proxmox mostra in Dischi › ZFS).
+- `zfs list` / `pvesm status`: **2,05T disponibili** (è quello che mostra DA-PXREPL, che legge `pvesm status`).
+- La differenza sono le **riserve dei dischi «thick»**: i quattro dischi della VM 202 rg-syn riservano tutto il volsize (8000G+4000G+2000G+500G) anche dove non è scritto: 2,37T + 2,81T + 652G + 310G ≈ 6,1T. Più VM 102 px-veeam-rg 97G, VM 105 DA-SNS-rp-veeam 81G, VM 101 homeassistant 25G. Lo storage `ZFS-LARGE` di Proxmox non ha `sparse 1`, quindi i dischi nuovi nascono con la riserva intera.
+- Snapshot sulle repliche che sulla sorgente non ci sono più (escluse le copie `backup_*`, l'ultimo snapshot in comune e l'ultimo di ogni disco), misurati a vuoto con `zfs destroy -nvp`: **483,5 GiB**. VM 444 DA-WAZUH 353,8 GiB (12: `aaa`, `bbb`, `pre-*` dal 24/05 al 16/11); VM 406 DA-RDH 51,6 + 26,4 GiB (139 `autosnap` dal 29/06 al 07/12); VM 664 DA-VulcAn 27,7 GiB (30, `aaa` … `pre-rilascio-08265-20261107`); VM 423 DA-SNS 24,1 GiB (`aaa`, `PRE_UPG`, `pre-kernel-20261102`).
+- Il pool `zfs` di PX-NAS è all'86% per `pvesm` (532G disponibili su 2,00T liberi): non guardato nel dettaglio.
+- [ ] In attesa del sì di Riccardo: togliere le riserve dei dischi della VM 202 rg-syn (e 101, 102, 105) e mettere `sparse 1` sullo storage `ZFS-LARGE`; togliere i 483,5 GiB di snapshot elencati sopra; togliere la replica vecchia VM 20005 con `ZFS-LARGE/replica/vm-666-disk-0` (1,85 GB).
+
 ## 2026-12-09 — Repliche: copie tenute sulla destinazione, job legati all'id della VM, job con più VM
 
 Tre richieste di Riccardo del 09/12/2026, da progettare: **niente codice finché non dice sì** a domande, piano e proposta d'interfaccia (portati in chat il 09/12). Modello dei job e migrazioni dello schema sono zona rossa/gialla: livello completo.
