@@ -498,3 +498,11 @@ Stato verificato oggi: Synology, QNAP, Windows (SMB, motore rclone) e Linux (rsy
 - [ ] Indice file: tabella per job (percorso, dimensione, mtime, hash opzionale, versione S3, prima/ultima vista) scritta dall'output JSON di rclone; serve per cercare un file, il «cosa è cambiato», i report. Non sostituisce le versioni del bucket (restano la fonte vera). Da decidere: tetto di righe e conservazione.
 - [x] Tappa 1 (10/12, Riccardo: «solo tappa 1»): attesa «in attesa di S3» con ripresa automatica e ripetizioni rclone; prove mirate verdi, non ancora rilasciata né provata con un S3 spento sul dev.
 - [ ] Tappa 2, copia locale sull'appliance per job (da decidere il disco). Cache/coda locale verso S3: copia NAS→disco appliance sempre, poi invio a S3 con ripresa; se S3 è giù il job resta «in attesa invio» e riparte, con avviso dopo N ore. Da decidere: spazio disco dedicato, e se basta il solo retry di rclone (`--retries`, `--low-level-retries`) per i blocchi brevi.
+
+## 2026-12-10 — Template Windows 11 per gli utenti (DA-PX-04, fuori dal prodotto)
+Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli applicativi base (console di Veeam da decidere se nel template o solo sul clone di Riccardo).
+- [x] VM 111 WIN11-TEMPLATE creata su DA-PX-04 (UEFI+TPM 2.0, q35, 4 vCPU, 8 GB, 120 GB su `zfs`, vmbr_int VLAN 4, virtio-win 0.1.285 in ide0)
+- [ ] ISO Windows 11 su `VMBACK:iso/` (manca) e collegarla a ide2
+- [ ] installazione da noVNC (Riccardo), driver virtio, guest agent, applicativi base (elenco da Riccardo)
+- [ ] sysprep /generalize /oobe /shutdown (+ unattend.xml?), poi `qm template 111`
+- Nota: Proxmox avvisa di problemi noti con virtio-win 0.1.285: se i driver danno noie usare la 0.1.271.
