@@ -5,6 +5,21 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.38.3] - 2026-12-10
+
+Giro di verifica su tutte le pagine fatto a Domarc: orari, dati dei nodi e tempi di risposta.
+
+### Correzioni
+- **Orari un'ora indietro (due d'estate)**: il server salva in UTC e manda la data senza fuso, il browser la leggeva come ora locale. Un job delle 02:00 risultava eseguito alle 01:04. Ora `frontend/src/utils/formato.ts` tratta come UTC le date senza fuso, e le pagine che formattavano per conto loro (Snapshot VM, Host Backup, Migrazioni, registri PBS, repliche file) passano di lì. Tolta la scritta «(UTC)» dal selettore dell'orario e dalla dashboard: la pianificazione è in ora locale del server.
+- **Wizard di replica, spazio libero della destinazione sbagliato**: dall'output di `pvesm status` si prendeva la colonna del totale al posto di quella dello spazio disponibile, e il valore in KiB veniva letto come byte. ZFS-LARGE su PX-NAS mostrava «liberi 18 GiB» con 8,8 TiB liberi.
+- **Dashboard, carico a 5 minuti sempre 0**: il comando spezzava male l'output di `uptime`, e nella colonna dei 15 minuti finiva il valore dei 5. Ora si legge `/proc/loadavg`.
+- **Menu, «Dashboard» evidenziata su ogni pagina** insieme alla voce giusta.
+- **Wizard di replica, passo Destinazione**: senza nodo scelto comparivano insieme «Scegli prima un nodo» e «Nessuno storage disponibile».
+- **`/api/dashboard/overview` rispondeva 500** (leggeva un campo che i registri dei job non hanno). L'interfaccia non la usa.
+
+### Prestazioni
+- **Ogni chiamata all'API costava 0,18 s in più**: il controllo dell'utente calcolava un hash bcrypt del gettone e poi non lo usava, tenendo fermo il servizio per tutte le altre chiamate. Una pagina con otto chiamate le vedeva in coda (Repliche: 2,7 s). Tolto il calcolo; il controllo di revoca della sessione è invariato.
+
 ## [3.38.2] - 2026-12-10
 
 ### Correzioni

@@ -140,6 +140,7 @@
 </template>
 
 <script setup lang="ts">
+import { dataOra } from '../../utils/formato'
 import { computed, ref, onMounted, watch } from 'vue'
 import { useToast, errorMessage } from '../../stores/toast'
 import Icon from '../../components/ui/Icon.vue'
@@ -309,7 +310,7 @@ async function deleteJob(job: MigrationJob) {
 }
 
 function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleString()
+  return dataOra(dateStr, { dateStyle: 'short', timeStyle: 'medium' })
 }
 
 function getStatusClass(status?: string) {

@@ -164,7 +164,6 @@ async def get_current_user(
     # ancora valido NON deve passare. Confrontiamo l'hash del token con
     # le UserSession attive.
     try:
-        token_hash = auth_service.get_password_hash(token[:32])
         active = (
             db.query(UserSession)
             .filter(
@@ -192,7 +191,6 @@ async def get_current_user(
         # l'autenticazione. S-09/Q-04: non silenziare — logghiamo a warning
         # così un problema di revoca è diagnosticabile invece di sparire.
         logger.warning("Verifica revoca sessione fallita (fail-open): %s", revoke_exc)
-    _ = token_hash  # placeholder per future blacklist hash-based
 
     return user
 

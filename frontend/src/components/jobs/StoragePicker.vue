@@ -32,7 +32,7 @@
       </option>
     </select>
 
-    <div v-else-if="filtered.length === 0" class="sp-empty">
+    <div v-else-if="nodeId && !loading && !error && filtered.length === 0" class="sp-empty">
       {{ type !== 'any' ? t('storage.nessunoTipo', { tipo: type }) : t('storage.nessuno') }}
     </div>
 

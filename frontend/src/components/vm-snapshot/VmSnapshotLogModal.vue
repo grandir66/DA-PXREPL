@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dataOra } from '../../utils/formato'
 import axios from 'axios'
 import { onMounted, ref } from 'vue'
 import { vmSnapshotsApi, type VmSnapshotJob } from '../../services/vmSnapshots'
@@ -27,7 +28,7 @@ const expanded = ref<number | null>(null)
 
 function fmtDate(value?: string | null) {
   if (!value) return '—'
-  return new Date(value).toLocaleString('it-IT')
+  return dataOra(value, { dateStyle: 'short', timeStyle: 'medium' })
 }
 
 function statusClass(status: string) {

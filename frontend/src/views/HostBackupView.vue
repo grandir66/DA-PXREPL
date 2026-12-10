@@ -230,6 +230,7 @@
 </template>
 
 <script setup lang="ts">
+import { dataOra } from '../utils/formato'
 import { useToast, errorMessage } from '../stores/toast';
 import { ref, reactive, onMounted } from 'vue';
 import Icon from '../components/ui/Icon.vue';
@@ -358,7 +359,7 @@ const etichettaSchedule = (cron: string | null) => {
 
 const formatDate = (d: string) => {
  if (!d) return '-';
- return new Date(d).toLocaleString();
+ return dataOra(d, { dateStyle: 'short', timeStyle: 'medium' })
 };
 
 const getStatusClass = (s: string) => {

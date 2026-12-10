@@ -1191,10 +1191,7 @@ class HostInfoService:
             metrics_cmd = '''
 # CPU usage e load
 cpu_info=$(top -bn1 | grep "Cpu(s)" | sed "s/.*, *\\([0-9.]*\\)%* id.*/\\1/" | awk '{print 100 - $1}')
-load_avg=$(uptime | awk -F'load average:' '{print $2}' | awk '{print $1","$2","$3}' | tr -d ' ')
-load_1=$(echo "$load_avg" | cut -d',' -f1)
-load_5=$(echo "$load_avg" | cut -d',' -f2)
-load_15=$(echo "$load_avg" | cut -d',' -f3)
+read load_1 load_5 load_15 _ < /proc/loadavg
 
 # Memory usage
 mem_info=$(free -g | grep "^Mem:")

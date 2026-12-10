@@ -1216,13 +1216,22 @@ async def get_node_storages(
             for line in result.stdout.strip().split('\n')[1:]:
                 parts = line.split()
                 if len(parts) >= 3:
+                    # Colonne di `pvesm status`: Name Type Status Total Used
+                    # Available %, in KiB. Prima «avail» prendeva la colonna
+                    # Total e il valore restava in KiB: il wizard mostrava
+                    # «liberi 18 GiB» su un pool con 8,8 TiB liberi (10/12/2026).
+                    def _byte(i):
+                        try:
+                            return int(parts[i]) * 1024
+                        except (IndexError, ValueError):
+                            return None
                     storages.append({
                         "storage": parts[0],
                         "type": parts[1],
                         "status": parts[2],
-                        "avail": parts[3] if len(parts) > 3 else "N/A",
-                        "used": parts[4] if len(parts) > 4 else "N/A",
-                        "total": parts[5] if len(parts) > 5 else "N/A"
+                        "total": _byte(3),
+                        "used": _byte(4),
+                        "avail": _byte(5),
                     })
 
     # Aggiunge i pool ZFS raw (es. rpool) che non sono registrati come

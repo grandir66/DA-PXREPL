@@ -336,7 +336,7 @@ async def get_dashboard_overview(
         recent_logs.append({
             "id": log.id,
             "job_type": log.job_type,
-            "job_name": log.job_name,
+            "job_name": log.dataset,
             "status": log.status,
             "started_at": log.started_at.isoformat() if log.started_at else None,
             "duration": log.duration,

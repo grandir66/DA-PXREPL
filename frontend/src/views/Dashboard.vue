@@ -312,8 +312,7 @@ function barStyle(val: number, danger = 80, warning = 60) {
 
 function formatLastRun(iso?: string | null): string {
   if (!iso) return t('comune.mai')
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : dataOra(d, { dateStyle: 'short', timeStyle: 'medium' })
+  return dataOra(iso, { dateStyle: 'short', timeStyle: 'medium' }, iso)
 }
 
 function formatDelay(hours?: number | null): string {

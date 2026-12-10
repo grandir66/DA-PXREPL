@@ -121,7 +121,7 @@ import PBSJobHost from '../components/pbs/PBSJobHost.vue'
 import PBSPanoramica from '../components/pbs/PBSPanoramica.vue'
 import PBSStatoPanel from '../components/pbs/PBSStatoPanel.vue'
 import pbsStato, { type PBSJobHostRisposta, type PBSStato } from '../services/pbsStato'
-import { numero } from '../utils/formato'
+import { numero, dataOra } from '../utils/formato'
 import backupJobsService, { type BackupJob } from '../services/backupJobs'
 import logsService, { type JobLog } from '../services/logs'
 import { useReplicationStore, type UnifiedJob } from '../stores/replication'
@@ -341,7 +341,7 @@ function onSaved() {
 
 function formatDate(v?: string | null) {
   if (!v) return '—'
-  return new Date(v).toLocaleString()
+  return dataOra(v, { dateStyle: 'short', timeStyle: 'medium' })
 }
 
 function statusBadge(s?: string) {

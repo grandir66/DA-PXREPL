@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dataOra } from '../utils/formato'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import FileEndpointForm from '../components/file-replication/FileEndpointForm.vue'
 import FileReplJobModal from '../components/file-replication/FileReplJobModal.vue'
@@ -218,7 +219,7 @@ function onEndpointSaved() {
 
 function formatDate(v?: string | null) {
   if (!v) return '—'
-  return new Date(v).toLocaleString()
+  return dataOra(v, { dateStyle: 'short', timeStyle: 'medium' })
 }
 
 function formatBytes(n?: number | null) {

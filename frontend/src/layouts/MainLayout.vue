@@ -11,7 +11,7 @@
       <nav class="nav">
         <div class="nav-group">
           <div class="nav-group-title">{{ t('menu.operativo') }}</div>
-          <router-link :to="{ name: 'dashboard' }" class="nav-item" active-class="active">
+          <router-link :to="{ name: 'dashboard' }" class="nav-item" active-class="" exact-active-class="active">
             <Icon name="home" :size="16" />
             <span>{{ t('menu.dashboard') }}</span>
           </router-link>

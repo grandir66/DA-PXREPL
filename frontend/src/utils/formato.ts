@@ -9,9 +9,15 @@ function locale(): string {
   return LOCALE_FORMATI[linguaCorrente()]
 }
 
+const SENZA_FUSO = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/
+
 function aData(v: Ingresso): Date | null {
   if (v === null || v === undefined || v === '') return null
-  const d = v instanceof Date ? v : new Date(v)
+  // Il backend salva in UTC e manda la data senza fuso («2026-12-10T00:30:40»):
+  // letta così com'è il browser la prende per ora locale e la mostra un'ora
+  // indietro (due d'estate) rispetto alla pianificazione, che è in ora locale.
+  const testo = typeof v === 'string' && SENZA_FUSO.test(v) ? v.replace(' ', 'T') + 'Z' : v
+  const d = testo instanceof Date ? testo : new Date(testo)
   return Number.isNaN(d.getTime()) ? null : d
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dataOra } from '../utils/formato'
 import axios from 'axios'
 import { onMounted, onUnmounted, ref } from 'vue'
 import Icon from '../components/ui/Icon.vue'
@@ -59,7 +60,7 @@ function statusBadge(job: VmSnapshotJob): { label: string; cls: string } {
 
 function fmtDate(value?: string | null) {
   if (!value) return '—'
-  return new Date(value).toLocaleString('it-IT')
+  return dataOra(value, { dateStyle: 'short', timeStyle: 'medium' })
 }
 
 async function pollProgress() {
