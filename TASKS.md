@@ -47,6 +47,12 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
   intende un «account S3» unico (servizio e chiavi una volta sola) da cui scegliere o creare i bucket.
 - Riccardo, 10/12: «ogni cliente avrà delle credenziali specifiche e uno o più bucket». Oggi regge: ogni
   installazione ha i suoi endpoint; con più bucket le stesse chiavi si riscrivono per ogni endpoint.
+- [x] **DTS alla 3.39.5 dal 10/12** (Riccardo: «Sì, aggiorna DTS»): snapshot `pre-pxrepl-3395-20261210`
+  dell'LXC 124 su DTS-PX-04, da 3.39.2 a 3.39.5, health healthy, nessun errore, nessuna corsa in piedi prima.
+- [ ] **Bucket di DTS senza versioni né blocco** (letto il 10/12, sola lettura): endpoint «S3-IDRIVE»,
+  bucket `dts-backup` su IDrive e2: versioni off, nessun blocco degli oggetti, nessuna scadenza. Così le
+  copie non sono immutabili e non c'è ripristino a una data. Il blocco di solito si accende solo creando
+  il bucket: da decidere con Riccardo se rifarlo prima di creare i job. A DTS nessun job verso S3 ancora.
 - [ ] Nel menu «Nuovo job» la copia verso S3 si fa dalla voce NAS→NAS (poi la riga dice «NAS→S3»): poco
   chiaro, Riccardo ha chiesto quale tipo usare. Da valutare una voce «NAS→S3» a sé.
 - [ ] Da decidere: i bucket li crea il prodotto (col blocco acceso) o Riccardo dal fornitore.
