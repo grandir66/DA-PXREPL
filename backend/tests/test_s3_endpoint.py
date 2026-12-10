@@ -141,3 +141,59 @@ def test_ripristino_rifiuta_cartelle_estranee_e_percorsi_che_escono(monkeypatch)
         _prepara(monkeypatch, dest_path="")
     with pytest.raises(ValueError):
         _prepara(monkeypatch, sottocartella="../../etc")
+
+
+# ---- scadenza delle versioni vecchie
+
+import asyncio  # noqa: E402
+
+
+class _Risposta:
+    def __init__(self, codice, testo=""):
+        self.status_code, self.text = codice, testo
+
+
+def _browser_finto(monkeypatch, lifecycle_xml):
+    b = S3Browser("s3.example.net", 443, "AK", "SK", "copie-nas")
+    chiamate = []
+
+    async def _chiama(metodo, query, corpo=b"", intestazioni_extra=None):
+        chiamate.append((metodo, tuple(query), corpo))
+        if metodo == "GET" and "lifecycle" in query:
+            return _Risposta(200, lifecycle_xml) if lifecycle_xml else _Risposta(404)
+        return _Risposta(200)
+
+    monkeypatch.setattr(b, "_chiama", _chiama)
+    return b, chiamate
+
+
+def test_scadenza_scrive_la_nostra_regola(monkeypatch):
+    b, chiamate = _browser_finto(monkeypatch, None)
+    asyncio.run(b.imposta_scadenza(90))
+    metodo, query, corpo = chiamate[-1]
+    assert (metodo, query) == ("PUT", ("lifecycle",))
+    assert b"<ID>dapx-versioni-vecchie</ID>" in corpo
+    assert b"<NoncurrentDays>90</NoncurrentDays>" in corpo
+
+
+def test_scadenza_non_sovrascrive_le_regole_altrui(monkeypatch):
+    xml = (
+        '<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+        "<Rule><ID>del-fornitore</ID><Status>Enabled</Status></Rule></LifecycleConfiguration>"
+    )
+    b, chiamate = _browser_finto(monkeypatch, xml)
+    with pytest.raises(ValueError, match="del-fornitore"):
+        asyncio.run(b.imposta_scadenza(90))
+    assert all(m == "GET" for m, _, _ in chiamate)  # niente è stato scritto
+
+
+def test_scadenza_letta_e_tolta(monkeypatch):
+    xml = (
+        '<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule>'
+        "<ID>dapx-versioni-vecchie</ID><NoncurrentVersionExpiration><NoncurrentDays>45</NoncurrentDays>"
+        "</NoncurrentVersionExpiration></Rule></LifecycleConfiguration>"
+    )
+    b, chiamate = _browser_finto(monkeypatch, xml)
+    assert asyncio.run(b._regole_scadenza()) == (45, [])
+    asyncio.run(b.imposta_scadenza(0))
+    assert chiamate[-1][0] == "DELETE"

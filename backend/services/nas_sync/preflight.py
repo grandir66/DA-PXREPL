@@ -93,6 +93,16 @@ async def run_preflight(
                     "Senza blocco le copie non sono immutabili."
                 ),
             })
+            ok = bool(stato.get("scadenza_giorni") or stato.get("regole_altrui"))
+            checks.append({
+                "check": "s3_scadenza", "ok": ok,
+                "message": (
+                    f"Versioni vecchie tolte dopo {stato['scadenza_giorni']} giorni" if stato.get("scadenza_giorni")
+                    else "Scadenza gestita da regole del servizio" if ok
+                    else "Nessuna scadenza: le versioni vecchie restano per sempre"
+                ),
+                "hint": None if ok else "Senza scadenza lo spazio nel bucket cresce sempre: impostala dall'endpoint.",
+            })
         return checks
 
     argv, env = build_ssh_argv(source)

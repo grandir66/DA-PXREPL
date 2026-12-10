@@ -49,6 +49,7 @@
   "Esiste già un disco con quel nome sulla destinazione": "A disk with that name already exists on the destination",
   "File deve essere un archivio .tar.gz": "The file must be a .tar.gz archive",
   "Fornire 'config' o 'cron'": "Provide 'config' or 'cron'",
+  "Giorni della scadenza non validi": "Expiry days not valid",
   "Gruppo non trovato": "Group not found",
   "Id della VM già in uso": "VM id already in use",
   "Id della VM non valido": "Invalid VM id",

@@ -238,6 +238,39 @@ async def imposta_blocco_s3(
     return stato
 
 
+@router.put("/{endpoint_id}/s3-scadenza")
+async def imposta_scadenza_s3(
+    endpoint_id: int,
+    body: dict,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_operator),
+):
+    """Scadenza delle versioni vecchie del bucket: giorni, 0 per toglierla."""
+    ep = db.query(FileEndpoint).filter(FileEndpoint.id == endpoint_id).first()
+    if not ep:
+        raise HTTPException(status_code=404, detail="Endpoint non trovato")
+    if ep.endpoint_type != FileEndpointType.S3:
+        raise HTTPException(status_code=400, detail="L'endpoint non è un bucket S3")
+    try:
+        giorni = int(body.get("giorni"))
+    except (TypeError, ValueError):
+        giorni = -1
+    if not 0 <= giorni <= 36500:
+        raise HTTPException(status_code=400, detail="Giorni della scadenza non validi")
+    browser = get_browser(ep)
+    assert isinstance(browser, S3Browser)
+    try:
+        await browser.imposta_scadenza(giorni)
+        stato = await browser.stato_bucket()
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.warning("scadenza S3 endpoint %s non impostata: %s", endpoint_id, exc)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    logger.info("endpoint %s: scadenza delle versioni vecchie a %s giorni", endpoint_id, giorni)
+    return stato
+
+
 @router.get("/{endpoint_id}/browse", response_model=list[BrowseEntryOut])
 async def browse_endpoint(
     endpoint_id: int,

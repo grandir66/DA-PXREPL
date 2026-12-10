@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.39.3] - 2026-12-10
+
+### Aggiunte
+- **Bucket S3, scadenza delle versioni vecchie**: dall'endpoint si impostano i giorni dopo i quali il servizio toglie una versione sostituita o cancellata (regola `dapx-versioni-vecchie`; 0 la toglie). Senza, lo spazio nel bucket cresce sempre. La versione attuale di un file non scade mai. Se il bucket ha già regole di scadenza non nostre non si scrive niente, perché la nostra le cancellerebbe. «Prova» e i controlli preliminari del job dicono quale scadenza c'è. Provata contro RustFS 1.0.7.
+
 ## [3.39.2] - 2026-12-10
 
 ### Modifiche

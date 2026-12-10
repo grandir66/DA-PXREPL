@@ -1670,7 +1670,14 @@
     "s3Giorni": "Giorni di blocco",
     "s3BloccoNota": "Vale per i file caricati da ora in poi: per quei giorni nessuna versione si può cancellare o sovrascrivere, e lo spazio si paga fino alla scadenza. «Prova» mostra il blocco che il bucket ha adesso.",
     "s3Imposta": "Imposta il blocco sul bucket",
-    "s3Conferma": "Impostare sul bucket il blocco {modo} di {giorni} giorni? I file caricati da ora non si potranno cancellare prima."
+    "s3Conferma": "Impostare sul bucket il blocco {modo} di {giorni} giorni? I file caricati da ora non si potranno cancellare prima.",
+    "s3Scad": "Scadenza delle versioni vecchie",
+    "s3ScadGiorni": "Giorni dopo i quali una versione vecchia si toglie",
+    "s3ScadNota": "Si contano da quando la versione è stata sostituita o il file cancellato sul NAS: fino ad allora si può ripristinare. La versione attuale di un file non scade mai. 0 toglie la regola: le versioni restano per sempre e lo spazio cresce. «Prova» mostra la scadenza che il bucket ha adesso.",
+    "s3ScadCorta": "La scadenza è più corta del blocco: una versione ancora bloccata il servizio non la toglie, quindi di fatto resta fino alla fine del blocco.",
+    "s3ScadImposta": "Imposta la scadenza sul bucket",
+    "s3ScadConferma": "Togliere dal bucket le versioni vecchie dopo {giorni} giorni? Passato quel tempo un file modificato o cancellato non si ripristina più a com'era.",
+    "s3ScadTogli": "Togliere la scadenza? Le versioni vecchie resteranno per sempre e lo spazio nel bucket crescerà."
   },
   "nasLog": {
     "attesa": "In attesa dei dati dal motore…",

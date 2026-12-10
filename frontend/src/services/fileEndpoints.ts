@@ -39,6 +39,8 @@ export const fileEndpointsApi = {
   get: (id: number) => apiClient.get<FileEndpoint>(`/file-endpoints/${id}`),
   impostaBloccoS3: (id: number, modo: string, giorni: number) =>
     apiClient.put<Record<string, unknown>>(`/file-endpoints/${id}/s3-blocco`, { modo, giorni }),
+  impostaScadenzaS3: (id: number, giorni: number) =>
+    apiClient.put<Record<string, unknown>>(`/file-endpoints/${id}/s3-scadenza`, { giorni }),
   create: (data: Record<string, unknown>) => apiClient.post<FileEndpoint>('/file-endpoints', data),
   update: (id: number, data: Record<string, unknown>) =>
     apiClient.put<FileEndpoint>(`/file-endpoints/${id}`, data),

@@ -26,6 +26,7 @@ from services.file_replication_schemas import BrowseEntryOut, ConnectionTestResu
 logger = logging.getLogger(__name__)
 
 MODI_BLOCCO = ("GOVERNANCE", "COMPLIANCE")
+REGOLA_SCADENZA = "dapx-versioni-vecchie"
 _BUCKET_OK = re.compile(r"^[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9]$")
 
 
@@ -152,7 +153,10 @@ class S3Browser:
 
     async def stato_bucket(self) -> dict:
         """Versioni e blocco degli oggetti del bucket, letti dal servizio."""
-        stato = {"versioni": "off", "blocco": False, "modo": None, "giorni": None}
+        stato = {
+            "versioni": "off", "blocco": False, "modo": None, "giorni": None,
+            "scadenza_giorni": None, "regole_altrui": [],
+        }
         r = await self._chiama("GET", {"versioning": ""})
         if r.status_code != 200:
             raise RuntimeError(f"Lettura delle versioni non riuscita: {self._errore(r)}")
@@ -168,7 +172,63 @@ class S3Browser:
                 stato["giorni"] = int(t["Days"])
             elif t.get("Years"):
                 stato["giorni"] = int(t["Years"]) * 365
+        stato["scadenza_giorni"], stato["regole_altrui"] = await self._regole_scadenza()
         return stato
+
+    async def _regole_scadenza(self) -> tuple[Optional[int], list[str]]:
+        """Giorni della nostra regola di scadenza e nomi delle regole messe da altri."""
+        r = await self._chiama("GET", {"lifecycle": ""})
+        if r.status_code != 200:
+            return None, []  # nessuna regola (404) o servizio che non le ha
+        giorni: Optional[int] = None
+        altrui: list[str] = []
+        try:
+            root = ElementTree.fromstring(r.text)
+        except ElementTree.ParseError:
+            return None, []
+        for regola in root:
+            if _senza_spazio_nomi(regola.tag) != "Rule":
+                continue
+            campi = {_senza_spazio_nomi(el.tag): (el.text or "").strip() for el in regola.iter()}
+            if campi.get("ID") == REGOLA_SCADENZA:
+                if campi.get("NoncurrentDays", "").isdigit():
+                    giorni = int(campi["NoncurrentDays"])
+            else:
+                altrui.append(campi.get("ID") or "senza nome")
+        return giorni, altrui
+
+    async def imposta_scadenza(self, giorni: int) -> None:
+        """Scadenza delle versioni vecchie: dopo N giorni da quando una versione è stata
+        sostituita o cancellata, il servizio la toglie. 0 toglie la regola.
+
+        La regola occupa tutta la configurazione del bucket: se ce ne sono di altrui
+        non si tocca niente, perché scrivere la nostra le cancellerebbe.
+        """
+        giorni = int(giorni)
+        if not 0 <= giorni <= 36500:
+            raise ValueError("Giorni della scadenza fuori misura")
+        _, altrui = await self._regole_scadenza()
+        if altrui:
+            raise ValueError(
+                "Il bucket ha già regole di scadenza non nostre (" + ", ".join(altrui) + "): si gestiscono dal servizio"
+            )
+        if giorni == 0:
+            r = await self._chiama("DELETE", {"lifecycle": ""})
+            if r.status_code not in (200, 204, 404):
+                raise RuntimeError(f"Il servizio non ha tolto la scadenza: {self._errore(r)}")
+            return
+        corpo = (
+            '<LifecycleConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Rule>'
+            f"<ID>{REGOLA_SCADENZA}</ID><Status>Enabled</Status><Filter><Prefix></Prefix></Filter>"
+            f"<NoncurrentVersionExpiration><NoncurrentDays>{giorni}</NoncurrentDays></NoncurrentVersionExpiration>"
+            "<Expiration><ExpiredObjectDeleteMarker>true</ExpiredObjectDeleteMarker></Expiration>"
+            "<AbortIncompleteMultipartUpload><DaysAfterInitiation>7</DaysAfterInitiation></AbortIncompleteMultipartUpload>"
+            "</Rule></LifecycleConfiguration>"
+        ).encode()
+        md5 = base64.b64encode(hashlib.md5(corpo).digest()).decode()  # noqa: S324 (lo chiede S3)
+        r = await self._chiama("PUT", {"lifecycle": ""}, corpo, {"content-md5": md5})
+        if r.status_code not in (200, 204):
+            raise RuntimeError(f"Il servizio ha rifiutato la scadenza: {self._errore(r)}")
 
     async def imposta_blocco(self, modo: str, giorni: int) -> None:
         """Blocco predefinito del bucket: vale per gli oggetti caricati da ora in poi."""
@@ -195,7 +255,13 @@ class S3Browser:
             blocco = "blocco acceso ma senza durata predefinita"
         else:
             blocco = "nessun blocco degli oggetti"
-        return f"versioni {stato['versioni']}, {blocco}"
+        if stato.get("scadenza_giorni"):
+            scadenza = f"versioni vecchie tolte dopo {stato['scadenza_giorni']} giorni"
+        elif stato.get("regole_altrui"):
+            scadenza = "scadenza gestita da regole del servizio"
+        else:
+            scadenza = "versioni vecchie tenute per sempre"
+        return f"versioni {stato['versioni']}, {blocco}, {scadenza}"
 
     async def test_connection(self) -> ConnectionTestResult:
         try:

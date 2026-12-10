@@ -37,10 +37,36 @@ const form = reactive({
   region: '',
   blocco_modo: 'COMPLIANCE',
   blocco_giorni: 30,
+  scadenza_giorni: 90,
 })
 
 const eS3 = computed(() => form.endpoint_type === 's3')
 const bloccoInCorso = ref(false)
+
+async function impostaScadenza() {
+  const id = props.endpoint?.id
+  if (!id) return
+  const giorni = Number(form.scadenza_giorni) || 0
+  const domanda = giorni
+    ? t('nasEndpoint.s3ScadConferma', { giorni })
+    : t('nasEndpoint.s3ScadTogli')
+  if (!window.confirm(domanda)) return
+  bloccoInCorso.value = true
+  errorMsg.value = ''
+  try {
+    await fileEndpointsApi.impostaScadenzaS3(id, giorni)
+    await testConnection()
+  } catch (e: unknown) {
+    if (axios.isAxiosError(e)) {
+      const detail = e.response?.data?.detail
+      errorMsg.value = typeof detail === 'string' ? detail : e.message
+    } else {
+      errorMsg.value = e instanceof Error ? e.message : t('endpoint.provaFallita')
+    }
+  } finally {
+    bloccoInCorso.value = false
+  }
+}
 
 async function impostaBlocco() {
   const id = props.endpoint?.id
@@ -353,6 +379,20 @@ async function testConnection() {
               {{ t('nasEndpoint.s3Imposta') }}
             </button>
           </div>
+        </fieldset>
+        <fieldset v-if="isEdit" class="span-2 caps-box">
+          <legend>{{ t('nasEndpoint.s3Scad') }}</legend>
+          <div class="form-group">
+            <label>{{ t('nasEndpoint.s3ScadGiorni') }}</label>
+            <input v-model.number="form.scadenza_giorni" type="number" min="0" max="36500" class="form-input" />
+            <small class="text-muted">{{ t('nasEndpoint.s3ScadNota') }}</small>
+          </div>
+          <p v-if="form.scadenza_giorni > 0 && form.scadenza_giorni < form.blocco_giorni" class="text-muted">
+            ⚠ {{ t('nasEndpoint.s3ScadCorta') }}
+          </p>
+          <button type="button" class="btn btn-secondary" :disabled="bloccoInCorso" @click="impostaScadenza">
+            {{ t('nasEndpoint.s3ScadImposta') }}
+          </button>
         </fieldset>
       </template>
       <fieldset v-if="form.endpoint_type !== 'windows' && !eS3" class="span-2 caps-box">

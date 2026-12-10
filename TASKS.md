@@ -32,7 +32,12 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
   `rclone_s3`, i cinque controlli preliminari verdi), finestra «Ripristina» vista a schermo, job cancellato.
 - [ ] Non provato: una corsa vera da un NAS e un ripristino vero dall'interfaccia (la rete 172.16.1.0/24
   non è collegata). Il ritocco alle due scelte della finestra è su `main`, non rilasciato.
-- [ ] Regola di scadenza delle versioni vecchie sul bucket, altrimenti lo spazio cresce sempre.
+- [x] Scadenza delle versioni vecchie impostabile dall'endpoint (3.39.3, 10/12): regola
+  `dapx-versioni-vecchie`, provata contro RustFS (messa, letta, tolta). Non provato che RustFS tolga
+  davvero le versioni allo scadere.
+- [ ] **Riccardo, 10/12: «dovremmo pensare a come gestire i bucket specifici o il folder in cui salvare le
+  repliche».** Oggi: un endpoint = un bucket, il job sceglie una cartella libera dentro. Da decidere lo
+  schema (un bucket per cliente o per NAS, cartella fissa per job) e se il prodotto crea i bucket.
 - [ ] Cifratura prima dell'uscita (Riccardo: «eventualmente»): `crypt` di rclone, da decidere.
 - Risposte di Riccardo, 10/12: fornitori Wasabi, IDrive, RustFS, MinIO o altri; qualche tera; giorni di
   blocco da impostare; per Domarc e per i clienti.

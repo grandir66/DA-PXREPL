@@ -1670,7 +1670,14 @@
     "s3Giorni": "Lock days",
     "s3BloccoNota": "It applies to files uploaded from now on: for those days no version can be deleted or overwritten, and the space is billed until expiry. “Test” shows the lock the bucket has now.",
     "s3Imposta": "Set the lock on the bucket",
-    "s3Conferma": "Set the {modo} lock of {giorni} days on the bucket? Files uploaded from now on cannot be deleted before that."
+    "s3Conferma": "Set the {modo} lock of {giorni} days on the bucket? Files uploaded from now on cannot be deleted before that.",
+    "s3Scad": "Expiry of old versions",
+    "s3ScadGiorni": "Days after which an old version is removed",
+    "s3ScadNota": "Counted from when the version was replaced or the file deleted on the NAS: until then it can be restored. The current version of a file never expires. 0 removes the rule: versions stay forever and space grows. “Test” shows the expiry the bucket has now.",
+    "s3ScadCorta": "The expiry is shorter than the lock: the service does not remove a version that is still locked, so it actually stays until the lock ends.",
+    "s3ScadImposta": "Set the expiry on the bucket",
+    "s3ScadConferma": "Remove old versions from the bucket after {giorni} days? After that a modified or deleted file can no longer be restored as it was.",
+    "s3ScadTogli": "Remove the expiry? Old versions will stay forever and the space in the bucket will grow."
   },
   "nasLog": {
     "attesa": "Waiting for data from the engine…",
