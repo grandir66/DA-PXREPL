@@ -1,6 +1,54 @@
 # TASKS — DA-PXREPL
 
 
+## 2026-12-10 — Interfaccia più compatta e da lavoro (revisione, niente codice ancora)
+
+Riccardo: «meno giocosa e più pratica: meno spazi, più voci collassate, pulsanti più
+piccoli con simboli invece del testo che va a capo; le righe delle tabelle allungano
+tutto». Pagine guardate a Domarc (3.40.1) a 1920 il 10/12, misure prese nel browser.
+
+**Cosa c'è oggi (misurato).** Righe di tabella alte 62-74 px (`td` 8×16 px, testo che
+va a capo: in Repliche 70 celle su due righe; in Nodi nomi, RAM e VM su 2-3 righe).
+Macchine virtuali: 84 righe × 66 px = 5.500 px e 339 pulsanti con testo (Info, Backup
+PBS, Replica, Snapshot) in quattro colori. Snapshot VM e Repliche file dati: 6-7
+pulsanti di testo colorati per riga. Riquadri di riepilogo alti ~110 px in sei pagine,
+ognuna col suo disegno. Undici file ridefiniscono `.btn` per conto loro (`btn-cyan`,
+`btn-dark`, primario verde qui e blu là) e ci sono 167 colori scritti a mano nei `.vue`:
+da qui l'aria «giocosa». Sei pagine non usano `PageHeader`; `StatusPill` (stato col
+segno) c'è solo nelle schede PBS. Font Inter e tema scuro, non quelli del marchio.
+
+**Proposta, oggetto per oggetto** (in attesa del sì di Riccardo):
+1. Base comune (`style.css`): righe ~32 px (`td` 4×10, testo 13 px, una riga sola con
+   puntini e testo intero al passaggio del mouse), date corte (`10/12 02:01`), margini
+   di pagina e schede dimezzati, titoli su una riga, descrizioni lunghe dietro una ⓘ.
+2. Pulsanti: via le 11 ridefinizioni locali, quattro varianti sole (primario, neutro,
+   pericolo, icona). Nelle righe al più 3 icone 24 px con suggerimento (▶ esegui,
+   ⏸ sospendi, ✎ modifica) più un menu «⋯» per il resto (registro, catalogo,
+   ripristina, elimina). Colore solo per lo stato, mai per distinguere i comandi.
+   «Aggiorna» diventa ↻; resta scritto solo il comando principale della pagina.
+3. Riquadri di riepilogo → una striscia di una riga (`14 job · 14 attivi · 0 in corso ·
+   0 falliti`), cliccabile come filtro. Componente nuovo condiviso.
+4. Intestazione: `PageHeader` ovunque, titolo + striscia + comandi su una riga.
+5. Collassati di base: «Crea un job» di Backup host (oggi aperto), «Che cos'è?»,
+   endpoint di Repliche file dati, elenco VM nelle schede del cluster; Macchine
+   virtuali raggruppabili per nodo con i gruppi chiusi.
+6. Pagine: Macchine virtuali (clic sulla riga = dettaglio, icone per replica, snapshot,
+   backup, accensione); Nodi (una riga per nodo, RAM e disco come barretta col
+   numero, colonna Temp tolta se è tutta N/D); Cluster (schede colorate → tabella dei
+   nodi con riga espandibile); Snapshot VM e Repliche file dati (icone + ⋯).
+7. Stato sempre con `StatusPill` (✓ ▲ ✕ ●), al posto di `success`, `idle`, `parziale`.
+8. Da decidere: tema scuro attuale o tema del marchio (chiaro, Signika).
+
+**Piano, livello leggero** (proposto, non avviato):
+- [x] Revisione e misure (10/12)
+- [ ] Sì di Riccardo sulla proposta e sul tema
+- [ ] Tappa 1: base comune, pulsanti, striscia, `PageHeader`, menu «⋯» (tocca tutte le pagine)
+- [ ] Tappa 2: Macchine virtuali, Nodi, Repliche (`JobsList`), Cluster
+- [ ] Tappa 3: Snapshot VM, Repliche file dati, Sync NAS, Backup host, PBS, Impostazioni, Registri
+- [ ] `npm run lint` + `build:check`, una schermata a 1920 per pagina a Domarc, rilascio
+  (DTS solo quando lo dice Riccardo)
+
+
 ## 2026-12-10 — Copia dei file dei NAS verso uno storage S3 (valutazione, niente codice)
 
 Riccardo, 10/12: valutare replica/backup dei file oggi in sync fra due NAS verso uno storage
