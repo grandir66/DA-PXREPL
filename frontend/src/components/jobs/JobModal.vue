@@ -1,42 +1,40 @@
 <template>
-  <div v-if="visible" class="jm-overlay">
-    <div class="jm-modal">
-      <header class="jm-head">
-        <div class="jm-head-title">
-          <span class="jm-mode" :class="`jm-mode-${form.kind}`">{{ modeLabel }}</span>
-          <h2>{{ isEdit ? t('jobModale.modifica', { cosa: kindLabel }) : t('jobModale.nuovo', { cosa: kindLabel }) }}</h2>
-        </div>
-        <button class="jm-close" @click="onClose" :aria-label="t('comune.chiudi')">×</button>
+  <div v-if="visible" class="wiz-overlay">
+    <div class="wiz jm-modal">
+      <header class="wiz-head">
+        <span class="jm-mode" :class="`jm-mode-${form.kind}`">{{ modeLabel }}</span>
+        <h2>{{ isEdit ? t('jobModale.modifica', { cosa: kindLabel }) : t('jobModale.nuovo', { cosa: kindLabel }) }}</h2>
+        <button class="btn btn-sm btn-icon" @click="onClose" :title="t('comune.chiudi')" :aria-label="t('comune.chiudi')"><Icon name="x" :size="16" /></button>
       </header>
 
-      <nav class="jm-steps">
+      <nav class="wiz-steps">
         <button
           v-for="(s, i) in steps"
           :key="s.id"
           type="button"
-          class="jm-step"
+          class="wiz-step"
           :class="{ active: currentStep === i, done: i < currentStep }"
           @click="goTo(i)"
           :disabled="!canJumpTo(i)"
           v-show="!passoSaltato(i)"
         >
-          <span class="jm-step-num">{{ numeroPasso(i) }}</span>
-          <span class="jm-step-label">{{ t(`jobModale.passo.${s.id}`) }}</span>
+          <span class="wiz-step-num">{{ numeroPasso(i) }}</span>
+          <span class="wiz-step-label">{{ t(`jobModale.passo.${s.id}`) }}</span>
         </button>
       </nav>
 
-      <section class="jm-body">
+      <section class="wiz-body">
         <!-- ===== Step 1: Identità & sorgente ===== -->
         <div v-show="currentStep === 0" class="jm-section">
           <h3>{{ t('jobModale.origine') }}</h3>
-          <div v-if="presetPvesr && !isEdit" class="jm-note jm-note-warn mb-3">
+          <div v-if="presetPvesr && !isEdit" class="wiz-warn mb-3">
             <i18n-t keypath="jobModale.importPvesr" tag="span">
               <template #id><code>{{ presetPvesr.id }}</code></template>
             </i18n-t>
           </div>
 
-          <div class="jm-grid">
-            <div class="field field-full">
+          <div class="wiz-grid">
+            <div class="field">
               <label>{{ t('jobModale.nomeJob') }}</label>
               <input
                 v-model="form.name"
@@ -55,7 +53,7 @@
                 <option value="backup_pbs">{{ t('jobModale.optBackupPbs') }}</option>
                 <option value="recovery_pbs">{{ t('jobModale.optRecoveryPbs') }}</option>
               </select>
-              <small v-if="form.kind === 'pve_native'" class="jm-note jm-note-warn">
+              <small v-if="form.kind === 'pve_native'" class="wiz-warn">
                 <Icon name="alert-triangle" :size="14" />
                 <i18n-t keypath="jobModale.notaPveNative" tag="span">
                   <template #completa><strong>{{ t('jobModale.completaOgniVolta') }}</strong></template>
@@ -91,11 +89,13 @@
                 />
                 <button
                   type="button"
-                  class="btn btn-secondary btn-sm"
+                  class="btn btn-secondary btn-icon"
                   @click="reloadVMs"
                   :disabled="!form.source_node_id"
+                  :title="t('jobModale.aggiorna')"
+                  :aria-label="t('jobModale.aggiorna')"
                 >
-                  {{ t('jobModale.aggiorna') }}
+                  <Icon name="refresh-cw" :size="15" />
                 </button>
               </div>
 
@@ -121,7 +121,10 @@
             </div>
 
             <div class="field field-full" v-if="form.vm_id">
-              <label>{{ form.kind === 'backup_pbs' ? t('jobModale.dischiBackup') : t('jobModale.dischi') }}</label>
+              <label>
+                {{ form.kind === 'backup_pbs' ? t('jobModale.dischiBackup') : t('jobModale.dischi') }}
+                <InfoTip v-if="form.kind === 'syncoid'" :text="t('jobModale.isoEsclusi')" />
+              </label>
               <div v-if="loadingDisks" class="jm-empty">{{ t('jobModale.caricoDischi') }}</div>
               <table v-else-if="vmDisks.length" class="jm-disks">
                 <thead>
@@ -164,7 +167,7 @@
               <div v-else class="jm-empty">{{ t('jobModale.nessunDisco') }}</div>
               <div
                 v-if="replicationStorageHint && !isEdit"
-                class="jm-note jm-note-warn jm-storage-hint"
+                class="wiz-warn jm-storage-hint"
               >
                 {{ replicationStorageHint.message }}
                 <button
@@ -176,9 +179,6 @@
                   {{ t('jobModale.passaA', { tipo: kindShortLabel(replicationStorageHint.suggestKind) }) }}
                 </button>
               </div>
-              <small v-if="form.kind === 'syncoid' && vmDisks.length" class="jm-note">
-                {{ t('jobModale.isoEsclusi') }}
-              </small>
             </div>
           </div>
         </div>
@@ -186,7 +186,7 @@
         <!-- ===== Step 2: Destinazione ===== -->
         <div v-show="currentStep === 1" class="jm-section">
           <h3>{{ t('jobModale.destinazione') }}</h3>
-          <div class="jm-grid">
+          <div class="wiz-grid">
             <div class="field" v-if="form.kind !== 'backup_pbs'">
               <label>{{ t('jobModale.nodoDest') }}</label>
               <select
@@ -258,7 +258,7 @@
             </div>
 
             <div class="field field-full" v-if="form.kind === 'pve_native'">
-              <label>{{ t('jobModale.storageDestRipristino') }}</label>
+              <label>{{ t('jobModale.storageDestRipristino') }} <InfoTip :text="t('jobModale.storageDestNota')" /></label>
               <StoragePicker
                 :model-value="form.registration.dest_storage"
                 :node-id="form.dest_node_id"
@@ -266,31 +266,24 @@
                 type="any"
                 @update:model-value="(v: string) => { form.registration.dest_storage = v || null }"
               />
-              <small class="jm-note">
-                {{ t('jobModale.storageDestNota') }}
-              </small>
             </div>
 
             <!-- recovery_pbs: anche storage di restore lato dest PVE -->
             <div class="field field-full" v-if="form.kind === 'recovery_pbs'">
-              <label>{{ t('jobModale.storageRipristino') }}</label>
+              <label>{{ t('jobModale.storageRipristino') }} <InfoTip :text="t('jobModale.storageRipristinoNota')" /></label>
               <StoragePicker
                 v-model="form.restore_storage"
                 :node-id="form.dest_node_id"
                 :node-name="destNodeName"
                 type="any"
               />
-              <small>{{ t('jobModale.storageRipristinoNota') }}</small>
             </div>
           </div>
         </div>
 
         <!-- ===== Step 3: Registrazione VM ===== -->
         <div v-show="currentStep === 2" class="jm-section">
-          <h3>{{ t('jobModale.registrazione') }}</h3>
-          <i18n-t keypath="jobModale.registrazioneAiuto" tag="p" class="jm-help">
-            <template #attivo><strong>{{ t('jobModale.attivo') }}</strong></template>
-          </i18n-t>
+          <h3>{{ t('jobModale.registrazione') }} <InfoTip :text="t('jobModale.registrazioneAiuto', { attivo: t('jobModale.attivo') })" /></h3>
           <VMRegistrationFields
             v-model="form.registration"
             :dest-node-id="form.dest_node_id"
@@ -304,7 +297,7 @@
           />
         </div>
 
-        <p v-if="currentStep === 1 && doppioni.length" class="jm-doppione">
+        <p v-if="currentStep === 1 && doppioni.length" class="wiz-warn">
           <Icon name="alert-triangle" :size="14" /> {{ t('jobModale.doppione', { job: doppioni.join(', ') }) }}
         </p>
 
@@ -316,14 +309,32 @@
 
         <!-- ===== Step 5: Avanzate & Notifiche ===== -->
         <div v-show="currentStep === 4" class="jm-section">
-          <dl class="jm-riepilogo">
+          <dl class="wiz-riep">
             <dt>{{ t('jobModale.riepTipo') }}</dt><dd>{{ kindLabel }}</dd>
             <dt>{{ t('jobModale.riepVm') }}</dt><dd>#{{ form.vm_id }} {{ form.vm_name || '' }} · {{ store.nodeById(form.source_node_id || undefined)?.name || '—' }}</dd>
             <dt>{{ t('jobModale.riepDest') }}</dt><dd>{{ riepilogoDestinazione }}</dd>
             <dt>{{ t('jobModale.riepPianificazione') }}</dt><dd>{{ cronToHuman(form.schedule) }}</dd>
           </dl>
-          <h3>{{ t('jobModale.avanzate') }}</h3>
-          <div class="jm-grid">
+          <h3>{{ t('jobModale.notifiche') }}</h3>
+          <div class="wiz-grid">
+            <div class="field">
+              <label>{{ t('jobModale.quando') }}</label>
+              <select v-model="form.notify_mode" class="form-input">
+                <option value="daily">{{ t('jobModale.nDaily') }}</option>
+                <option value="failure">{{ t('jobModale.nFailure') }}</option>
+                <option value="always">{{ t('jobModale.nAlways') }}</option>
+                <option value="never">{{ t('jobModale.nNever') }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>{{ t('jobModale.oggetto') }}</label>
+              <input v-model="form.notify_subject" type="text" class="form-input" />
+            </div>
+          </div>
+
+          <details class="fold" :open="form.kind === 'pve_native'">
+          <summary>{{ t('jobModale.avanzate') }}</summary>
+          <div class="fold-body wiz-grid">
             <template v-if="form.kind === 'syncoid'">
               <div class="field">
                 <label>{{ t('jobModale.compressione') }}</label>
@@ -338,21 +349,8 @@
                 <label>mbuffer</label>
                 <input v-model="form.mbuffer_size" class="form-input" placeholder="128M" />
               </div>
-              <div class="field field-checkbox">
-                <label class="checkbox-row">
-                  <input type="checkbox" v-model="form.recursive" />
-                  <span>{{ t('jobModale.ricorsiva') }}</span>
-                </label>
-              </div>
-              <div class="field field-checkbox">
-                <label class="checkbox-row">
-                  <input type="checkbox" v-model="form.resync_dopo_migrazione" />
-                  <span>{{ t('jobModale.resync') }}</span>
-                </label>
-                <i18n-t keypath="jobModale.resyncNota" tag="small"><template #live><em>{{ t('jobModale.live') }}</em></template></i18n-t>
-              </div>
               <div class="field">
-                <label>{{ t('jobModale.snapshotDaTenere') }}</label>
+                <label>{{ t('jobModale.snapshotDaTenere') }} <InfoTip :text="t('jobModale.soloUltima')" /></label>
                 <input
                   v-model.number="form.keep_snapshots"
                   type="number"
@@ -360,7 +358,17 @@
                   max="365"
                   class="form-input"
                 />
-                <small>{{ t('jobModale.soloUltima') }}</small>
+              </div>
+              <div class="field-full wiz-checks">
+                <label class="checkbox-row">
+                  <input type="checkbox" v-model="form.recursive" />
+                  <span>{{ t('jobModale.ricorsiva') }}</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" v-model="form.resync_dopo_migrazione" />
+                  <span>{{ t('jobModale.resync') }}</span>
+                  <InfoTip :text="t('jobModale.resyncNota', { live: t('jobModale.live') })" />
+                </label>
               </div>
             </template>
 
@@ -375,9 +383,8 @@
                 </select>
               </div>
               <div class="field">
-                <label>{{ t('jobModale.cartellaDump') }}</label>
+                <label>{{ t('jobModale.cartellaDump') }} <InfoTip :text="t('jobModale.cartellaDumpNota')" /></label>
                 <input v-model="form.dump_dir" class="form-input" placeholder="/var/lib/vz/dump" />
-                <small>{{ t('jobModale.cartellaDumpNota') }}</small>
               </div>
               <div class="field">
                 <label>{{ t('jobModale.limiteBanda') }}</label>
@@ -389,21 +396,19 @@
                   :placeholder="t('jobModale.nessunLimite')"
                 />
               </div>
-              <div class="field field-checkbox">
+              <div class="field-full wiz-checks">
                 <label class="checkbox-row">
                   <input type="checkbox" v-model="form.replace_existing" />
                   <span>{{ t('jobModale.sovrascrivi') }}</span>
+                  <InfoTip :text="t('jobModale.sovrascriviNota')" />
                 </label>
-                <small>{{ t('jobModale.sovrascriviNota') }}</small>
-              </div>
-              <div class="field field-checkbox">
                 <label class="checkbox-row">
                   <input type="checkbox" v-model="form.cleanup_after" />
                   <span>{{ t('jobModale.rimuoviArchivio') }}</span>
                 </label>
               </div>
               <div class="field field-full">
-                <small class="jm-note jm-note-warn">
+                <small class="wiz-warn">
                   <Icon name="alert-triangle" :size="14" />
                   <i18n-t keypath="jobModale.notaCompleta" tag="span">
                     <template #titolo><strong>{{ t('jobModale.notaCompletaTitolo') }}</strong></template>
@@ -436,60 +441,37 @@
               </div>
             </template>
           </div>
-
-          <h3 class="jm-h3-spaced">{{ t('jobModale.notifiche') }}</h3>
-          <div class="jm-grid">
-            <div class="field">
-              <label>{{ t('jobModale.quando') }}</label>
-              <select v-model="form.notify_mode" class="form-input">
-                <option value="daily">{{ t('jobModale.nDaily') }}</option>
-                <option value="failure">{{ t('jobModale.nFailure') }}</option>
-                <option value="always">{{ t('jobModale.nAlways') }}</option>
-                <option value="never">{{ t('jobModale.nNever') }}</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>{{ t('jobModale.oggetto') }}</label>
-              <input v-model="form.notify_subject" type="text" class="form-input" />
-            </div>
-          </div>
+          </details>
         </div>
       </section>
 
-      <footer class="jm-foot">
-        <div class="jm-foot-left">
-          <span v-if="form.schedule" class="jm-summary-chip">
-            <strong>{{ t('jobModale.riepPianificazione') }}</strong>
-            {{ cronToHuman(form.schedule) }}
-          </span>
-          <span v-if="form.vm_id" class="jm-summary-chip">
-            <strong>{{ t('jobModale.riepVm') }}</strong> #{{ form.vm_id }} {{ form.vm_name || '' }}
-          </span>
-        </div>
-        <div class="jm-foot-actions">
-          <button class="btn btn-secondary" @click="onClose">{{ t('comune.annulla') }}</button>
-          <button class="btn btn-secondary" :disabled="currentStep === 0" @click="prev">{{ t('comune.indietro') }}</button>
-          <button
-            v-if="currentStep < steps.length - 1"
-            class="btn btn-primary"
-            :disabled="!canAdvance"
-            @click="next"
-          >
-            {{ t('comune.avanti') }}
-          </button>
-          <button v-else class="btn btn-primary" :disabled="!canSubmit || saving" @click="submit">
-            <span v-if="saving">{{ t('comune.salvataggio') }}</span>
-            <span v-else>{{ isEdit ? t('jobModale.salvaModifiche') : t('jobModale.creaJob') }}</span>
-          </button>
-        </div>
-        <p v-if="!canAdvance && advanceBlockReason" class="jm-advance-hint">
-          {{ advanceBlockReason }}
-        </p>
-      </footer>
-
-      <div v-if="submitError" class="jm-error">
+      <div v-if="submitError" class="wiz-error">
         {{ submitError }}
       </div>
+
+      <footer class="wiz-foot">
+        <span v-if="!canAdvance && advanceBlockReason" class="wiz-foot-hint is-warn">▲ {{ advanceBlockReason }}</span>
+        <span v-else-if="form.vm_id" class="wiz-foot-hint">
+          #{{ form.vm_id }} {{ form.vm_name || '' }}<template v-if="form.schedule"> · {{ cronToHuman(form.schedule) }}</template>
+        </span>
+        <button class="btn btn-secondary btn-sm" @click="onClose">{{ t('comune.annulla') }}</button>
+        <button class="btn btn-secondary btn-sm" :disabled="currentStep === 0" @click="prev">
+          <Icon name="chevron-left" :size="14" /> {{ t('comune.indietro') }}
+        </button>
+        <button
+          v-if="currentStep < steps.length - 1"
+          class="btn btn-primary btn-sm"
+          :disabled="!canAdvance"
+          @click="next"
+        >
+          {{ t('comune.avanti') }} <Icon name="chevron-right" :size="14" />
+        </button>
+        <button v-else class="btn btn-primary btn-sm" :disabled="!canSubmit || saving" @click="submit">
+          <Icon name="check" :size="14" />
+          <span v-if="saving">{{ t('comune.salvataggio') }}</span>
+          <span v-else>{{ isEdit ? t('jobModale.salvaModifiche') : t('jobModale.creaJob') }}</span>
+        </button>
+      </footer>
     </div>
   </div>
 </template>
@@ -503,6 +485,7 @@ import syncJobsService from '../../services/syncJobs'
 import recoveryJobsService from '../../services/recoveryJobs'
 import type { ScheduleConfig } from '../../services/schedule'
 import Icon from '../ui/Icon.vue'
+import InfoTip from '../ui/InfoTip.vue'
 import StoragePicker from './StoragePicker.vue'
 import VMRegistrationFields, { type VMRegistration } from './VMRegistrationFields.vue'
 import ScheduleEditor from './ScheduleEditor.vue'
@@ -1382,397 +1365,82 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <style scoped>
-.jm-note {
-  display: block;
-  margin-top: 6px;
-  padding: 8px 10px;
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-element);
-  border-radius: var(--radius-sm);
-  border-left: 2px solid var(--color-border);
-  line-height: 1.4;
-}
-.jm-note-warn {
-  border-left-color: var(--color-warning-fg);
-  background: var(--color-warning-dim);
-  color: var(--color-text-primary);
-}
-
-.jm-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--velo);
-  backdrop-filter: blur(6px);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.jm-modal {
-  width: min(960px, 96vw);
-  max-height: 92vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-}
-.jm-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--color-border);
-}
-.jm-head-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.jm-head h2 {
-  margin: 0;
-  font-size: 1.1rem;
-  color: var(--color-text-primary);
-}
+/* Cornice, passi, campi e piede stanno in style.css (.wiz-*, 3.42.0). */
+.jm-modal { --wiz-w: 960px; }
 .jm-mode {
-  font-size: var(--t-small);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 8px;
-  border-radius: 999px;
+  flex-shrink: 0;
+  padding: 1px 8px;
   border: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-}
-.jm-mode-syncoid {
-  border-color: var(--color-zfs);
-  color: var(--color-zfs);
-}
-.jm-mode-backup_pbs,
-.jm-mode-recovery_pbs {
-  border-color: var(--color-pbs);
-  color: var(--color-pbs);
-}
-.jm-close {
-  background: none;
-  border: 0;
-  color: var(--color-text-secondary);
-  font-size: 1.5rem;
-  cursor: pointer;
-  line-height: 1;
-}
-.jm-close:hover {
-  color: var(--color-text-primary);
-}
-.jm-steps {
-  display: flex;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-body);
-}
-.jm-step {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: none;
-  border: 0;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  font-size: 0.82rem;
-  border-bottom: 2px solid transparent;
-}
-.jm-step:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-.jm-step.active {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
-  background: var(--color-primary-dim);
-}
-.jm-step.done {
-  color: var(--color-success-fg);
-}
-.jm-step-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
   border-radius: 999px;
-  background: var(--color-bg-element);
   font-size: var(--t-small);
-  font-weight: 700;
+  color: var(--color-text-secondary);
 }
-.jm-step.active .jm-step-num {
-  background: var(--color-primary);
-  color: var(--color-text-primary);
-}
-.jm-step.done .jm-step-num {
-  background: var(--color-success);
-  color: var(--color-text-primary);
-}
+.jm-mode-syncoid { border-color: var(--color-zfs); color: var(--color-zfs); }
+.jm-mode-backup_pbs,
+.jm-mode-recovery_pbs { border-color: var(--color-pbs); color: var(--color-pbs); }
 
-.jm-body {
-  padding: var(--space-5);
-  overflow-y: auto;
-  flex: 1;
-}
-.jm-section h3 {
-  margin: 0 0 var(--space-3);
-  font-size: 0.95rem;
-  color: var(--color-text-primary);
-}
-.jm-h3-spaced {
-  margin-top: var(--space-5);
-}
-.jm-help {
-  margin: 0 0 var(--space-3);
-  font-size: 0.85rem;
-  color: var(--color-text-secondary);
-}
-.jm-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.field-full {
-  grid-column: 1 / -1;
-}
-.field-checkbox {
-  grid-column: 1 / -1;
-}
-.field label {
-  font-size: var(--t-small);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-.field small {
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-}
-.checkbox-row {
-  display: inline-flex !important;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-  font-weight: 500 !important;
-  color: var(--color-text-primary) !important;
-}
-
-.jm-vm-pick {
-  display: flex;
-  gap: var(--space-2);
-}
+.jm-vm-pick { display: flex; gap: var(--space-2); }
 .jm-vm-list {
-  margin-top: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  max-height: 240px;
+  margin-top: var(--space-1);
+  max-height: 220px;
   overflow-y: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-bg-body);
 }
 .jm-vm-item {
-  background: transparent;
+  display: grid;
+  grid-template-columns: 64px 1fr 56px 80px;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px var(--space-3);
   border: 0;
   border-bottom: 1px solid var(--color-border);
-  display: grid;
-  grid-template-columns: 70px 1fr 80px 90px;
-  gap: var(--space-2);
-  align-items: center;
-  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  color: var(--color-text-primary);
   text-align: left;
   cursor: pointer;
-  color: var(--color-text-primary);
 }
-.jm-vm-item:last-child {
-  border-bottom: 0;
-}
-.jm-vm-item:hover {
-  background: var(--color-bg-hover);
-}
-.jm-vm-item.active {
-  background: var(--color-primary-dim);
-  border-left: 2px solid var(--color-primary);
-}
-.jm-vm-id {
-  font-family: var(--font-mono);
-  color: var(--color-text-secondary);
-  font-size: var(--t-small);
-}
-.jm-vm-name {
-  font-weight: 600;
-  font-size: 0.88rem;
-}
-.jm-vm-type {
-  font-size: var(--t-small);
-  text-transform: uppercase;
-  padding: 1px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  color: var(--color-text-secondary);
-}
-.jm-vm-type.type-qemu {
-  border-color: var(--color-info-fg);
-  color: var(--color-info-fg);
-}
-.jm-vm-type.type-lxc {
-  border-color: var(--color-zfs);
-  color: var(--color-zfs);
-}
-.jm-vm-status {
-  font-size: var(--t-small);
-  text-align: right;
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.jm-vm-status.s-running {
-  color: var(--color-success-fg);
-}
-.jm-vm-status.s-stopped {
-  color: var(--color-text-tertiary);
-}
+.jm-vm-item:last-child { border-bottom: 0; }
+.jm-vm-item:hover { background: var(--color-bg-hover); }
+.jm-vm-item.active { background: var(--color-primary-dim); box-shadow: inset 3px 0 0 var(--color-primary); }
+.jm-vm-id { font-family: var(--font-mono); font-size: var(--t-small); color: var(--color-text-secondary); }
+.jm-vm-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jm-vm-type,
+.jm-vm-status { font-size: var(--t-small); color: var(--color-text-secondary); }
+.jm-vm-status { text-align: right; }
+.jm-vm-status.s-running { color: var(--color-success-fg); }
+.jm-vm-status.s-running::before { content: '● '; }
 
-.jm-disks {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.82rem;
-}
+.jm-disks { width: 100%; border-collapse: collapse; }
 .jm-disks th,
 .jm-disks td {
-  text-align: left;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-bottom: 1px solid var(--color-border);
-}
-.jm-disks th {
-  color: var(--color-text-secondary);
+  text-align: left;
   font-size: var(--t-small);
-  font-weight: 600;
 }
+.jm-disks th { color: var(--color-text-secondary); font-weight: 600; }
 .jm-disks td.num,
-.jm-disks th.num {
-  text-align: right;
-  font-family: var(--font-mono);
-}
-.jm-disks code {
-  font-family: var(--font-mono);
-  color: var(--color-text-primary);
-}
-.jm-disks code.muted {
-  color: var(--color-text-secondary);
-}
-.jm-disk-check {
-  width: 2rem;
-  text-align: center;
-}
-.jm-disk-aux {
-  opacity: 0.65;
-}
-.jm-badge-iso {
-  margin-left: 6px;
-  font-size: var(--t-small);
-}
+.jm-disks th.num { text-align: right; font-family: var(--font-mono); }
+.jm-disks code { font-family: var(--font-mono); }
+.jm-disks code.muted { color: var(--color-text-secondary); }
+.jm-disk-check { width: 2rem; text-align: center !important; }
+.jm-disk-aux { opacity: 0.65; }
+.jm-badge-iso { margin-left: 6px; }
 
 .jm-empty {
-  padding: var(--space-3);
-  text-align: center;
-  color: var(--color-text-secondary);
-  font-size: 0.82rem;
+  padding: var(--space-2);
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-md);
-}
-
-.jm-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--color-border);
-  gap: var(--space-3);
-}
-.jm-foot-left {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.jm-foot-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-.jm-summary-chip {
-  font-size: var(--t-small);
-  padding: 4px 8px;
-  background: var(--color-bg-element);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
   color: var(--color-text-secondary);
-}
-.jm-summary-chip code {
-  font-family: var(--font-mono);
-  color: var(--color-text-primary);
-  background: transparent;
-  padding: 0;
-}
-.jm-summary-chip strong {
-  color: var(--color-text-primary);
-  margin-right: 4px;
-}
-.jm-error {
-  margin: 0 var(--space-5) var(--space-4);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-danger-dim);
-  color: var(--color-danger-fg);
-  border-radius: var(--radius-md);
-  font-size: 0.82rem;
-}
-.jm-doppione {
-  margin: var(--space-2) 0 0;
-  font-size: 0.85rem;
-  color: var(--color-warning-fg);
-}
-.jm-riepilogo {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px 16px;
-  margin: 0 0 var(--space-4);
-  padding: var(--space-3);
-  border: 1px dashed var(--color-border, #333);
-  border-radius: 8px;
-  font-size: 0.875rem;
-}
-.jm-riepilogo dt { color: var(--color-text-secondary); }
-.jm-riepilogo dd { margin: 0; font-weight: 600; }
-.jm-advance-hint {
-  flex: 1 1 100%;
-  margin: var(--space-2) 0 0;
   font-size: var(--t-small);
-  color: var(--color-warning-fg);
-  text-align: right;
+  text-align: center;
 }
 
 @media (max-width: 720px) {
-  .jm-grid {
-    grid-template-columns: 1fr;
-  }
-  .jm-vm-item {
-    grid-template-columns: 60px 1fr 70px;
-  }
-  .jm-vm-status {
-    display: none;
-  }
+  .jm-vm-item { grid-template-columns: 56px 1fr 56px; }
+  .jm-vm-status { display: none; }
 }
 </style>

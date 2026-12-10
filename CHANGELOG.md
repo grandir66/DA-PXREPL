@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.42.0] - 2026-12-10
+
+### Modifiche
+- **Finestre dei job più compatte e tutte uguali**: replica e backup PBS, snapshot VM, sincronizzazione NAS, replica file dati e lotto di repliche usano una cornice sola (titolo su una riga, passi numerati, campi su più colonne, pulsanti piccoli con freccia in basso a destra), al posto di cinque cornici diverse con margini e caratteri propri. Le spiegazioni dei campi stanno dietro la «ⓘ» (`InfoTip`); gli avvisi ▲ restano a vista. «Avanzate» e i selettori dinamici degli snapshot sono chiusi di base (le opzioni avanzate del ripristino da vzdump restano aperte, perché lì c'è la spunta che serve alle repliche pianificate). La pianificazione è una fila di pulsanti con riepilogo su una riga. Testi in italiano e inglese (`frontend/src/style.css`, `frontend/src/components/ui/InfoTip.vue`, `frontend/src/components/jobs/JobModal.vue`, `ScheduleEditor.vue`, `VMRegistrationFields.vue`, `LottoReplicaModal.vue`, `frontend/src/components/vm-snapshot/VmSnapshotJobModal.vue`, `frontend/src/components/nas-sync/NasSyncJobModal.vue`, `frontend/src/components/file-replication/FileReplJobModal.vue`, `frontend/src/components/ModalDialog.vue`).
+
 ## [3.41.1] - 2026-12-10
 
 ### Correzioni

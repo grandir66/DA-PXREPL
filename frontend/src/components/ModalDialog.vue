@@ -3,7 +3,7 @@
     <div class="modal-container" :style="{ maxWidth: width || '600px' }">
       <div class="modal-header">
         <h3>{{ title }}</h3>
-        <button class="btn-close" @click="close">&times;</button>
+        <button type="button" class="btn btn-sm btn-icon" :title="t('comune.chiudi')" :aria-label="t('comune.chiudi')" @click="close"><Icon name="x" :size="16" /></button>
       </div>
       <div class="modal-body">
         <slot></slot>
@@ -16,6 +16,10 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import Icon from './ui/Icon.vue'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   visible: boolean;
@@ -59,46 +63,36 @@ function close() {
   animation: slideUp 0.3s ease-out;
 }
 
+/* Stessa testa e stesso piede delle finestre a passi (.wiz-*, 3.42.0) */
 .modal-header {
-  padding: 1rem 1.5rem;
+  min-height: 40px;
+  padding: 0 var(--space-2) 0 var(--space-4);
   border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
 }
 
 .modal-header h3 {
   margin: 0;
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.btn-close {
-  background: none;
-  border: none;
-  font-size: 1.5rem;
-  color: var(--text-secondary);
-  cursor: pointer;
-  padding: 0;
-  line-height: 1;
-}
-
-.btn-close:hover {
+  font-size: 15px;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
 .modal-body {
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   overflow-y: auto;
 }
 
 .modal-footer {
-  padding: 1rem 1.5rem;
+  padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--border-color);
   display: flex;
   justify-content: flex-end;
-  gap: 1rem;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 @keyframes fadeIn {

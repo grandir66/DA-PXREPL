@@ -27,21 +27,19 @@
           <input v-model="f.dest_subfolder" type="text" class="form-input" />
         </div>
         <div class="field">
-          <label>{{ t('lotto.sommaId') }}</label>
+          <label>{{ t('lotto.sommaId') }} <InfoTip :text="t('lotto.sommaIdAiuto', { esempio: 103 + (f.somma_id || 0) })" /></label>
           <input v-model.number="f.somma_id" type="number" min="0" class="form-input" @input="scaduta(true)" />
-          <small>{{ t('lotto.sommaIdAiuto', { esempio: 103 + (f.somma_id || 0) }) }}</small>
         </div>
         <div class="field">
           <label>{{ t('lotto.suffisso') }}</label>
           <input v-model="f.suffisso" type="text" class="form-input" maxlength="50" @input="scaduta(true)" />
         </div>
         <div v-if="!lotto" class="field">
-          <label>{{ t('lotto.copie') }}</label>
+          <label>{{ t('lotto.copie') }} <InfoTip :text="t('lotto.copieAiuto')" /></label>
           <input v-model.number="f.keep_snapshots" type="number" min="0" max="365" class="form-input" />
-          <small>{{ t('lotto.copieAiuto') }}</small>
         </div>
         <div v-if="!lotto" class="field lr-spunta">
-          <label><input v-model="f.register_vm" type="checkbox" /> {{ t('lotto.registra') }}</label>
+          <label class="checkbox-row"><input v-model="f.register_vm" type="checkbox" /> {{ t('lotto.registra') }}</label>
         </div>
       </div>
       <ScheduleEditor v-if="!lotto" v-model="f.schedule_config" @cron="f.schedule = $event" />
@@ -70,7 +68,8 @@
     <!-- Passo 3: anteprima, una riga per VM -->
     <section class="lr-blocco">
       <h3>3 · {{ t('lotto.passoAnteprima') }}</h3>
-      <button class="btn btn-secondary" :disabled="!pronto || lavora" @click="anteprima">
+      <button class="btn btn-secondary btn-sm" :disabled="!pronto || lavora" @click="anteprima">
+        <Icon :name="righe.length ? 'refresh-cw' : 'eye'" :size="14" />
         {{ righe.length ? t('lotto.ricontrolla') : t('lotto.mostraAnteprima') }}
       </button>
       <span v-if="vecchia && righe.length" class="lr-avviso"> ▲ {{ t('lotto.daRicontrollare') }}</span>
@@ -95,22 +94,23 @@
             <td><input v-model="r.dest_vm_name" type="text" class="form-input" @input="vecchia = true" /></td>
             <td>
               <span v-if="!r.problemi.length && !r.avvisi.length">● {{ t('lotto.aPosto') }}</span>
-              <div v-for="p in r.problemi" :key="p" class="lr-problema">✖ {{ t(`lotto.problema.${p}`) }}</div>
+              <div v-for="p in r.problemi" :key="p" class="lr-problema">✕ {{ t(`lotto.problema.${p}`) }}</div>
               <div v-for="a in r.avvisi" :key="a" class="lr-avviso">▲ {{ t(`lotto.problema.${a}`) }}</div>
             </td>
-            <td><button class="btn btn-secondary btn-sm" :title="t('lotto.togli')" @click="togliRiga(r)">×</button></td>
+            <td><button class="btn btn-secondary btn-sm btn-icon" :title="t('lotto.togli')" :aria-label="t('lotto.togli')" @click="togliRiga(r)"><Icon name="x" :size="14" /></button></td>
           </tr>
         </tbody>
       </table>
       <p v-if="righe.length" class="lr-somma">
         {{ t('lotto.somma', { vm: righe.length, dischi: totaleDischi, spazio: dimensione(totaleSpazio), dove: `${nomeDest} · ${[f.dest_pool, f.dest_subfolder].filter(Boolean).join('/')}` }) }}
-        <strong v-if="bloccate"> ✖ {{ t('lotto.bloccate', { n: bloccate }) }}</strong>
+        <strong v-if="bloccate"> ✕ {{ t('lotto.bloccate', { n: bloccate }) }}</strong>
       </p>
     </section>
 
     <template #footer>
-      <button class="btn btn-secondary" @click="emit('update:visible', false)">{{ t('comune.annulla') }}</button>
-      <button class="btn btn-primary" :disabled="!creabile || lavora" @click="crea">
+      <button class="btn btn-secondary btn-sm" @click="emit('update:visible', false)">{{ t('comune.annulla') }}</button>
+      <button class="btn btn-primary btn-sm" :disabled="!creabile || lavora" @click="crea">
+        <Icon name="check" :size="14" />
         {{ lotto ? t('lotto.aggiungi', { n: righe.length }) : t('lotto.crea', { n: righe.length }) }}
       </button>
     </template>
@@ -121,6 +121,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ModalDialog from '../ModalDialog.vue'
+import Icon from '../ui/Icon.vue'
+import InfoTip from '../ui/InfoTip.vue'
 import StoragePicker from './StoragePicker.vue'
 import ScheduleEditor from './ScheduleEditor.vue'
 import { useReplicationStore } from '../../stores/replication'
@@ -320,24 +322,24 @@ watch(() => props.visible, v => {
 </script>
 
 <style scoped>
-.lr-blocco { margin-bottom: 1.25rem; }
-.lr-blocco h3 { font-size: 0.95rem; margin: 0 0 0.6rem; }
+.lr-blocco { margin-bottom: var(--space-4); }
+.lr-blocco h3 { font-size: var(--t-base); font-weight: 600; margin: 0 0 var(--space-2); }
 .lr-conta { font-weight: 400; color: var(--color-text-secondary); margin-left: 0.5rem; }
-.lr-griglia { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 0.75rem; }
+.lr-griglia { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
 .lr-griglia small { color: var(--color-text-secondary); font-size: var(--t-small); }
 .lr-spunta { align-self: end; }
 .lr-riga-filtri { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
 .lr-riga-filtri .form-input { max-width: 320px; }
 .lr-elenco { max-height: 230px; overflow: auto; border: 1px solid var(--color-border); border-radius: 6px;
   display: grid; grid-template-columns: repeat(3, 1fr); }
-.lr-vm { display: flex; gap: 0.5rem; align-items: center; padding: 0.3rem 0.6rem; font-size: 0.82rem; cursor: pointer; }
+.lr-vm { display: flex; gap: 0.5rem; align-items: center; padding: 2px 10px; min-height: 26px; cursor: pointer; }
 .lr-vm-scelta { font-weight: 700; }
 .lr-nome { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lr-dove { color: var(--color-text-secondary); font-size: var(--t-small); }
 .lr-mono { font-family: var(--font-mono, monospace); }
 .lr-vuoto { padding: 1rem; color: var(--color-text-secondary); }
-.lr-tabella { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.82rem; }
-.lr-tabella th, .lr-tabella td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+.lr-tabella { width: 100%; border-collapse: collapse; margin-top: var(--space-2); font-size: var(--t-small); }
+.lr-tabella th, .lr-tabella td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
 .lr-id { width: 110px; }
 .lr-tabella th:nth-child(5), .lr-tabella td:nth-child(5) { width: 30%; }
 .lr-tabella td:nth-child(5) .form-input { width: 100%; min-width: 220px; }

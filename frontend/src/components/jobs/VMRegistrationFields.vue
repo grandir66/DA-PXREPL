@@ -10,15 +10,13 @@
         <span class="vm-reg-switch-label">
           {{ t('registrazione.registra') }}
         </span>
+        <InfoTip :text="t('registrazione.aiuto', { voce: t('registrazione.voce') })" />
       </label>
-      <p class="vm-reg-help">
-        <i18n-t keypath="registrazione.aiuto" tag="span"><template #voce><em>{{ t('registrazione.voce') }}</em></template></i18n-t>
-      </p>
     </div>
 
-    <fieldset class="vm-reg-grid" :disabled="!(modelValue?.register_vm ?? true)">
+    <fieldset class="vm-reg-grid wiz-grid" :disabled="!(modelValue?.register_vm ?? true)">
       <div class="field">
-        <label>{{ t('registrazione.vmid') }}</label>
+        <label>{{ t('registrazione.vmid') }} <InfoTip :text="t('registrazione.vmidNota')" /></label>
         <input
           type="number"
           class="form-input"
@@ -28,11 +26,10 @@
           min="100"
           max="999999999"
         />
-        <small>{{ t('registrazione.vmidNota') }}</small>
       </div>
 
       <div class="field">
-        <label>{{ t('registrazione.suffisso') }}</label>
+        <label>{{ t('registrazione.suffisso') }} <InfoTip :text="t('registrazione.suffissoNota', { da: 'app01', a: 'app01-replica' })" /></label>
         <input
           type="text"
           class="form-input"
@@ -41,11 +38,10 @@
           placeholder="-replica"
           maxlength="50"
         />
-        <small><i18n-t keypath="registrazione.suffissoNota" tag="span"><template #da><code>app01</code></template><template #a><code>app01-replica</code></template></i18n-t></small>
       </div>
 
       <div class="field">
-        <label>{{ t('registrazione.nome') }}</label>
+        <label>{{ t('registrazione.nome') }} <InfoTip :text="t('registrazione.nomeNota')" /></label>
         <input
           type="text"
           class="form-input"
@@ -54,7 +50,6 @@
           :placeholder="sourceVmName ? `${sourceVmName}${modelValue?.dest_vm_name_suffix || ''}` : 'auto'"
           maxlength="100"
         />
-        <small>{{ t('registrazione.nomeNota') }}</small>
       </div>
 
       <div class="field field-full" v-if="!hideStorage">
@@ -78,7 +73,7 @@
         />
       </div>
 
-      <div class="field field-checkbox">
+      <div class="field-full wiz-checks">
         <label class="checkbox-row">
           <input
             type="checkbox"
@@ -86,12 +81,10 @@
             @change="patch({ force_cpu_host: ($event.target as HTMLInputElement).checked })"
           />
           <i18n-t keypath="registrazione.cpu" tag="span"><template #host><code>host</code></template></i18n-t>
+          <InfoTip :text="t('registrazione.cpuNota')" />
         </label>
-        <small>{{ t('registrazione.cpuNota') }}</small>
-      </div>
 
-      <div class="field field-checkbox" v-if="showStartVm">
-        <label class="checkbox-row">
+        <label v-if="showStartVm" class="checkbox-row">
           <input
             type="checkbox"
             :checked="modelValue?.start_vm ?? false"
@@ -99,10 +92,8 @@
           />
           <span>{{ t('registrazione.avvia') }}</span>
         </label>
-      </div>
 
-      <div class="field field-checkbox" v-if="showOverwrite">
-        <label class="checkbox-row">
+        <label v-if="showOverwrite" class="checkbox-row">
           <input
             type="checkbox"
             :checked="modelValue?.overwrite_existing ?? true"
@@ -116,6 +107,7 @@
 </template>
 
 <script setup lang="ts">
+import InfoTip from '../ui/InfoTip.vue'
 import { computed } from 'vue'
 import StoragePicker from './StoragePicker.vue'
 import BridgeVlanPicker, { type BridgeVlanValue } from './BridgeVlanPicker.vue'
@@ -197,83 +189,22 @@ function parseIntOrNull(s: string): number | null {
 </script>
 
 <style scoped>
-.vm-reg {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.vm-reg-toggle {
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-}
+/* Campi e spunte stanno in style.css (.field, .wiz-grid, .wiz-checks; 3.42.0). */
+.vm-reg { display: flex; flex-direction: column; gap: var(--space-2); }
 .vm-reg-switch {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   cursor: pointer;
 }
-.vm-reg-switch-label {
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-.vm-reg-help {
-  margin: var(--space-1) 0 0;
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-}
-.vm-reg-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
-.vm-reg-grid:disabled {
-  opacity: 0.55;
-  pointer-events: none;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.field-full {
-  grid-column: 1 / -1;
-}
-.field-checkbox {
-  grid-column: 1 / -1;
-}
-.field label {
-  font-size: var(--t-small);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-.field small {
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-}
-.checkbox-row {
-  display: inline-flex !important;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-  font-weight: 500 !important;
-  color: var(--color-text-primary) !important;
-}
+.vm-reg-switch-label { font-weight: 600; color: var(--color-text-primary); }
+.vm-reg-grid { border: 0; padding: 0; margin: 0; min-width: 0; }
+.vm-reg-grid:disabled { opacity: 0.55; pointer-events: none; }
 code {
   font-family: var(--font-mono);
   background: var(--color-bg-element);
-  padding: 1px 4px;
+  padding: 0 4px;
   border-radius: 3px;
   font-size: var(--t-small);
-}
-
-@media (max-width: 720px) {
-  .vm-reg-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

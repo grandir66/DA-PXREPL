@@ -55,6 +55,16 @@ segno) c'è solo nelle schede PBS. Font Inter e tema scuro, non quelli del march
   Cluster, barra dello spazio PBS, font dei pulsanti, riquadri di Sanoid), riguardati.
   Snapshot `pre-ui-chiara-20261210` dell'LXC 332 su 192.168.40.4 tolto il 10/12 (Riccardo: «sì, toglilo»).
 - [ ] DTS: solo quando lo dice Riccardo.
+- [~] Secondo giro sulle finestre dei job (Riccardo, 10/12: «fai il secondo giro sulle
+  finestre dei job»): cornice comune `.wiz-*` in `style.css`, spiegazioni dietro la ⓘ
+  (`components/ui/InfoTip.vue`), «Avanzate» e selettori chiusi, pulsanti piccoli.
+- [ ] Dashboard (Riccardo, 10/12: «la dashboard dovrebbe avere anche indicazioni chiare
+  dei job e delle loro esecuzioni ultime dei 14gg con indicazione degli esiti, una barra
+  per job»): una riga per job con 14 caselle, una per giorno, esito col segno.
+  Riccardo, 10/12, subito dopo: «nella dashboard sarebbe più bello avere i dati che sono
+  dentro il menù nodes, l'elenco delle vm, degli storage usati e della loro occupazione,
+  dei job di replica, di backup di copia dati…, le kpi». Ridisegno della dashboard: si
+  propone riquadro per riquadro e si scrive dopo il sì (3.43.0); le finestre escono prima (3.42.0).
 - [ ] Da fare in un secondo giro (non visti o non toccati): le finestre dei wizard
   (`JobModal`, `NasSyncJobModal`, `VmSnapshotJobModal`: righe dell'elenco VM a fondo
   grigio, ancora fitte di testo), le sottopagine di Impostazioni, la console dei

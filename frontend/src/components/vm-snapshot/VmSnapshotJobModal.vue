@@ -2,6 +2,7 @@
 import axios from 'axios'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import Icon from '../ui/Icon.vue'
+import InfoTip from '../ui/InfoTip.vue'
 import {
   vmSnapshotsApi,
   type VmIndexEntry,
@@ -288,33 +289,34 @@ onMounted(loadIndex)
 </script>
 
 <template>
-  <div class="modal-overlay" @click.self="$emit('close')">
-    <div class="modal-card">
-      <header class="modal-head">
+  <div class="wiz-overlay" @click.self="$emit('close')">
+    <div class="wiz vs-wiz">
+      <header class="wiz-head">
         <h2>{{ isEdit ? t('snapJob.modifica') : t('snapJob.nuovo') }}</h2>
-        <button type="button" class="btn btn-sm" @click="$emit('close')">✕</button>
+        <button type="button" class="btn btn-sm btn-icon" :title="t('comune.chiudi')" :aria-label="t('comune.chiudi')" @click="$emit('close')"><Icon name="x" :size="16" /></button>
       </header>
 
-      <nav class="steps">
-        <span :class="{ active: step === 1 }">{{ t('snapJob.p1') }}</span>
-        <span :class="{ active: step === 2 }">{{ t('snapJob.p2') }}</span>
-        <span :class="{ active: step === 3 }">{{ t('snapJob.p3') }}</span>
-        <span :class="{ active: step === 4 }">{{ t('snapJob.p4') }}</span>
+      <nav class="wiz-steps">
+        <span v-for="n in 4" :key="n" class="wiz-step" :class="{ active: step === n, done: step > n }">
+          <span class="wiz-step-num">{{ n }}</span>
+          <span class="wiz-step-label">{{ t(`snapJob.p${n}`) }}</span>
+        </span>
       </nav>
 
-      <div v-show="step === 1" class="modal-body">
-        <div class="form-group">
-          <label>{{ t('snapJob.nome') }} <span class="req">*</span></label>
-          <input v-model="form.name" class="form-input" :placeholder="t('snapJob.segnNome')" />
+      <div v-show="step === 1" class="wiz-body">
+        <div class="wiz-grid">
+          <div class="field">
+            <label>{{ t('snapJob.nome') }} <span class="req">*</span></label>
+            <input v-model="form.name" class="form-input" :placeholder="t('snapJob.segnNome')" />
+          </div>
+          <div class="field">
+            <label>{{ t('snapJob.cerca') }}</label>
+            <input v-model="vmFilter" class="form-input" :placeholder="t('comune.cerca')" />
+          </div>
         </div>
 
-        <p v-if="indexError" class="text-danger">{{ indexError }}</p>
-        <p v-else-if="indexLoading" class="text-muted">{{ t('snapJob.caricoVm') }}</p>
-
-        <div class="form-group">
-          <label>{{ t('snapJob.cerca') }}</label>
-          <input v-model="vmFilter" class="form-input" placeholder="filtra…" />
-        </div>
+        <p v-if="indexError" class="wiz-error vs-msg">{{ indexError }}</p>
+        <p v-else-if="indexLoading" class="wiz-hint">{{ t('snapJob.caricoVm') }}</p>
 
         <div class="vm-picker">
           <div v-for="[nodeName, vms] in vmsByNode" :key="nodeName" class="vm-node-group">
@@ -356,9 +358,9 @@ onMounted(loadIndex)
           </div>
         </div>
 
-        <fieldset class="sel-box">
-          <legend>{{ t('snapJob.selettori') }}</legend>
-          <div class="grid-2">
+        <details class="fold" :open="form.sel_tags.length > 0 || form.sel_node_ids.length > 0 || !!form.sel_exclude">
+          <summary>{{ t('snapJob.selettori') }}</summary>
+          <div class="fold-body wiz-grid">
             <div class="form-group">
               <label>{{ t('snapJob.perTag') }}</label>
               <select v-model="form.sel_tags" multiple class="form-input" size="4">
@@ -371,14 +373,14 @@ onMounted(loadIndex)
                 <option v-for="node in allNodes" :key="node.id" :value="node.id">{{ node.name }}</option>
               </select>
             </div>
+            <div class="form-group">
+              <label>{{ t('snapJob.escludi') }}</label>
+              <input v-model="form.sel_exclude" class="form-input" placeholder="105, 210" />
+            </div>
           </div>
-          <div class="form-group">
-            <label>{{ t('snapJob.escludi') }}</label>
-            <input v-model="form.sel_exclude" class="form-input" placeholder="105, 210" />
-          </div>
-        </fieldset>
+        </details>
 
-        <p class="text-muted preview-line">
+        <p class="wiz-hint preview-line">
           <template v-if="previewLoading">{{ t('snapJob.anteprima') }}</template>
           <template v-else-if="hasSelection">
             <i18n-t keypath="snapJob.processate" tag="span"><template #n><strong>{{ preview.length }}</strong></template></i18n-t>
@@ -390,12 +392,12 @@ onMounted(loadIndex)
         </p>
       </div>
 
-      <div v-show="step === 2" class="modal-body">
-        <div class="grid-2">
+      <div v-show="step === 2" class="wiz-body">
+        <div class="wiz-grid">
           <div class="form-group">
             <label>{{ t('snapJob.label') }}</label>
             <input v-model="form.label" class="form-input" placeholder="daily" />
-            <small class="text-muted">
+            <small class="wiz-hint">
               <i18n-t keypath="snapJob.labelNota" tag="span"><template #nome><code>auto{{ labelValid ? form.label : '…' }}_AAAAMMGG_HHMMSS</code></template></i18n-t>
             </small>
             <small v-if="form.label && !labelValid" class="text-danger d-block">{{ t('snapJob.labelNo') }}</small>
@@ -406,27 +408,28 @@ onMounted(loadIndex)
           <div class="form-group">
             <label>{{ t('snapJob.keep') }}</label>
             <input v-model.number="form.keep" type="number" min="1" max="100" class="form-input" />
-            <small class="text-muted">
+            <small class="wiz-hint">
               <i18n-t keypath="snapJob.keepNota" tag="span"><template #modello><code>auto{{ form.label }}_*</code></template><template #n>{{ form.keep }}</template></i18n-t>
             </small>
           </div>
         </div>
-        <label class="checkbox-label mt-2">
-          <input v-model="form.include_vmstate" type="checkbox" />
-          {{ t('snapJob.ram') }}
-        </label>
-        <p class="text-muted">
-          {{ t('snapJob.ramNota') }}
-        </p>
-        <div class="form-group mt-2">
+        <div class="wiz-checks">
+          <label class="checkbox-label">
+            <input v-model="form.include_vmstate" type="checkbox" />
+            {{ t('snapJob.ram') }}
+            <InfoTip :text="t('snapJob.ramNota')" />
+          </label>
+        </div>
+        <div class="form-group">
           <label>{{ t('snapJob.descr') }}</label>
           <input v-model="form.description" class="form-input" />
         </div>
       </div>
 
-      <div v-show="step === 3" class="modal-body">
+      <div v-show="step === 3" class="wiz-body">
         <ScheduleEditor v-model="scheduleConfig" @cron="form.schedule = $event || ''" />
-        <div class="form-group mt-3">
+        <div class="wiz-grid mt-3">
+        <div class="form-group">
           <label>{{ t('snapJob.notifiche') }}</label>
           <select v-model="form.notify_mode" class="form-input">
             <option value="failure">{{ t('snapJob.nFail') }}</option>
@@ -439,14 +442,15 @@ onMounted(loadIndex)
           <label>{{ t('snapJob.oggetto') }}</label>
           <input v-model="form.notify_subject" class="form-input" :placeholder="t('snapJob.segnOggetto')" />
         </div>
+        </div>
       </div>
 
-      <div v-show="step === 4" class="modal-body">
+      <div v-show="step === 4" class="wiz-body">
         <ul class="summary-list">
           <li><strong>{{ preview.length }}</strong> {{ t('snapJob.rSelezionate', { n: form.targets.length }) }}<span v-if="form.sel_tags.length || form.sel_node_ids.length"> {{ t('snapJob.rSelettori') }} {{ form.sel_tags.length ? 'tag: ' + form.sel_tags.join(', ') : '' }} {{ form.sel_node_ids.length ? t('snapJob.rNodi') : '' }}</span>)
             <div v-if="preview.length" class="riep-vm">
               <span v-for="vm in preview.slice(0, 24)" :key="targetKey(vm)" class="riep-vm-voce"><span class="vmid">{{ vm.vmid }}</span> {{ vm.name }}</span>
-              <span v-if="preview.length > 24" class="text-muted">{{ t('snapJob.rAltre', { n: preview.length - 24 }) }}</span>
+              <span v-if="preview.length > 24" class="wiz-hint">{{ t('snapJob.rAltre', { n: preview.length - 24 }) }}</span>
             </div>
           </li>
           <li><i18n-t keypath="snapJob.rLabel" tag="span"><template #label><code>{{ form.label }}</code></template><template #n><strong>{{ form.keep }}</strong></template></i18n-t></li>
@@ -456,32 +460,36 @@ onMounted(loadIndex)
             <Icon name="alert-triangle" :size="14" /> {{ t('snapJob.rPvesr', { n: preview.filter((vm) => vm.has_pvesr).length }) }}
           </li>
         </ul>
-        <p class="text-muted">
+        <p class="wiz-hint">
           <i18n-t keypath="snapJob.rNota" tag="span"><template #a><code>auto{{ form.label }}_</code></template><template #b><code>autosnap_</code></template></i18n-t>
         </p>
       </div>
 
-      <p v-if="errorMsg" class="modal-error">{{ errorMsg }}</p>
+      <p v-if="errorMsg" class="wiz-error">{{ errorMsg }}</p>
 
-      <footer class="modal-foot">
-        <small v-if="step === 1 && (!form.name || !hasSelection)" class="foot-hint">
-          {{ !form.name && !hasSelection ? t('snapJob.serveEntrambi') : (!form.name ? t('snapJob.serveNome') : t('snapJob.serveVm')) }}
-        </small>
-        <button v-if="step > 1" type="button" class="btn btn-secondary" @click="step--">{{ t('comune.indietro') }}</button>
+      <footer class="wiz-foot">
+        <span v-if="step === 1 && (!form.name || !hasSelection)" class="wiz-foot-hint is-warn">
+          ▲ {{ !form.name && !hasSelection ? t('snapJob.serveEntrambi') : (!form.name ? t('snapJob.serveNome') : t('snapJob.serveVm')) }}
+        </span>
+        <button type="button" class="btn btn-secondary btn-sm" @click="$emit('close')">{{ t('comune.annulla') }}</button>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="step === 1" @click="step--">
+          <Icon name="chevron-left" :size="14" /> {{ t('comune.indietro') }}
+        </button>
         <button
           v-if="step < 4"
           type="button"
-          class="btn btn-primary"
+          class="btn btn-primary btn-sm"
           :disabled="step === 1 && (!form.name || !hasSelection)"
           @click="step++"
-        >{{ t('comune.avanti') }}</button>
+        >{{ t('comune.avanti') }} <Icon name="chevron-right" :size="14" /></button>
         <button
           v-else
           type="button"
-          class="btn btn-primary"
+          class="btn btn-primary btn-sm"
           :disabled="saving || !form.name || !labelValid || !hasSelection"
           @click="submit"
         >
+          <Icon name="check" :size="14" />
           {{ saving ? t('comune.salvataggio') : isEdit ? t('comune.salvaModifiche') : t('snapJob.crea') }}
         </button>
       </footer>
@@ -490,42 +498,46 @@ onMounted(loadIndex)
 </template>
 
 <style scoped>
-.modal-overlay {
-  position: fixed; inset: 0; background: var(--velo);
-  display: flex; align-items: center; justify-content: center; z-index: 1000;
-}
-.modal-card {
-  background: var(--bg-primary, #111); border-radius: 12px;
-  width: min(760px, 94vw); max-height: 90vh; overflow: auto;
-}
-.modal-head, .modal-foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px; gap: 12px; }
-.riep-vm { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 2px; font-size: .85rem; }
-.riep-vm-voce .vmid { font-family: var(--font-mono, monospace); opacity: .75; }
-.foot-hint { color: var(--color-warning-fg); font-size: var(--t-small); margin-right: auto; }
-.modal-foot .btn-primary:only-child, .modal-foot .btn-primary:first-child { margin-left: auto; }
+/* Cornice, passi, campi e piede stanno in style.css (.wiz-*, 3.42.0). */
+.vs-wiz { --wiz-w: 820px; }
+.vs-msg { margin: var(--space-2) 0; }
 .req { color: var(--color-danger-fg); }
-.modal-body { padding: 0 14px 16px; }
-.modal-error { padding: 0 14px 12px; color: var(--danger, #e74c3c); font-size: .875rem; }
-.steps { display: flex; gap: 12px; padding: 0 14px 12px; font-size: .85rem; opacity: .7; }
-.steps .active { opacity: 1; font-weight: 600; }
-.vm-picker { max-height: 260px; overflow-y: auto; border: 1px solid var(--border-color, #333); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
-.vm-node-group { margin-bottom: 8px; }
-.vm-node-head { border-bottom: 1px solid var(--border-color, #333); padding-bottom: 4px; margin-bottom: 4px; }
-.vm-row { display: flex; align-items: center; gap: 6px; padding: 2px 0 2px 18px; flex-wrap: wrap; }
-.sel-box { border: 1px solid var(--border-color, #333); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; }
-.badge { font-size: var(--t-small); padding: 1px 7px; border-radius: 10px; background: var(--color-bg-element); }
+.riep-vm { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 2px; font-size: var(--t-small); }
+.riep-vm-voce .vmid { font-family: var(--font-mono); color: var(--color-text-secondary); }
+.vm-picker {
+  max-height: 260px;
+  overflow-y: auto;
+  margin-top: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.vm-node-head {
+  position: sticky;
+  top: 0;
+  padding: 4px var(--space-3);
+  background: var(--color-bg-body);
+  border-bottom: 1px solid var(--color-border);
+}
+.vm-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 1px var(--space-3) 1px 30px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--t-base);
+}
+.vm-row code { font-family: var(--font-mono); font-size: var(--t-small); color: var(--color-text-secondary); min-width: 40px; }
+.badge { font-size: var(--t-small); padding: 0 6px; border-radius: 10px; background: var(--color-bg-element); }
 .badge-ok { background: var(--color-success-dim); color: var(--color-success-fg); }
 .badge-off { opacity: .6; }
 .badge-tag { background: var(--color-info-dim); color: var(--color-info-fg); }
 .badge-warn { background: var(--color-warning-dim); color: var(--color-warning-fg); }
 .vm-type { background: var(--color-bg-element); color: var(--color-text-secondary); }
-.preview-line { margin-top: 4px; }
-.preset-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.summary-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.mt-2 { margin-top: 8px; }
-.mt-3 { margin-top: 12px; }
+.preview-line { margin: var(--space-2) 0 0; }
+.summary-list { list-style: none; padding: 0; margin: 0 0 var(--space-2); display: flex; flex-direction: column; gap: 4px; }
+.mt-3 { margin-top: var(--space-3); }
 .d-block { display: block; }
-.text-muted { opacity: .75; font-size: .85rem; display: block; margin-top: 4px; }
 .text-warning { color: var(--color-warning-fg); }
+.text-danger { color: var(--color-danger-fg); }
 </style>

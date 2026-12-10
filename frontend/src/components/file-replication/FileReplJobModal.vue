@@ -11,6 +11,8 @@ import { fileReplicationApi, type FileReplicationJob } from '../../services/file
 import { normalizeQnapDestShare } from '../../utils/qnapPath'
 import { compactSourcePaths } from '../../utils/pathSelection'
 import { useI18n } from 'vue-i18n'
+import Icon from '../ui/Icon.vue'
+import InfoTip from '../ui/InfoTip.vue'
 
 const { t } = useI18n()
 
@@ -190,21 +192,22 @@ onMounted(loadEndpoints)
 </script>
 
 <template>
-  <div class="modal-overlay" @click.self="$emit('close')">
-    <div class="modal-card">
-      <header class="modal-head">
+  <div class="wiz-overlay" @click.self="$emit('close')">
+    <div class="wiz fr-wiz">
+      <header class="wiz-head">
         <h2>{{ isEdit ? t('fileJob.modifica') : t('fileJob.nuovo') }}</h2>
-        <button type="button" class="btn btn-sm" @click="$emit('close')">✕</button>
+        <button type="button" class="btn btn-sm btn-icon" :title="t('comune.chiudi')" :aria-label="t('comune.chiudi')" @click="$emit('close')"><Icon name="x" :size="16" /></button>
       </header>
 
-      <nav class="steps">
-        <span :class="{ active: step === 1 }">{{ t('fileJob.p1') }}</span>
-        <span :class="{ active: step === 2 }">{{ t('fileJob.p2') }}</span>
-        <span :class="{ active: step === 3 }">{{ t('fileJob.p3') }}</span>
-        <span :class="{ active: step === 4 }">{{ t('fileJob.p4') }}</span>
+      <nav class="wiz-steps">
+        <span v-for="n in 4" :key="n" class="wiz-step" :class="{ active: step === n, done: step > n }">
+          <span class="wiz-step-num">{{ n }}</span>
+          <span class="wiz-step-label">{{ t(`fileJob.p${n}`) }}</span>
+        </span>
       </nav>
 
-      <div v-show="step === 1" class="modal-body">
+      <div v-show="step === 1" class="wiz-body">
+        <div class="wiz-grid">
         <div class="form-group">
           <label>{{ t('fileJob.nome') }}</label>
           <input v-model="form.name" class="form-input" />
@@ -217,22 +220,23 @@ onMounted(loadEndpoints)
               {{ ep.name || ep.host }} ({{ ep.endpoint_type }})
             </option>
           </select>
-          <small v-if="isEdit" class="text-muted">{{ t('fileJob.epOrigineFisso') }}</small>
+          <small v-if="isEdit" class="wiz-hint">{{ t('fileJob.epOrigineFisso') }}</small>
+        </div>
         </div>
       </div>
 
-      <div v-show="step === 2" class="modal-body">
+      <div v-show="step === 2" class="wiz-body">
         <FolderBrowser
           v-model="form.source_paths"
           :endpoint-id="form.source_endpoint_id"
           :exclude-presets="form.exclude_presets"
         />
-        <p class="text-muted mt-2">
+        <p class="wiz-hint mt-2">
           <i18n-t keypath="fileJob.cartelleNota" tag="span"><template #a><strong>#snapshot</strong></template><template #b><strong>@Snapshot</strong></template><template #c><strong>#recycle</strong></template></i18n-t>
         </p>
       </div>
 
-      <div v-show="step === 3" class="modal-body">
+      <div v-show="step === 3" class="wiz-body">
         <div class="form-group">
           <label>{{ t('fileJob.epDest') }}</label>
           <select v-model="form.dest_endpoint_id" class="form-input" :disabled="isEdit">
@@ -241,7 +245,7 @@ onMounted(loadEndpoints)
               {{ ep.name || ep.host }}
             </option>
           </select>
-          <small v-if="isEdit" class="text-muted">{{ t('fileJob.epDestFisso') }}</small>
+          <small v-if="isEdit" class="wiz-hint">{{ t('fileJob.epDestFisso') }}</small>
         </div>
         <div class="form-group">
           <label>{{ t('fileJob.shareDest') }}</label>
@@ -254,7 +258,7 @@ onMounted(loadEndpoints)
             share-only
             :hint="t('fileJob.shareAiuto')"
           />
-          <small class="text-muted">
+          <small class="wiz-hint">
             {{ t('fileJob.shareNota') }}
           </small>
         </div>
@@ -269,7 +273,7 @@ onMounted(loadEndpoints)
         />
       </div>
 
-      <div v-show="step === 4" class="modal-body">
+      <div v-show="step === 4" class="wiz-body">
         <FileReplPathMapping
           v-if="form.source_paths.length"
           class="mb-2"
@@ -280,37 +284,42 @@ onMounted(loadEndpoints)
           :source-label="sourceEndpointName"
           :dest-label="destEndpointName"
         />
+        <div class="wiz-checks">
         <label class="checkbox-label">
           <input v-model="form.delete_on_dest" type="checkbox" />
           {{ t('fileJob.mirror') }}
+          <InfoTip :text="t('fileJob.esclusioniNota', { elenco: '#snapshot, @Snapshot, #recycle, @eaDir' })" />
         </label>
-        <p class="text-muted mt-2">
-          <i18n-t keypath="fileJob.esclusioniNota" tag="span"><template #elenco><code>#snapshot</code>, <code>@Snapshot</code>, <code>#recycle</code>, <code>@eaDir</code></template></i18n-t>
-        </p>
+        </div>
         <div class="form-group mt-3">
           <label>{{ t('fileJob.quando') }}</label>
           <ScheduleEditor v-model="form.schedule_config" @cron="form.schedule = $event" />
         </div>
+        <div class="wiz-grid">
         <div class="form-group">
-          <label>{{ t('fileJob.notifiche') }}</label>
+          <label>{{ t('fileJob.notifiche') }} <InfoTip :text="t('fileJob.notNota')" /></label>
           <select v-model="form.notify_mode" class="form-input">
             <option value="daily">{{ t('fileJob.nDaily') }}</option>
             <option value="failure">{{ t('fileJob.nFailure') }}</option>
             <option value="always">{{ t('fileJob.nAlways') }}</option>
             <option value="never">{{ t('fileJob.nNever') }}</option>
           </select>
-          <small class="text-muted">
-            {{ t('fileJob.notNota') }}
-          </small>
         </div>
         <div class="form-group">
           <label>{{ t('fileJob.oggetto') }}</label>
           <input v-model="form.notify_subject" type="text" class="form-input" :placeholder="t('fileJob.segnOggetto')" />
         </div>
-        <div class="form-group">
-          <label>{{ t('fileJob.escludi') }}</label>
-          <textarea v-model="form.exclude_patterns" class="form-input" rows="3" />
         </div>
+        <details class="fold">
+          <summary>{{ t('jobModale.avanzate') }}</summary>
+          <div class="fold-body">
+            <div class="form-group">
+              <label>{{ t('fileJob.escludi') }}</label>
+              <textarea v-model="form.exclude_patterns" class="form-input" rows="3" />
+            </div>
+          </div>
+        </details>
+
         <QnapImmutabilityHint
           :snapshot-schedule="form.snapshot_schedule"
           :expiration-days="form.expiration_days"
@@ -318,18 +327,24 @@ onMounted(loadEndpoints)
         />
       </div>
 
-      <p v-if="errorMsg" class="modal-error">{{ errorMsg }}</p>
+      <p v-if="errorMsg" class="wiz-error">{{ errorMsg }}</p>
 
-      <footer class="modal-foot">
-        <button v-if="step > 1" type="button" class="btn btn-secondary" @click="step--">{{ t('comune.indietro') }}</button>
-        <button v-if="step < 4" type="button" class="btn btn-primary" :disabled="step === 1 && (!form.name.trim() || !form.source_endpoint_id)" @click="step++">{{ t('comune.avanti') }}</button>
+      <footer class="wiz-foot">
+        <button type="button" class="btn btn-secondary btn-sm" @click="$emit('close')">{{ t('comune.annulla') }}</button>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="step === 1" @click="step--">
+          <Icon name="chevron-left" :size="14" /> {{ t('comune.indietro') }}
+        </button>
+        <button v-if="step < 4" type="button" class="btn btn-primary btn-sm" :disabled="step === 1 && (!form.name.trim() || !form.source_endpoint_id)" @click="step++">
+          {{ t('comune.avanti') }} <Icon name="chevron-right" :size="14" />
+        </button>
         <button
           v-else
           type="button"
-          class="btn btn-primary"
+          class="btn btn-primary btn-sm"
           :disabled="saving || !form.name || !form.source_paths.length"
           @click="submit"
         >
+          <Icon name="check" :size="14" />
           {{ saving ? t('comune.salvataggio') : isEdit ? t('comune.salvaModifiche') : t('fileJob.crea') }}
         </button>
       </footer>
@@ -338,20 +353,11 @@ onMounted(loadEndpoints)
 </template>
 
 <style scoped>
-.modal-overlay {
-  position: fixed; inset: 0; background: var(--velo);
-  display: flex; align-items: center; justify-content: center; z-index: 1000;
-}
-.modal-card {
-  background: var(--bg-primary, #111); border-radius: 12px;
-  width: min(720px, 94vw); max-height: 90vh; overflow: auto;
-}
-.modal-head, .modal-foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px; }
-.modal-body { padding: 0 14px 16px; }
-.modal-error { padding: 0 14px 12px; color: var(--danger, #e74c3c); font-size: 0.875rem; }
-.steps { display: flex; gap: 12px; padding: 0 14px 12px; font-size: 0.85rem; opacity: 0.7; }
-.steps .active { opacity: 1; font-weight: 600; }
-.mt-3 { margin-top: 12px; }
-.mb-3 { margin-bottom: 12px; }
-.text-muted { opacity: 0.75; font-size: 0.85rem; display: block; margin-top: 4px; }
+/* Cornice, passi, campi e piede stanno in style.css (.wiz-*, 3.42.0). */
+.fr-wiz { --wiz-w: 760px; }
+.mt-2 { margin-top: var(--space-2); }
+.mt-3 { margin-top: var(--space-3); }
+.mb-2 { margin-bottom: var(--space-2); }
+.d-block { display: block; }
+.wiz-hint { display: block; margin-top: 2px; }
 </style>

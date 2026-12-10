@@ -16,6 +16,8 @@ import {
 import { normalizeQnapDestShare, normalizeQnapStagingPath } from '../../utils/qnapPath'
 import { compactSourcePaths } from '../../utils/pathSelection'
 import { useI18n } from 'vue-i18n'
+import Icon from '../ui/Icon.vue'
+import InfoTip from '../ui/InfoTip.vue'
 
 const { t } = useI18n()
 
@@ -280,21 +282,22 @@ onMounted(loadEndpoints)
 </script>
 
 <template>
-  <div class="modal-overlay" @click.self="$emit('close')">
-    <div class="modal-card">
-      <header class="modal-head">
+  <div class="wiz-overlay" @click.self="$emit('close')">
+    <div class="wiz ns-wiz">
+      <header class="wiz-head">
         <h2>{{ isEdit ? t('nasJob.modifica') : soloS3 ? t('nasJob.nuovoS3') : t('nasJob.nuovo') }}</h2>
-        <button type="button" class="btn btn-sm" @click="$emit('close')">✕</button>
+        <button type="button" class="btn btn-sm btn-icon" :title="t('comune.chiudi')" :aria-label="t('comune.chiudi')" @click="$emit('close')"><Icon name="x" :size="16" /></button>
       </header>
 
-      <nav class="steps">
-        <span :class="{ active: step === 1 }">{{ t('fileJob.p1') }}</span>
-        <span :class="{ active: step === 2 }">{{ t('fileJob.p2') }}</span>
-        <span :class="{ active: step === 3 }">{{ t('fileJob.p3') }}</span>
-        <span :class="{ active: step === 4 }">{{ t('fileJob.p4') }}</span>
+      <nav class="wiz-steps">
+        <span v-for="n in 4" :key="n" class="wiz-step" :class="{ active: step === n, done: step > n }">
+          <span class="wiz-step-num">{{ n }}</span>
+          <span class="wiz-step-label">{{ t(`fileJob.p${n}`) }}</span>
+        </span>
       </nav>
 
-      <div v-show="step === 1" class="modal-body">
+      <div v-show="step === 1" class="wiz-body">
+        <div class="wiz-grid">
         <div class="form-group">
           <label>{{ t('fileJob.nome') }}</label>
           <input v-model="form.name" class="form-input" />
@@ -307,25 +310,26 @@ onMounted(loadEndpoints)
               {{ ep.name || ep.host }} ({{ ep.endpoint_type }})
             </option>
           </select>
-          <small v-if="isEdit" class="text-muted">{{ t('fileJob.epOrigineFisso') }}</small>
+          <small v-if="isEdit" class="wiz-hint">{{ t('fileJob.epOrigineFisso') }}</small>
+        </div>
         </div>
       </div>
 
-      <div v-show="step === 2" class="modal-body">
+      <div v-show="step === 2" class="wiz-body">
         <FolderBrowser
           v-model="form.source_paths"
           :endpoint-id="form.source_endpoint_id"
           :exclude-presets="form.exclude_presets"
         />
-        <p class="text-muted mt-2">
+        <p class="wiz-hint mt-2">
           <i18n-t keypath="nasJob.cartelleNota" tag="span"><template #a><strong>#snapshot</strong></template><template #b><strong>@Snapshot</strong></template><template #c><strong>#recycle</strong></template></i18n-t>
         </p>
-        <p class="text-muted">
+        <p class="wiz-hint">
           {{ t('nasJob.nonDoppio') }}
         </p>
       </div>
 
-      <div v-show="step === 3" class="modal-body">
+      <div v-show="step === 3" class="wiz-body">
         <div class="form-group">
           <label>{{ t('nasJob.epDest') }}</label>
           <select v-model="form.dest_endpoint_id" class="form-input" :disabled="isEdit">
@@ -334,13 +338,13 @@ onMounted(loadEndpoints)
               {{ ep.name || ep.host }}
             </option>
           </select>
-          <small v-if="isEdit" class="text-muted">{{ t('fileJob.epDestFisso') }}</small>
-          <small v-else-if="soloS3 && !destEndpoints.length" class="text-muted">{{ t('nasJob.nessunBucket') }}</small>
+          <small v-if="isEdit" class="wiz-hint">{{ t('fileJob.epDestFisso') }}</small>
+          <small v-else-if="soloS3 && !destEndpoints.length" class="wiz-hint">{{ t('nasJob.nessunBucket') }}</small>
         </div>
         <div v-if="versoS3" class="form-group">
           <label>{{ t('nasJob.cartellaBucket') }}</label>
           <input :value="cartellaBucket || '—'" class="form-input" readonly />
-          <small class="text-muted">{{ t('nasJob.cartellaBucketNota') }}</small>
+          <small class="wiz-hint">{{ t('nasJob.cartellaBucketNota') }}</small>
         </div>
         <div v-else class="form-group">
           <label>{{ t('nasJob.percorsoBase') }}</label>
@@ -353,7 +357,7 @@ onMounted(loadEndpoints)
             share-only
             :hint="t('nasJob.shareAiuto')"
           />
-          <small class="text-muted">
+          <small class="wiz-hint">
             {{ t('nasJob.shareNota') }}
           </small>
         </div>
@@ -368,15 +372,15 @@ onMounted(loadEndpoints)
         />
       </div>
 
-      <div v-show="step === 4" class="modal-body">
+      <div v-show="step === 4" class="wiz-body">
         <div class="engine-panel">
-          <h4>{{ t('nasJob.motore') }}</h4>
+          <label class="ns-label">{{ t('nasJob.motore') }}</label>
           <select v-if="!versoS3" v-model="form.sync_method" class="form-input">
             <option value="auto">{{ t('nasJob.mAuto') }}</option>
             <option value="direct_rsync">{{ t('nasJob.mRsync') }}</option>
             <option value="rclone_smb">{{ t('nasJob.mRclone') }}</option>
           </select>
-          <p v-if="engineHint" class="text-muted">{{ engineHint }}</p>
+          <p v-if="engineHint" class="wiz-hint">{{ engineHint }}</p>
           <button
             v-if="isEdit"
             type="button"
@@ -405,50 +409,53 @@ onMounted(loadEndpoints)
           :source-label="sourceEndpointName"
           :dest-label="destEndpointName"
         />
+        <div class="wiz-checks">
         <label class="checkbox-label">
           <input v-model="form.delete_on_dest" type="checkbox" />
           {{ t('nasJob.mirror') }}
+          <InfoTip :text="t('nasJob.esclusioniNota', { elenco: '#snapshot, @Snapshot, #recycle, @eaDir' })" />
         </label>
-        <p class="text-muted mt-2">
-          <i18n-t keypath="nasJob.esclusioniNota" tag="span"><template #elenco><code>#snapshot</code>, <code>@Snapshot</code>, <code>#recycle</code>, <code>@eaDir</code></template></i18n-t>
-        </p>
-        <template v-if="form.sync_method !== 'direct_rsync'">
-          <label class="checkbox-label mt-2">
-            <input v-model="form.rclone_size_only" type="checkbox" />
-            {{ t('nasJob.sizeOnly') }}
-          </label>
-          <p class="text-muted mt-2">
-            <i18n-t keypath="nasJob.rcloneNota" tag="span"><template #a><code>--no-traverse</code></template><template #b><code>--fast-list</code></template></i18n-t>
-          </p>
-        </template>
-        <div class="form-group">
-          <label>{{ t('nasJob.banda') }}</label>
-          <input v-model.number="form.bandwidth_limit_kb" type="number" class="form-input" />
         </div>
         <div class="form-group mt-3">
           <label>{{ t('fileJob.quando') }}</label>
           <ScheduleEditor v-model="form.schedule_config" @cron="form.schedule = $event" />
         </div>
+        <div class="wiz-grid">
         <div class="form-group">
-          <label>{{ t('fileJob.notifiche') }}</label>
+          <label>{{ t('fileJob.notifiche') }} <InfoTip :text="t('fileJob.notNota')" /></label>
           <select v-model="form.notify_mode" class="form-input">
             <option value="daily">{{ t('fileJob.nDaily') }}</option>
             <option value="failure">{{ t('fileJob.nFailure') }}</option>
             <option value="always">{{ t('fileJob.nAlways') }}</option>
             <option value="never">{{ t('fileJob.nNever') }}</option>
           </select>
-          <small class="text-muted">
-            {{ t('fileJob.notNota') }}
-          </small>
         </div>
         <div class="form-group">
           <label>{{ t('fileJob.oggetto') }}</label>
           <input v-model="form.notify_subject" type="text" class="form-input" :placeholder="t('nasJob.segnOggetto')" />
         </div>
-        <div class="form-group">
-          <label>{{ t('fileJob.escludi') }}</label>
-          <textarea v-model="form.exclude_patterns" class="form-input" rows="3" />
         </div>
+        <details class="fold">
+          <summary>{{ t('jobModale.avanzate') }}</summary>
+          <div class="fold-body">
+            <label v-if="form.sync_method !== 'direct_rsync'" class="checkbox-label mb-2">
+              <input v-model="form.rclone_size_only" type="checkbox" />
+              {{ t('nasJob.sizeOnly') }}
+              <InfoTip :text="t('nasJob.rcloneNota', { a: '--no-traverse', b: '--fast-list' })" />
+            </label>
+            <div class="wiz-grid">
+              <div class="form-group">
+                <label>{{ t('nasJob.banda') }}</label>
+                <input v-model.number="form.bandwidth_limit_kb" type="number" class="form-input" />
+              </div>
+              <div class="form-group field-full">
+                <label>{{ t('fileJob.escludi') }}</label>
+                <textarea v-model="form.exclude_patterns" class="form-input" rows="3" />
+              </div>
+            </div>
+          </div>
+        </details>
+
         <QnapImmutabilityHint
           v-if="destEndpointType === 'qnap'"
           :snapshot-schedule="form.snapshot_schedule"
@@ -457,18 +464,24 @@ onMounted(loadEndpoints)
         />
       </div>
 
-      <p v-if="errorMsg" class="modal-error">{{ errorMsg }}</p>
+      <p v-if="errorMsg" class="wiz-error">{{ errorMsg }}</p>
 
-      <footer class="modal-foot">
-        <button v-if="step > 1" type="button" class="btn btn-secondary" @click="step--">{{ t('comune.indietro') }}</button>
-        <button v-if="step < 4" type="button" class="btn btn-primary" :disabled="step === 1 && (!form.name.trim() || !form.source_endpoint_id)" @click="step++">{{ t('comune.avanti') }}</button>
+      <footer class="wiz-foot">
+        <button type="button" class="btn btn-secondary btn-sm" @click="$emit('close')">{{ t('comune.annulla') }}</button>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="step === 1" @click="step--">
+          <Icon name="chevron-left" :size="14" /> {{ t('comune.indietro') }}
+        </button>
+        <button v-if="step < 4" type="button" class="btn btn-primary btn-sm" :disabled="step === 1 && (!form.name.trim() || !form.source_endpoint_id)" @click="step++">
+          {{ t('comune.avanti') }} <Icon name="chevron-right" :size="14" />
+        </button>
         <button
           v-else
           type="button"
-          class="btn btn-primary"
+          class="btn btn-primary btn-sm"
           :disabled="saving || !form.name || !form.source_paths.length"
           @click="submit"
         >
+          <Icon name="check" :size="14" />
           {{ saving ? t('comune.salvataggio') : isEdit ? t('comune.salvaModifiche') : t('fileJob.crea') }}
         </button>
       </footer>
@@ -477,22 +490,16 @@ onMounted(loadEndpoints)
 </template>
 
 <style scoped>
-.modal-overlay {
-  position: fixed; inset: 0; background: var(--velo);
-  display: flex; align-items: center; justify-content: center; z-index: 1000;
-}
-.modal-card {
-  background: var(--bg-primary, #111); border-radius: 12px;
-  width: min(720px, 94vw); max-height: 90vh; overflow: auto;
-}
-.modal-head, .modal-foot { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px; }
-.modal-body { padding: 0 14px 16px; }
-.modal-error { padding: 0 14px 12px; color: var(--danger, #e74c3c); font-size: 0.875rem; }
-.steps { display: flex; gap: 12px; padding: 0 14px 12px; font-size: 0.85rem; opacity: 0.7; }
-.steps .active { opacity: 1; font-weight: 600; }
-.mt-3 { margin-top: 12px; }
-.mb-3 { margin-bottom: 12px; }
-.text-muted { opacity: 0.75; font-size: 0.85rem; display: block; margin-top: 4px; }
-.engine-panel { border: 1px solid var(--border-color, #333); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
-.preflight-list { list-style: none; padding: 8px 0 0; margin: 0; font-size: .85rem; }
+/* Cornice, passi, campi e piede stanno in style.css (.wiz-*, 3.42.0). */
+.ns-wiz { --wiz-w: 760px; }
+.mt-2 { margin-top: var(--space-2); }
+.mt-3 { margin-top: var(--space-3); }
+.mb-2 { margin-bottom: var(--space-2); }
+.d-block { display: block; }
+.wiz-hint { display: block; margin-top: 2px; }
+.engine-panel { margin-bottom: var(--space-3); }
+.ns-label { display: block; margin-bottom: 3px; font-size: var(--t-small); font-weight: 600; color: var(--color-text-secondary); }
+.preflight-list { list-style: none; padding: 6px 0 0; margin: 0; font-size: var(--t-small); }
+.text-success { color: var(--color-success-fg); }
+.text-danger { color: var(--color-danger-fg); }
 </style>

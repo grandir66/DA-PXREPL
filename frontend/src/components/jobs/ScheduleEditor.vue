@@ -7,11 +7,11 @@
         type="button"
         class="se-kind-card"
         :class="{ active: model.kind === opt.value }"
+        :title="t(`pianificazione.suggerimento.${opt.value}`)"
         @click="setKind(opt.value)"
       >
-        <span class="se-kind-icon"><Icon :name="opt.icon" :size="16" /></span>
-        <span class="se-kind-label">{{ t(`pianificazione.tipo.${opt.value}`) }}</span>
-        <span class="se-kind-hint">{{ t(`pianificazione.suggerimento.${opt.value}`) }}</span>
+        <Icon :name="opt.icon" :size="14" />
+        <span>{{ t(`pianificazione.tipo.${opt.value}`) }}</span>
       </button>
     </div>
 
@@ -116,26 +116,12 @@
     </div>
 
     <div class="se-preview">
-      <div class="se-preview-row">
-        <span class="se-preview-label">{{ t('pianificazione.riepilogo') }}</span>
-        <span class="se-preview-value" :class="{ 'is-error': !!preview.error }">
-          {{ preview.human || '—' }}
-        </span>
-      </div>
-      <div class="se-preview-row" v-if="preview.cron">
-        <span class="se-preview-label">{{ t('pianificazione.cron') }}</span>
-        <code class="se-preview-cron">{{ preview.cron }}</code>
-      </div>
-      <div class="se-preview-row" v-if="preview.error">
-        <span class="se-preview-label">{{ t('comune.errore') }}</span>
-        <span class="se-preview-value is-error">{{ preview.error }}</span>
-      </div>
-      <div class="se-next" v-if="preview.next_runs.length">
-        <span class="se-preview-label">{{ t('pianificazione.prossimeEsecuzioni') }}</span>
-        <ul>
-          <li v-for="(run, i) in preview.next_runs" :key="i">{{ formatRun(run) }}</li>
-        </ul>
-      </div>
+      <span v-if="preview.error" class="se-preview-value is-error">✕ {{ preview.error }}</span>
+      <span v-else class="se-preview-value">{{ preview.human || '—' }}</span>
+      <code v-if="preview.cron" class="se-preview-cron" :title="t('pianificazione.cron')">{{ preview.cron }}</code>
+      <span v-if="preview.next_runs.length" class="se-next">
+        {{ t('pianificazione.prossimeEsecuzioni') }}: {{ preview.next_runs.slice(0, 3).map(formatRun).join(' · ') }}
+      </span>
     </div>
   </div>
 </template>
@@ -269,149 +255,77 @@ function formatRun(iso: string) {
 </script>
 
 <style scoped>
-.schedule-editor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
+.schedule-editor { display: flex; flex-direction: column; gap: var(--space-2); }
 
-.se-kind-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-2);
-}
-
+/* Tipo di pianificazione: una fila di pulsanti, la spiegazione nel title (3.42.0) */
+.se-kind-grid { display: flex; flex-wrap: wrap; gap: 4px; }
 .se-kind-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: var(--space-3);
-  background: var(--color-bg-element);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   color: var(--color-text-primary);
+  font-size: var(--t-small);
   cursor: pointer;
-  text-align: left;
-  transition: border-color 0.15s, background 0.15s;
 }
-.se-kind-card:hover {
-  border-color: var(--color-border-hover);
-  background: var(--color-bg-hover);
-}
+.se-kind-card:hover { background: var(--color-bg-hover); }
 .se-kind-card.active {
   border-color: var(--color-primary);
   background: var(--color-primary-dim);
-}
-.se-kind-icon {
-  font-size: 1.1rem;
-}
-.se-kind-label {
   font-weight: 600;
-  font-size: 0.85rem;
-}
-.se-kind-hint {
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
+  box-shadow: inset 0 -2px 0 var(--color-primary);
 }
 
 .se-form {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  background: var(--color-bg-surface);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
-.se-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.se-row-block {
-  flex-direction: column;
-  align-items: flex-start;
-}
-.se-label {
-  min-width: 160px;
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-}
-.se-input-sm {
-  max-width: 110px;
-}
-.se-hint {
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-}
+.se-row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.se-row-block { flex-basis: 100%; }
+.se-label { font-size: var(--t-small); font-weight: 600; color: var(--color-text-secondary); }
+.se-input-sm { max-width: 100px; }
+.se-hint { font-size: var(--t-small); color: var(--color-text-secondary); }
 
-.se-weekdays {
-  display: flex;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-}
+.se-weekdays { display: flex; gap: 4px; flex-wrap: wrap; }
 .se-weekday {
-  padding: 6px 12px;
-  background: var(--color-bg-element);
+  height: 26px;
+  padding: 0 10px;
+  background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
   font-weight: 600;
   font-size: var(--t-small);
   cursor: pointer;
-  transition: all 0.15s;
-}
-.se-weekday:hover {
-  border-color: var(--color-border-hover);
 }
 .se-weekday.active {
   background: var(--color-primary-dim);
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--color-text-primary);
 }
 
 .se-preview {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--color-bg-surface);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-}
-.se-preview-row {
-  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-3);
-  font-size: 0.85rem;
-}
-.se-preview-label {
-  min-width: 140px;
+  gap: 4px var(--space-3);
   font-size: var(--t-small);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--color-text-secondary);
 }
-.se-preview-value {
-  color: var(--color-text-primary);
-}
-.se-preview-value.is-error {
-  color: var(--color-danger-fg);
-}
+.se-preview-value { color: var(--color-text-primary); font-weight: 600; }
+.se-preview-value.is-error { color: var(--color-danger-fg); }
 .se-preview-cron {
   font-family: var(--font-mono);
   background: var(--color-bg-element);
-  padding: 2px 6px;
+  padding: 0 6px;
   border-radius: var(--radius-sm);
-  font-size: var(--t-small);
-}
-.se-next ul {
-  margin: var(--space-1) 0 0;
-  padding-left: var(--space-5);
-  font-size: var(--t-small);
-  color: var(--color-text-secondary);
-  font-family: var(--font-mono);
 }
 </style>
