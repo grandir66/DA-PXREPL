@@ -81,11 +81,17 @@ const destEndpointType = computed(
 )
 
 const versoS3 = computed(() => destEndpointType.value === 's3')
-const cartellaBucket = computed({
-  get: () => form.dest_base_path.replace(/^\/+/, ''),
-  set: (v: string) => {
-    form.dest_base_path = '/' + v.trim().replace(/^\/+|\/+$/g, '')
-  },
+// Stessa regola del server (destinazione_s3.py): la cartella nel bucket viene dal nome del job.
+const cartellaBucket = computed(() => {
+  if (isEdit.value) return form.dest_base_path.replace(/^\/+/, '')
+  return form.name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '')
 })
 watch(versoS3, (s3, prima) => {
   if (isEdit.value) return
@@ -327,7 +333,7 @@ onMounted(loadEndpoints)
         </div>
         <div v-if="versoS3" class="form-group">
           <label>{{ t('nasJob.cartellaBucket') }}</label>
-          <input v-model="cartellaBucket" class="form-input" placeholder="nas-ufficio" />
+          <input :value="cartellaBucket || '—'" class="form-input" readonly />
           <small class="text-muted">{{ t('nasJob.cartellaBucketNota') }}</small>
         </div>
         <div v-else class="form-group">

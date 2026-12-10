@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.39.4] - 2026-12-10
+
+### Modifiche
+- **Repliche verso S3, un bucket per NAS**: un bucket riceve le copie di un solo NAS di origine, perché blocco, scadenza e chiavi sono del bucket intero; un job da un altro NAS verso lo stesso bucket viene rifiutato con il nome del NAS che lo usa già. La cartella dentro il bucket non si scrive più a mano: la sceglie il prodotto dal nome del job («Ufficio Tecnico» → `ufficio-tecnico`), deve essere diversa per ogni job e non cambia più, nemmeno rinominando il job, altrimenti le copie già fatte resterebbero sotto il nome di prima (`backend/services/nas_sync/destinazione_s3.py`).
+
 ## [3.39.3] - 2026-12-10
 
 ### Aggiunte

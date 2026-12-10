@@ -1641,7 +1641,7 @@
     "rcloneNota": "rclone usa {a} e {b} per fare meno chiamate SMB sulle cartelle con molti file.",
     "usaS3": "Verrà usato rclone verso S3: i dati passano dall'appliance, versioni e blocco li tiene il bucket.",
     "cartellaBucket": "Cartella nel bucket",
-    "cartellaBucketNota": "Facoltativa. Le cartelle scelte finiscono qui sotto con il loro percorso."
+    "cartellaBucketNota": "La sceglie il prodotto dal nome del job e poi non cambia, nemmeno rinominando il job. Ogni NAS ha il suo bucket: blocco, scadenza e chiavi sono del bucket intero."
   },
   "nasEndpoint": {
     "rDest": "Destinazione",

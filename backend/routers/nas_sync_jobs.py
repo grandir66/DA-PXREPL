@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from database import FileEndpoint, JobLog, get_db
 from routers.auth import User, get_current_user, require_operator
 from services.file_replication.path_utils import compact_source_paths
-from services.nas_sync.capabilities import resolve_capabilities, resolve_engine
+from services.nas_sync.capabilities import ENGINE_RCLONE_S3, resolve_capabilities, resolve_engine
+from services.nas_sync.destinazione_s3 import cartella_dal_nome, controlla_destinazione
 from services.nas_sync.du_catalog import (
     get_catalog_progress,
     refresh_job_du_catalog,
@@ -195,13 +196,22 @@ async def create_job(
         engine, _ = resolve_engine(body.sync_method, source, dest)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    dest_base_path = body.dest_base_path.strip() or "/"
+    if engine == ENGINE_RCLONE_S3:
+        # Un bucket per NAS, una cartella per job scelta dal nome: vedi destinazione_s3.py.
+        try:
+            cartella = cartella_dal_nome(body.name)
+            controlla_destinazione(db, source.id, dest.id, cartella)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        dest_base_path = "/" + cartella
     job = NasSyncJob(
         name=body.name,
         description=body.description,
         source_endpoint_id=body.source_endpoint_id,
         dest_endpoint_id=body.dest_endpoint_id,
         source_paths=compact_source_paths(body.source_paths),
-        dest_base_path=body.dest_base_path.strip() or "/",
+        dest_base_path=dest_base_path,
         sync_method=body.sync_method,
         resolved_engine=engine,
         delete_on_dest=body.delete_on_dest,
@@ -250,6 +260,9 @@ def update_job(
     data = body.model_dump(exclude_unset=True)
     if data.get("source_paths") is not None:
         data["source_paths"] = compact_source_paths(data["source_paths"])
+    if job.resolved_engine == ENGINE_RCLONE_S3:
+        # La cartella nel bucket non si sposta: le copie già fatte resterebbero sotto il nome di prima.
+        data.pop("dest_base_path", None)
     for key, value in data.items():
         setattr(job, key, value)
     job.updated_at = datetime.utcnow()

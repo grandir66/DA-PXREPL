@@ -36,8 +36,12 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
   `dapx-versioni-vecchie`, provata contro RustFS (messa, letta, tolta). Non provato che RustFS tolga
   davvero le versioni allo scadere.
 - [ ] **Riccardo, 10/12: «dovremmo pensare a come gestire i bucket specifici o il folder in cui salvare le
-  repliche».** Oggi: un endpoint = un bucket, il job sceglie una cartella libera dentro. Da decidere lo
-  schema (un bucket per cliente o per NAS, cartella fissa per job) e se il prodotto crea i bucket.
+  repliche».** Deciso da Riccardo il 10/12: **un bucket per NAS**, cartella per job scelta dal prodotto
+  dal nome del job. Fatto nella 3.39.4 (`destinazione_s3.py`).
+- [ ] Riccardo, 10/12: «le credenziali di config dell'object storage devono essere impostabili». Oggi
+  indirizzo, regione e chiavi si mettono e si cambiano nell'endpoint, una volta per bucket. Da chiarire se
+  intende un «account S3» unico (servizio e chiavi una volta sola) da cui scegliere o creare i bucket.
+- [ ] Da decidere: i bucket li crea il prodotto (col blocco acceso) o Riccardo dal fornitore.
 - [ ] Cifratura prima dell'uscita (Riccardo: «eventualmente»): `crypt` di rclone, da decidere.
 - Risposte di Riccardo, 10/12: fornitori Wasabi, IDrive, RustFS, MinIO o altri; qualche tera; giorni di
   blocco da impostare; per Domarc e per i clienti.

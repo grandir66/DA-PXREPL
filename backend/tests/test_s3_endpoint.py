@@ -197,3 +197,35 @@ def test_scadenza_letta_e_tolta(monkeypatch):
     assert asyncio.run(b._regole_scadenza()) == (45, [])
     asyncio.run(b.imposta_scadenza(0))
     assert chiamate[-1][0] == "DELETE"
+
+
+# ---- un bucket per NAS, una cartella per job
+
+from services.nas_sync.destinazione_s3 import cartella_dal_nome, controlla_destinazione  # noqa: E402
+
+
+def test_cartella_dal_nome_del_job():
+    assert cartella_dal_nome("Ufficio Tecnico (dati)") == "ufficio-tecnico-dati"
+    assert cartella_dal_nome("Contabilità 2026") == "contabilita-2026"
+    with pytest.raises(ValueError):
+        cartella_dal_nome("—")
+
+
+class _Db:
+    """Sessione finta: restituisce i job dati per NasSyncJob e un NAS per FileEndpoint."""
+
+    def __init__(self, job):
+        self._job = job
+
+    def query(self, modello):
+        righe = self._job if modello.__name__ == "NasSyncJob" else [SimpleNamespace(name="NAS vecchio", host="h")]
+        return SimpleNamespace(filter=lambda *a: SimpleNamespace(all=lambda: righe, first=lambda: righe[0]))
+
+
+def test_un_bucket_serve_un_solo_nas_e_una_cartella_un_solo_job():
+    esistente = SimpleNamespace(source_endpoint_id=1, dest_base_path="/ufficio", name="Ufficio")
+    controlla_destinazione(_Db([esistente]), 1, 9, "contabilita")  # stesso NAS, altra cartella: va bene
+    with pytest.raises(ValueError, match="ogni NAS ha il suo bucket"):
+        controlla_destinazione(_Db([esistente]), 2, 9, "contabilita")
+    with pytest.raises(ValueError, match="già del job «Ufficio»"):
+        controlla_destinazione(_Db([esistente]), 1, 9, "ufficio")
