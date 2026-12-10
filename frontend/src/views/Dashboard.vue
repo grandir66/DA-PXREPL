@@ -72,8 +72,8 @@
               </tr>
               <tr v-for="r in gr.righe" :key="r.chiave" :class="{ spento: !r.job.attivo }">
                 <td class="col-nome">
-                  <div class="nome">{{ r.job.nome }}</div>
-                  <div v-if="r.vm" class="sotto">{{ r.vm }}</div>
+                  <span class="nome">{{ r.job.nome }}</span>
+                  <span v-if="r.vm" class="sotto"> · {{ r.vm }}</span>
                 </td>
                 <td>{{ nomeNodo(r.job.nodo_id) }}</td>
                 <td class="col-giorni">
@@ -803,15 +803,19 @@ function vaiA(key: string) {
   grid-template-columns: repeat(14, 20px);
   gap: 3px;
 }
+/* La testata della tabella è scura: i numeri ne prendono il colore */
 .giorni.testa span {
   font-size: var(--t-small);
   font-weight: 400;
   text-align: center;
-  color: var(--color-text-secondary);
+  color: inherit;
+  opacity: 0.75;
 }
 .giorni.testa span.oggi {
   font-weight: 700;
-  color: var(--color-text-primary);
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .g {
   display: inline-block;
@@ -851,6 +855,10 @@ function vaiA(key: string) {
 }
 .job-14 .col-nome {
   min-width: 220px;
+}
+.job-14 td {
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 .job-14 .quando {
   white-space: nowrap;

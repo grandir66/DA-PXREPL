@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.43.1] - 2026-12-11
+
+### Correzioni
+- Dashboard vista a Domarc: nella barra dei 14 giorni il numero di oggi era blu notte sulla testata blu notte e non si leggeva; ora i numeri prendono il colore della testata e oggi è sottolineato. Le righe dei job stanno su una riga sola (nome del job · VM), così il riquadro è più corto (`frontend/src/views/Dashboard.vue`).
+
 ## [3.43.0] - 2026-12-11
 
 ### Novità
