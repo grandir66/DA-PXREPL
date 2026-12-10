@@ -486,3 +486,11 @@ Riccardo, 10/12: «installiamo un server da-rustfs sul nodo px-04 e diamogli 200
 - [ ] Traffico in chiaro (http) e console 9001 aperta sulla VLAN 4: da decidere se mettere TLS e chiudere la console.
 - [ ] Nessun job punta ancora a «DA-RUSTFS»: il job «test» resta spento e punta al RustFS di prova. RustFS di prova (18 GB nell'LXC 332) ancora da togliere.
 
+
+## 2026-12-10 — Idee: backup file oltre i NAS (Riccardo: da valutare, niente codice ancora)
+
+Riccardo: estendere sorgenti a share SMB Windows/generiche, valutare un db interno di file e versioni, e una cache locale per resistere a blocchi temporanei verso S3.
+Stato verificato oggi: Synology, QNAP, Windows (SMB, motore rclone) e Linux (rsync/SSH) ci sono già come endpoint; S3 come destinazione con versioni del bucket e ripristino a una data (`--s3-version-at`).
+- [ ] SMB generico (Samba, NAS di altre marche): tipo endpoint «SMB generico», stesso motore rclone_smb del Windows; da provare su una share vera (domini, SMB3, firma).
+- [ ] Indice file: tabella per job (percorso, dimensione, mtime, hash opzionale, versione S3, prima/ultima vista) scritta dall'output JSON di rclone; serve per cercare un file, il «cosa è cambiato», i report. Non sostituisce le versioni del bucket (restano la fonte vera). Da decidere: tetto di righe e conservazione.
+- [ ] Cache/coda locale verso S3: copia NAS→disco appliance sempre, poi invio a S3 con ripresa; se S3 è giù il job resta «in attesa invio» e riparte, con avviso dopo N ore. Da decidere: spazio disco dedicato, e se basta il solo retry di rclone (`--retries`, `--low-level-retries`) per i blocchi brevi.
