@@ -49,7 +49,7 @@ esterno S3 con versioni e immutabilità, appoggiandosi a prodotti esistenti con 
   installazione ha i suoi endpoint; con più bucket le stesse chiavi si riscrivono per ogni endpoint.
 - [x] **DTS alla 3.39.5 dal 10/12** (Riccardo: «Sì, aggiorna DTS»): snapshot `pre-pxrepl-3395-20261210`
   dell'LXC 124 su DTS-PX-04, da 3.39.2 a 3.39.5, health healthy, nessun errore, nessuna corsa in piedi prima.
-- [ ] **Bucket di DTS senza versioni né blocco** (letto il 10/12, sola lettura): endpoint «S3-IDRIVE»,
+- [-] **Bucket di DTS senza versioni né blocco** (Riccardo, 10/12: «No, va bene così»: resta com'è, non riproporlo) (letto il 10/12, sola lettura): endpoint «S3-IDRIVE»,
   bucket `dts-backup` su IDrive e2: versioni off, nessun blocco degli oggetti, nessuna scadenza. Così le
   copie non sono immutabili e non c'è ripristino a una data. Il blocco di solito si accende solo creando
   il bucket: da decidere con Riccardo se rifarlo prima di creare i job. A DTS nessun job verso S3 ancora.
