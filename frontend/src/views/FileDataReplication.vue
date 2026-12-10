@@ -266,8 +266,9 @@ async function nasRefreshCatalog(job: NasSyncJob) {
 }
 async function nasToggle(id: number) { await nasSyncApi.toggle(id); await refresh() }
 async function nasDelete(id: number) { if (!confirm(t('comune.elimJob'))) return; await nasSyncApi.delete(id); await refresh() }
-function openNasNew() { editingNasJob.value = null; showNasJobModal.value = true; showNewMenu.value = false }
-function openNasEdit(job: NasSyncJob) { editingNasJob.value = job; showNasJobModal.value = true }
+const nasVersoS3 = ref(false)
+function openNasNew(versoS3 = false) { nasVersoS3.value = versoS3; editingNasJob.value = null; showNasJobModal.value = true; showNewMenu.value = false }
+function openNasEdit(job: NasSyncJob) { nasVersoS3.value = false; editingNasJob.value = job; showNasJobModal.value = true }
 function closeNasJobModal() { showNasJobModal.value = false; editingNasJob.value = null }
 function onNasSaved() { closeNasJobModal(); refresh() }
 const restoreJob = ref<NasSyncJob | null>(null)
@@ -379,6 +380,10 @@ const vClickOutside = {
             <li @click="openNasNew()">
               <strong>{{ t('fileDati.nasNas') }}</strong>
               <small>{{ t('fileDati.nasNasSotto') }}</small>
+            </li>
+            <li @click="openNasNew(true)">
+              <strong>{{ t('fileDati.nasS3') }}</strong>
+              <small>{{ t('fileDati.nasS3Sotto') }}</small>
             </li>
             <li @click="openWormNew()">
               <strong>{{ t('fileDati.worm') }}</strong>
@@ -611,7 +616,7 @@ const vClickOutside = {
     />
 
     <!-- Job modali (per tipo) -->
-    <NasSyncJobModal v-if="showNasJobModal" :job="editingNasJob" @close="closeNasJobModal" @saved="onNasSaved" />
+    <NasSyncJobModal v-if="showNasJobModal" :job="editingNasJob" :solo-s3="nasVersoS3" @close="closeNasJobModal" @saved="onNasSaved" />
     <FileReplJobModal v-if="showWormJobModal" :job="editingWormJob" @close="closeWormJobModal" @saved="onWormSaved" />
   </div>
 </template>

@@ -1514,7 +1514,9 @@
     "catRiepilogo": "du {n} cartelle · {q}",
     "confPausa": "Mettere in pausa il job «{nome}»?",
     "confCatalogo": "Aggiornare il catalogo du di «{nome}»?\n\nScansione via SSH sull'origine (primo livello) per le dimensioni delle cartelle e la stima dei tempi. Non avvia la copia.",
-    "confEliminaEndpoint": "Eliminare l'endpoint «{nome}»?"
+    "confEliminaEndpoint": "Eliminare l'endpoint «{nome}»?",
+    "nasS3": "NAS→S3",
+    "nasS3Sotto": "Copia verso un bucket S3, con versioni e blocco se il bucket li ha"
   },
   "fileJob": {
     "modifica": "Modifica il job di replica file",
@@ -1641,7 +1643,9 @@
     "rcloneNota": "rclone usa {a} e {b} per fare meno chiamate SMB sulle cartelle con molti file.",
     "usaS3": "Verrà usato rclone verso S3: i dati passano dall'appliance, versioni e blocco li tiene il bucket.",
     "cartellaBucket": "Cartella nel bucket",
-    "cartellaBucketNota": "La sceglie il prodotto dal nome del job e poi non cambia, nemmeno rinominando il job. Nello stesso bucket possono scrivere più job, ognuno nella sua cartella e con la sua pianificazione; blocco e scadenza sono del bucket e valgono per tutti."
+    "cartellaBucketNota": "La sceglie il prodotto dal nome del job e poi non cambia, nemmeno rinominando il job. Nello stesso bucket possono scrivere più job, ognuno nella sua cartella e con la sua pianificazione; blocco e scadenza sono del bucket e valgono per tutti.",
+    "nuovoS3": "Nuova copia NAS→S3",
+    "nessunBucket": "Nessun bucket fra gli endpoint: aggiungine uno di tipo «Bucket S3» dalla scheda Endpoint."
   },
   "nasEndpoint": {
     "rDest": "Destinazione",

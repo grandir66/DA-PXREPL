@@ -21,6 +21,8 @@ const { t } = useI18n()
 
 const props = defineProps<{
   job?: NasSyncJob | null
+  // Aperto dalla voce «NAS→S3» del menu: la destinazione è solo un bucket.
+  soloS3?: boolean
 }>()
 
 const emit = defineEmits<{ saved: []; close: [] }>()
@@ -64,7 +66,10 @@ const destEndpoints = computed(() =>
   endpoints.value.filter((e) => {
     if (e.role !== 'destination' && e.role !== 'both') return false
     const caps = endpointCaps.value[e.id]
-    return !!caps && (caps.rsync_dest || caps.smb || !!caps.s3)
+    if (!caps) return false
+    // In creazione ogni voce del menu ha le sue destinazioni; in modifica si vedono tutte.
+    if (!isEdit.value) return props.soloS3 ? !!caps.s3 : !caps.s3 && (caps.rsync_dest || caps.smb)
+    return caps.rsync_dest || caps.smb || !!caps.s3
   }),
 )
 
@@ -278,7 +283,7 @@ onMounted(loadEndpoints)
   <div class="modal-overlay" @click.self="$emit('close')">
     <div class="modal-card">
       <header class="modal-head">
-        <h2>{{ isEdit ? t('nasJob.modifica') : t('nasJob.nuovo') }}</h2>
+        <h2>{{ isEdit ? t('nasJob.modifica') : soloS3 ? t('nasJob.nuovoS3') : t('nasJob.nuovo') }}</h2>
         <button type="button" class="btn btn-sm" @click="$emit('close')">✕</button>
       </header>
 
@@ -330,6 +335,7 @@ onMounted(loadEndpoints)
             </option>
           </select>
           <small v-if="isEdit" class="text-muted">{{ t('fileJob.epDestFisso') }}</small>
+          <small v-else-if="soloS3 && !destEndpoints.length" class="text-muted">{{ t('nasJob.nessunBucket') }}</small>
         </div>
         <div v-if="versoS3" class="form-group">
           <label>{{ t('nasJob.cartellaBucket') }}</label>

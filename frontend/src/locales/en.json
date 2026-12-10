@@ -1514,7 +1514,9 @@
     "catRiepilogo": "du {n} folders · {q}",
     "confPausa": "Pause job “{nome}”?",
     "confCatalogo": "Refresh the du catalogue of “{nome}”?\n\nScans the source over SSH (first level) for folder sizes and time estimates. Does not start the copy.",
-    "confEliminaEndpoint": "Delete endpoint “{nome}”?"
+    "confEliminaEndpoint": "Delete endpoint “{nome}”?",
+    "nasS3": "NAS→S3",
+    "nasS3Sotto": "Copy to an S3 bucket, with versions and lock if the bucket has them"
   },
   "fileJob": {
     "modifica": "Edit file replication job",
@@ -1641,7 +1643,9 @@
     "rcloneNota": "rclone uses {a} and {b} to reduce SMB calls on folders with many files.",
     "usaS3": "rclone to S3 will be used: data goes through the appliance, the bucket keeps versions and lock.",
     "cartellaBucket": "Folder in the bucket",
-    "cartellaBucketNota": "The product picks it from the job name and it never changes afterwards, even if the job is renamed. Several jobs can write to the same bucket, each in its own folder and with its own schedule; lock and expiry belong to the bucket and apply to all of them."
+    "cartellaBucketNota": "The product picks it from the job name and it never changes afterwards, even if the job is renamed. Several jobs can write to the same bucket, each in its own folder and with its own schedule; lock and expiry belong to the bucket and apply to all of them.",
+    "nuovoS3": "New NAS→S3 copy",
+    "nessunBucket": "No bucket among the endpoints: add one of type “S3 bucket” from the Endpoints tab."
   },
   "nasEndpoint": {
     "rDest": "Destination",

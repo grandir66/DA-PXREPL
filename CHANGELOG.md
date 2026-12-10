@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.39.6] - 2026-12-10
+
+### Aggiunte
+- **Repliche file dati, voce «NAS→S3» nel menu «Nuovo job»**: la copia verso un bucket ha la sua voce, e il wizard propone come destinazione solo i bucket (se non ce n'è nessuno lo dice). La voce «NAS→NAS» non elenca più i bucket. In modifica non cambia niente.
+
 ## [3.39.5] - 2026-12-10
 
 ### Modifiche
