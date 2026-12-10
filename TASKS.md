@@ -55,9 +55,13 @@ segno) c'è solo nelle schede PBS. Font Inter e tema scuro, non quelli del march
   Cluster, barra dello spazio PBS, font dei pulsanti, riquadri di Sanoid), riguardati.
   Snapshot `pre-ui-chiara-20261210` dell'LXC 332 su 192.168.40.4 tolto il 10/12 (Riccardo: «sì, toglilo»).
 - [ ] DTS: solo quando lo dice Riccardo.
-- [~] Secondo giro sulle finestre dei job (Riccardo, 10/12: «fai il secondo giro sulle
+- [x] Secondo giro sulle finestre dei job (Riccardo, 10/12: «fai il secondo giro sulle
   finestre dei job»): cornice comune `.wiz-*` in `style.css`, spiegazioni dietro la ⓘ
   (`components/ui/InfoTip.vue`), «Avanzate» e selettori chiusi, pulsanti piccoli.
+  3.42.0 e 3.42.1 a Domarc il 10/12; guardate a 1920 la replica ZFS (passo 1 con elenco
+  VM), lo snapshot VM (passo 1), la sync NAS→S3 (passo 4); due difetti corretti nella
+  3.42.1 (numero doppio nei passi, icona «?»). Non guardate: lotto, ripristino PBS,
+  versione inglese a schermo. Snapshot `pre-ui-wiz-20261210` del CT 332 fatto e tolto il 10/12.
 - [ ] Dashboard (Riccardo, 10/12: «la dashboard dovrebbe avere anche indicazioni chiare
   dei job e delle loro esecuzioni ultime dei 14gg con indicazione degli esiti, una barra
   per job»): una riga per job con 14 caselle, una per giorno, esito col segno.
