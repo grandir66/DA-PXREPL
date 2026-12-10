@@ -47,6 +47,8 @@ const progressText = computed(() => formatFileReplProgress(progress.value))
 const reportText = computed(() => {
   if (isLive.value) return progressText.value
   if (progress.value?.report) return progress.value.report as string
+  // Dal 10/12/2026 il registro di una corsa riuscita è già il resoconto.
+  if (latest.value?.output?.startsWith('RESOCONTO')) return latest.value.output.trim()
   if (latest.value?.output?.includes('Cartelle replicate:')) {
     return (latest.value?.output?.split('\n\n--- rclone')[0] || '').trim()
   }
@@ -54,6 +56,7 @@ const reportText = computed(() => {
 })
 const outputText = computed(() => {
   const raw = latest.value?.output || ''
+  if (raw.startsWith('RESOCONTO')) return ''
   if (raw.includes('--- rclone/rsync ---')) {
     return raw.split('--- rclone/rsync ---').slice(1).join('--- rclone/rsync ---').trim()
   }

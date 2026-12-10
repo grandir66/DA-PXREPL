@@ -1,0 +1,176 @@
+"""Resoconto leggibile di una corsa di replica dati.
+
+Riccardo, 10/12/2026: «i resoconti sono illeggibili come sono fatti». Il
+registro di una corsa era l'uscita grezza di rsync (righe di avanzamento
+attaccate e troncate) e non diceva quanti file erano stati controllati,
+copiati o saltati, né se la copia scendeva sotto il primo livello. Qui i
+numeri vengono dalle statistiche di rsync (`--stats`), che sono la fonte:
+il contatore ricavato dalle righe dei file ne perdeva (65.980 contro 69.048
+sulla prima corsa di una cartella di DTS).
+"""
+
+from __future__ import annotations
+
+import re
+
+from services.nas_sync.events import human_bytes
+
+MAX_PROBLEMI = 200
+
+_NUM = r"([\d.,]+)"
+_RE_FILE = re.compile(rf"^Number of files: {_NUM}(?: \((.*)\))?")
+_RE_REG = re.compile(rf"reg: {_NUM}")
+_RE_DIR = re.compile(rf"dir: {_NUM}")
+_RE_COPIATI = re.compile(rf"^Number of (?:regular )?files transferred: {_NUM}")
+_RE_BYTE_TOT = re.compile(rf"^Total file size: {_NUM}")
+_RE_BYTE_COPIATI = re.compile(rf"^Total transferred file size: {_NUM}")
+_RE_PROBLEMA = re.compile(
+    r"^(rsync: |rsync error|file has vanished|skipping |cannot |IO error|ERROR)", re.IGNORECASE
+)
+
+
+def _n(testo: str) -> int:
+    return int(re.sub(r"[.,]", "", testo) or 0)
+
+
+def leggi_statistiche(righe: list[str]) -> dict:
+    """Numeri del blocco `--stats` di rsync. Dizionario vuoto se il blocco manca."""
+    s: dict = {}
+    for riga in righe:
+        r = riga.strip()
+        m = _RE_FILE.match(r)
+        if m:
+            dettaglio = m.group(2) or ""
+            reg = _RE_REG.search(dettaglio)
+            cart = _RE_DIR.search(dettaglio)
+            # rsync vecchi scrivono solo il totale, cartelle comprese.
+            s["controllati"] = _n(reg.group(1)) if reg else (0 if dettaglio else _n(m.group(1)))
+            s["cartelle"] = _n(cart.group(1)) if cart else 0
+            continue
+        for chiave, modello in (
+            ("copiati", _RE_COPIATI),
+            ("byte_totali", _RE_BYTE_TOT),
+            ("byte_copiati", _RE_BYTE_COPIATI),
+        ):
+            m = modello.match(r)
+            if m:
+                s[chiave] = _n(m.group(1))
+    return s
+
+
+def righe_problema(righe: list[str]) -> list[str]:
+    """Le righe con cui rsync dice che un file non è stato copiato."""
+    return [r.strip() for r in righe if _RE_PROBLEMA.match(r.strip())]
+
+
+def _conta(n: int) -> str:
+    return f"{int(n):,}".replace(",", ".")
+
+
+def _durata(sec: int) -> str:
+    sec = int(sec or 0)
+    if sec < 60:
+        return f"{sec} s"
+    if sec < 3600:
+        return f"{sec // 60} min {sec % 60} s"
+    return f"{sec // 3600} h {(sec % 3600) // 60} min"
+
+
+def totali(passi: list[dict]) -> dict:
+    t = {"controllati": 0, "cartelle": 0, "copiati": 0, "byte_totali": 0, "byte_copiati": 0,
+         "saltati": 0, "con_numeri": False}
+    for p in passi:
+        s = p.get("statistiche") or {}
+        if s:
+            t["con_numeri"] = True
+        for k in ("controllati", "cartelle", "copiati", "byte_totali", "byte_copiati"):
+            t[k] += int(s.get(k) or 0)
+        t["saltati"] += len(p.get("problemi") or [])
+    return t
+
+
+def frase_breve(passi: list[dict], copiati_visti: int = 0) -> str:
+    """Una riga per l'elenco dei registri."""
+    t = totali(passi)
+    if not t["con_numeri"]:
+        return f"File copiati: {_conta(copiati_visti)}"
+    testo = (
+        f"{_conta(t['controllati'])} file controllati, "
+        f"{_conta(t['copiati'])} copiati ({human_bytes(t['byte_copiati'])})"
+    )
+    if t["saltati"]:
+        testo += f", {_conta(t['saltati'])} saltati"
+    return testo
+
+
+def componi(
+    *,
+    nome_job: str,
+    origine: str,
+    destinazione: str,
+    percorsi: list[str],
+    durata_sec: int,
+    passi: list[dict],
+    esclusioni: list[str],
+    nuovi: int = 0,
+    aggiornati: int = 0,
+    cancellati: int = 0,
+) -> str:
+    """Il testo del resoconto. `passi`: [{etichetta, statistiche, problemi}]."""
+    t = totali(passi)
+    problemi = [(p["etichetta"], r) for p in passi for r in (p.get("problemi") or [])]
+    righe = [f"RESOCONTO — {nome_job}"]
+    esito = "riuscita" if not problemi else f"riuscita, con {_conta(len(problemi))} segnalazioni di file non copiati"
+    righe.append(f"Esito: {esito} · durata {_durata(durata_sec)}")
+    righe.append(f"Da: {origine}   A: {destinazione}")
+    righe.append("Cartelle scelte: " + ", ".join(percorsi))
+    righe.append("")
+    if t["con_numeri"]:
+        righe.append(
+            f"Controllati:  {_conta(t['controllati'])} file in {_conta(t['cartelle'])} cartelle, "
+            f"a tutti i livelli ({human_bytes(t['byte_totali'])})"
+        )
+        dettaglio = []
+        if nuovi:
+            dettaglio.append(f"{_conta(nuovi)} nuovi")
+        if aggiornati:
+            dettaglio.append(f"{_conta(aggiornati)} aggiornati")
+        coda = f" — {', '.join(dettaglio)}" if dettaglio else ""
+        righe.append(f"Copiati:      {_conta(t['copiati'])} file ({human_bytes(t['byte_copiati'])}){coda}")
+        righe.append(f"Già uguali:   {_conta(max(t['controllati'] - t['copiati'], 0))} file, non ricopiati")
+    else:
+        righe.append(f"Copiati:      {_conta(nuovi + aggiornati)} file — {_conta(nuovi)} nuovi, {_conta(aggiornati)} aggiornati")
+        righe.append("Controllati:  il motore usato non dà il totale dei file controllati")
+    if cancellati:
+        righe.append(f"Cancellati sulla destinazione: {_conta(cancellati)}")
+    righe.append(f"Non copiati:  {_conta(len(problemi))} (elenco sotto)" if problemi else "Non copiati:  nessuno")
+    if esclusioni:
+        righe.append("")
+        righe.append("Esclusi per regola, non contati sopra:")
+        righe.append("  " + ", ".join(esclusioni))
+
+    mossi = [p for p in passi if (p.get("statistiche") or {}).get("copiati") or p.get("problemi")]
+    fermi = len(passi) - len(mossi)
+    if t["con_numeri"]:
+        righe.append("")
+        righe.append("Per cartella di primo livello (solo dove c'è stato qualcosa da copiare):")
+        if not mossi:
+            righe.append("  nessuna: tutto era già uguale")
+        largo = max((len(p["etichetta"]) for p in mossi), default=0)
+        for p in mossi:
+            s = p.get("statistiche") or {}
+            righe.append(
+                f"  {p['etichetta'].ljust(largo)}  controllati {_conta(s.get('controllati', 0)).rjust(9)}"
+                f"  copiati {_conta(s.get('copiati', 0)).rjust(7)} ({human_bytes(s.get('byte_copiati', 0))})"
+                f"  non copiati {len(p.get('problemi') or [])}"
+            )
+        if mossi and fermi:
+            righe.append(f"  altre {_conta(fermi)} cartelle: già uguali")
+    if problemi:
+        righe.append("")
+        righe.append(f"File non copiati, come li segnala rsync (primi {MAX_PROBLEMI}):")
+        for etichetta, riga in problemi[:MAX_PROBLEMI]:
+            righe.append(f"  [{etichetta}] {riga}")
+        if len(problemi) > MAX_PROBLEMI:
+            righe.append(f"  … e altri {_conta(len(problemi) - MAX_PROBLEMI)}")
+    return "\n".join(righe) + "\n"

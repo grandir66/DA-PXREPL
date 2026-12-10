@@ -25,6 +25,7 @@ from services.nas_sync.engine_rclone import run_rclone_step
 from services.nas_sync.events import SyncEvent, apply_event, build_view, eta_human
 from services.nas_sync.models import NasSyncJob
 from services.nas_sync.notifications import notify_nas_sync_result
+from services.nas_sync.resoconto import componi, frase_breve, leggi_statistiche, totali
 from services.nas_sync.state import (
     assign_run_state,
     catalog_summary,
@@ -146,8 +147,10 @@ def _step_exclude_lines(base: list[str], step: dict) -> list[str]:
     extra = list(base)
     for name in step.get("exclude_dirs") or []:
         # Esclude la directory di 1° livello (rsync e rclone accettano il nome).
-        extra.append(f"{name}/")
-        extra.append(name)
+        # Con la `/` iniziale: solo al primo livello. Senza, una sottocartella
+        # con lo stesso nome dentro una cartella nuova veniva saltata (10/12/2026).
+        extra.append(f"/{name}/")
+        extra.append(f"/{name}")
     return extra
 
 
@@ -311,6 +314,7 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             _progress[job_id] = view
 
         steps = _build_steps(job, run_state)
+        passi_resoconto: list[dict] = []
         # Vista iniziale con catalogo (ETA/% più accurati dopo il du)
         _progress[job_id] = {
             **build_view({"status": "running", "phase": "starting"}),
@@ -356,6 +360,15 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
                 )
             warnings.extend(result.warnings)
             output_tail.extend(result.output_lines[-200:])
+            if not step.get("ensure_dest_only"):
+                passi_resoconto.append({
+                    "etichetta": (
+                        step["folder_path"]
+                        or f"{step['root']} (file sciolti e cartelle nuove)"
+                    ),
+                    "statistiche": leggi_statistiche(getattr(result, "stats_lines", None) or []),
+                    "problemi": list(getattr(result, "problem_lines", None) or []),
+                })
             if step["folder_path"]:
                 run_state = mark_folder_done(run_state, step["root"], step["folder_path"])
                 assign_run_state(job, run_state)
@@ -371,20 +384,36 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         job.last_run_at = datetime.utcnow()
         job.last_run_status = "success"
         job.last_run_duration_sec = duration
-        job.last_bytes_transferred = int(progress_state.get("bytes_done") or 0)
-        job.last_files_transferred = int(progress_state.get("files_copied") or 0)
+        tot = totali(passi_resoconto)
+        job.last_bytes_transferred = (
+            tot["byte_copiati"] if tot["con_numeri"] else int(progress_state.get("bytes_done") or 0)
+        )
+        job.last_files_transferred = (
+            tot["copiati"] if tot["con_numeri"] else int(progress_state.get("files_copied") or 0)
+        )
         job.current_status = "idle"
         run_state = reset_run_progress(run_state)
         assign_run_state(job, run_state)
         db.commit()
 
         if log_row:
-            summary = final_view.get("display_summary") or f"Replica completata in {duration}s"
-            if warnings:
+            summary = frase_breve(passi_resoconto, int(progress_state.get("files_copied") or 0))
+            if warnings and not tot["saltati"]:
                 summary += " — con avvisi"
             log_row.status = "success"
             log_row.message = summary
-            log_row.output = ("\n".join(warnings) + "\n\n" if warnings else "") + "".join(output_tail)[-45000:]
+            log_row.output = componi(
+                nome_job=job.name,
+                origine=source.name or source.host,
+                destinazione=f"{dest.name or dest.host} {job.dest_base_path or ''}".strip(),
+                percorsi=list(job.source_paths or []),
+                durata_sec=duration,
+                passi=passi_resoconto,
+                esclusioni=list(exclude_lines),
+                nuovi=int(progress_state.get("files_new") or 0),
+                aggiornati=int(progress_state.get("files_replaced") or 0),
+                cancellati=int(progress_state.get("files_deleted") or 0),
+            )[:45000]
             log_row.duration = duration
             log_row.completed_at = datetime.utcnow()
             db.commit()

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from database import FileEndpoint, FileEndpointType
+from services.nas_sync.resoconto import righe_problema
 from services.file_replication.endpoint_crypto import decrypt_password
 from services.file_replication.path_utils import normalize_synology_ssh_path, sanitize_path
 from services.nas_sync.events import SyncEvent
@@ -114,6 +115,8 @@ def build_remote_rsync_script(
         "rsync",
         "-a",
         "--info=progress2",
+        # Statistiche finali: sono la fonte dei numeri del resoconto.
+        "--stats",
         # Quotare: altrimenti la shell spezza su spazio e `%n` diventa un path arg.
         "--out-format='%i %n'",
         "--partial-dir=.dapx-partial",
@@ -218,6 +221,9 @@ class StepResult:
     exit_code: int = 0
     warnings: list[str] = field(default_factory=list)
     remote_pid: int | None = None
+    # Per il resoconto: non passano dal taglio di output_lines.
+    stats_lines: list[str] = field(default_factory=list)
+    problem_lines: list[str] = field(default_factory=list)
 
 
 def _module_password(dest: FileEndpoint) -> str:
@@ -322,6 +328,10 @@ async def run_direct_rsync(
         if len(result.output_lines) > 6000:  # P-12: memoria limitata (si tiene la coda)
             del result.output_lines[:2000]
         stripped = line.strip()
+        if stripped.startswith(("Number of ", "Total file size", "Total transferred file size")):
+            result.stats_lines.append(stripped)
+        elif righe_problema([stripped]) and len(result.problem_lines) < 1000:
+            result.problem_lines.append(stripped)
         if stripped.startswith(_PID_MARKER):
             try:
                 result.remote_pid = int(stripped[len(_PID_MARKER):])
