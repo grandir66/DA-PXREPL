@@ -26,6 +26,9 @@ class ProxmoxUser:
     groups: List[str] = None
     is_admin: bool = False
     permissions: Dict[str, List[str]] = None
+    # Proxmox chiede il suo secondo fattore: la password è giusta ma il login
+    # su Proxmox NON è completo (11/12/2026).
+    richiede_2fa: bool = False
     
     @property
     def full_name(self) -> str:
@@ -124,6 +127,17 @@ class ProxmoxAuthService:
                     
                     if not ticket:
                         return False, None, "Ticket non ricevuto"
+
+                    # Con la 2FA di Proxmox il ticket è parziale (`PVE:!tfa!…`,
+                    # `NeedTFA`): non è un accesso riuscito. Prima lo si trattava
+                    # come tale, e bastava la password (11/12/2026). Decide il
+                    # login: si prosegue solo col secondo passo del prodotto.
+                    if data.get("NeedTFA") or "!tfa!" in str(ticket):
+                        logger.info(f"Proxmox chiede il secondo fattore per {userid}")
+                        return True, ProxmoxUser(
+                            userid=userid, username=username, realm=realm,
+                            groups=[], permissions={}, richiede_2fa=True,
+                        ), None
                 
                 # 2. Ottieni informazioni utente
                 user_info = await self._get_user_info(

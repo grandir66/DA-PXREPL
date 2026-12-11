@@ -578,6 +578,24 @@ async def list_node_backups(
     }
 
 
+def _cartella_backup(db: Session, node: Node, backup_path: str) -> str:
+    """La cartella da cui si scarica o si cancella deve essere una cartella di
+    backup: sotto /var/backups, o la destinazione di un job di quel nodo
+    (11/12/2026: prima un «operator» sceglieva una cartella qualunque e
+    scaricava dal nodo qualsiasi file leggibile da root)."""
+    from services import argomenti_sicuri
+    backup_path = argomenti_sicuri.percorso_cartella(backup_path)
+    if backup_path.startswith("/var/backups/"):
+        return backup_path
+    ammesse = {
+        (j.dest_path or "").rstrip("/")
+        for j in db.query(HostBackupJob).filter(HostBackupJob.node_id == node.id).all()
+    }
+    if backup_path not in ammesse:
+        raise HTTPException(status_code=400, detail="Percorso non valido")
+    return backup_path
+
+
 def _safe_join(base: str, name: str) -> str:
     """Concatena base+name e VERIFICA che il risultato resti dentro
     `base` (no path traversal). Solleva HTTPException 400 altrimenti.
@@ -585,6 +603,8 @@ def _safe_join(base: str, name: str) -> str:
     import posixpath
     if "/" in name or "\\" in name or name in ("", ".", ".."):
         raise HTTPException(status_code=400, detail="Nome file non valido")
+    from services import argomenti_sicuri
+    argomenti_sicuri.nome_file_backup(name)
     full = posixpath.normpath(posixpath.join(base, name))
     if not full.startswith(posixpath.normpath(base) + "/"):
         raise HTTPException(status_code=400, detail="Path non valido (traversal rilevato)")
@@ -602,7 +622,7 @@ async def download_node_backup(
     """Scarica un backup da un nodo."""
     node = _require_node(db, user, node_id)
 
-    full_path = _safe_join(backup_path, backup_file)
+    full_path = _safe_join(_cartella_backup(db, node, backup_path), backup_file)
     
     content = await host_backup_service.get_backup_file(
         hostname=node.hostname,
@@ -635,7 +655,7 @@ async def delete_node_backup(
     """Elimina un backup da un nodo."""
     node = _require_node(db, user, node_id)
 
-    full_path = _safe_join(backup_path, backup_file)
+    full_path = _safe_join(_cartella_backup(db, node, backup_path), backup_file)
     
     result = await host_backup_service.delete_host_backup(
         hostname=node.hostname,
@@ -661,7 +681,8 @@ async def apply_node_retention(
 ):
     """Applica retention policy ai backup di un nodo."""
     node = _require_node(db, user, node_id)
-    
+    backup_path = _cartella_backup(db, node, backup_path)
+
     result = await host_backup_service.apply_retention(
         hostname=node.hostname,
         port=node.ssh_port,

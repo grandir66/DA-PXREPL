@@ -25,6 +25,9 @@ _VOLUME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./:\-]*$")
 _JOB_PVESR = re.compile(r"^[0-9]{1,9}-[0-9]{1,4}$")
 _NODO = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9\-]{0,61}[A-Za-z0-9])?$")
 
+_CARTELLA = re.compile(r"^(/[A-Za-z0-9_][A-Za-z0-9_.\-]*)+$")
+_FILE_BACKUP = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]*\.tar(\.gz)?(\.enc)?$")
+
 _MAX = 255
 
 
@@ -71,3 +74,19 @@ def id_job_pvesr(valore) -> str:
 
 def nome_nodo(valore) -> str:
     return _controlla(valore, _NODO, "Nome nodo non valido")
+
+
+def percorso_cartella(valore) -> str:
+    """Cartella assoluta sul nodo (11/12/2026: la cartella dei backup host
+    entrava così com'era in `ls`, `mkdir` e `rm` eseguiti sul nodo, anche da un
+    «viewer»). Niente spazi, `..`, metacaratteri; la barra finale si toglie."""
+    if isinstance(valore, str) and len(valore) > 1:
+        valore = valore.rstrip("/")
+    if isinstance(valore, str) and ".." in valore.split("/"):
+        raise HTTPException(status_code=400, detail="Percorso non valido")
+    return _controlla(valore, _CARTELLA, "Percorso non valido")
+
+
+def nome_file_backup(valore) -> str:
+    """Nome di un archivio di backup host: solo `*.tar`, `*.tar.gz`, `*.tar.gz.enc`."""
+    return _controlla(valore, _FILE_BACKUP, "Nome file non valido")

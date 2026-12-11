@@ -303,6 +303,7 @@ def create_user_from_proxmox(
     
     # Cerca utente esistente
     user = db.query(User).filter(User.proxmox_userid == proxmox_user.userid).first()
+    nome_nuovo = proxmox_user.username
     
     if not user:
         # Cerca per username
@@ -316,6 +317,12 @@ def create_user_from_proxmox(
                 proxmox_user.userid,
             )
             return None
+        # Nemmeno un account Proxmox di un ALTRO realm con lo stesso nome
+        # (mario@pve e mario@ldap): prima il secondo prendeva ruolo e nodi del
+        # primo. Chi arriva dopo ha un utente suo, col nome completo.
+        if user and user.proxmox_userid and user.proxmox_userid != proxmox_user.userid:
+            user = None
+            nome_nuovo = proxmox_user.userid
 
     # Determina ruolo (11/12/2026, valutazione di sicurezza): chi ha privilegi
     # alti su Proxmox e' admin; un utente nuovo senza privilegi alti nasce
@@ -344,7 +351,7 @@ def create_user_from_proxmox(
     else:
         # Crea nuovo utente
         user = User(
-            username=proxmox_user.username,
+            username=nome_nuovo,
             email=proxmox_user.email,
             full_name=proxmox_user.full_name,
             auth_method="proxmox",
@@ -472,12 +479,34 @@ async def login(
                 verify_ssl=node.proxmox_verify_ssl
             )
             
-            if success and proxmox_user:
+            if success and proxmox_user and proxmox_user.richiede_2fa:
+                # Proxmox vuole il suo secondo fattore, che qui non si può
+                # completare: si entra solo se l'account ha (o deve configurare)
+                # la verifica in due passaggi del prodotto. Ruolo e dati non si
+                # toccano: il ticket parziale non permette di leggerli.
+                user = db.query(User).filter(
+                    User.proxmox_userid == proxmox_user.userid
+                ).first()
+                if not user or not user.is_active or not due_fattori.passo_successivo(db, user):
+                    log_audit(db, user.id if user else None, "login_failed", "auth",
+                              details="Proxmox chiede il secondo fattore e l'account non ha quello del prodotto",
+                              ip_address=client_ip, status="failed",
+                              username=proxmox_user.userid)
+                    _login_record_failure(client_ip)
+                    db.commit()
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail="Questo account ha la verifica in due passaggi su Proxmox: per entrare serve anche quella di DA-PXREPL, che un amministratore deve prima imporre all'account",
+                    )
+            elif success and proxmox_user:
                 # Crea/aggiorna utente locale
                 user = create_user_from_proxmox(db, proxmox_user)
                 
                 # Salva ticket Proxmox per operazioni future
-                cached_ticket = proxmox_auth_service.get_cached_ticket(proxmox_user.userid) if user else None
+                cached_ticket = (
+                    proxmox_auth_service.get_cached_ticket(proxmox_user.userid)
+                    if user and not proxmox_user.richiede_2fa else None
+                )
                 if cached_ticket:
                     proxmox_ticket = cached_ticket.ticket
                     proxmox_csrf = cached_ticket.csrf_token
@@ -747,6 +776,9 @@ async def change_password(
     
     user.password_hash = auth_service.get_password_hash(password_data.new_password)
     user.must_change_password = False
+    # Le sessioni aperte con la password vecchia non valgono più, gettoni di
+    # rinnovo compresi (11/12/2026): si rientra con la password nuova.
+    due_fattori.revoca_sessioni(db, user)
     db.commit()
     
     return {"message": "Password aggiornata con successo"}

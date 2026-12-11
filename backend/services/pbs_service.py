@@ -1001,7 +1001,7 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
         add_cmd = " ".join(add_cmd_parts)
         
         # Log the exact command being executed (without password for security)
-        safe_cmd = add_cmd.replace(pbs_password, "***") if pbs_password else add_cmd
+        safe_cmd = add_cmd.replace(shlex.quote(pbs_password), "***") if pbs_password else add_cmd
         logger.info(f"PBS storage add command: {safe_cmd}")
         
         # Inject PBS_FINGERPRINT env var if present to ensure underlying client verification passes

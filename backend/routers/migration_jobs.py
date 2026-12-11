@@ -488,7 +488,12 @@ async def update_migration_job(
     
     for key, value in update.model_dump(exclude_unset=True).items():
         setattr(job, key, value)
-    
+    # Anche i nodi NUOVI devono essere fra quelli dell'utente (11/12/2026):
+    # prima si controllavano solo quelli già salvati.
+    if not check_job_access(user, job, db):
+        db.rollback()
+        raise HTTPException(status_code=403, detail="Accesso negato")
+
     job.updated_at = datetime.utcnow()
     
     log_audit(

@@ -5,6 +5,20 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.48.0] - 2026-12-11
+
+### Sicurezza
+Riccardo, 11/12: elenco di undici rilievi da una seconda revisione del codice; verificati uno per uno, qui gli otto corretti.
+- **Un «viewer» poteva eseguire comandi su un nodo**: la cartella dei backup host arrivava dal client ed entrava così com'era in `ls`, `mkdir`, `rm` eseguiti sul nodo. Ora la cartella passa da un controllo (`argomenti_sicuri.percorso_cartella`) ed è sempre tra apici (`backend/services/host_backup_service.py`, `backend/services/argomenti_sicuri.py`).
+- **Download dei backup host**: un «operator» sceglieva la cartella e scaricava dal nodo qualsiasi file leggibile da root. Ora si scaricano e si cancellano solo archivi (`*.tar`, `*.tar.gz`, `*.enc`) da `/var/backups/…` o dalla destinazione di un job di quel nodo (`backend/routers/host_backup.py`).
+- **Il secondo fattore di Proxmox non si salta più**: quando Proxmox chiedeva il suo secondo fattore il prodotto trattava l'accesso come riuscito, e bastava la password. Ora un account con la 2FA di Proxmox entra solo se ha (o un admin gli ha imposto) la verifica in due passaggi del prodotto; altrimenti l'accesso è rifiutato con la spiegazione. **Attenzione prima di aggiornare**: chi entra con un account Proxmox che ha la 2FA su Proxmox deve prima attivare quella del prodotto dal profilo, o tenere pronto un utente locale (`backend/services/proxmox_auth_service.py`, `backend/routers/auth.py`).
+- **Limiti per nodo nei job**: un «operator» limitato ad alcuni nodi poteva modificare, avviare, cancellare job di backup PBS di altri nodi, e spostare un job di migrazione su nodi non suoi. Ora si controllano anche i nodi nuovi (`backend/routers/backup_jobs.py`, `backend/routers/migration_jobs.py`).
+- **Account Proxmox omonimi di realm diversi** (`mario@pve`, `mario@ldap`): il secondo prendeva ruolo e nodi del primo. Ora ha un utente suo, col nome completo, e nasce «viewer» (`backend/routers/auth.py`).
+- **Cambio password e obbligo della 2FA chiudono le sessioni aperte**, gettoni di rinnovo compresi: dopo il cambio password si rientra con quella nuova (`backend/routers/auth.py`, `backend/routers/due_fattori.py`).
+- **Backup host «cifrato» che non lo era**: con cifratura chiesta e compressione spenta usciva un `tar` in chiaro dichiarato cifrato. Ora viene cifrato (`.tar.enc`), e se manca la password il backup si ferma con un errore (`backend/services/host_backup_service.py`).
+- **Password PBS nei log**: la maschera cercava la password com'era, ma nel comando era scritta tra apici; con certi caratteri restava leggibile. Ora si maschera la forma scritta nel comando (`backend/services/pbs_service.py`, `backend/services/recovery_job_helpers.py`).
+- Prove in `backend/tests/test_sicurezza_3_2026_12_11.py`.
+
 ## [3.47.0] - 2026-12-11
 
 ### Sicurezza

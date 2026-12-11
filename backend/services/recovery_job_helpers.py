@@ -75,7 +75,7 @@ async def ensure_pbs_storage_registered(
     cmd = " ".join(cmd_parts)
     
     # Log the exact command being executed (without password for security)
-    safe_cmd = cmd.replace(pbs_node.pbs_password, "***") if pbs_node.pbs_password else cmd
+    safe_cmd = cmd.replace(shlex.quote(pbs_node.pbs_password), "***") if pbs_node.pbs_password else cmd
     logger.info(f"PBS storage add command: {safe_cmd}")
     
     if pbs_node.pbs_fingerprint:

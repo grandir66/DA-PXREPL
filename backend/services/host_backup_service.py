@@ -16,6 +16,8 @@ from pathlib import Path
 
 from services.ssh_service import ssh_service
 
+from services import argomenti_sicuri
+
 logger = logging.getLogger(__name__)
 
 # Directory e file critici per PVE
@@ -173,6 +175,7 @@ class HostBackupService:
         Returns:
             Dict con risultato operazione
         """
+        dest_path = argomenti_sicuri.percorso_cartella(dest_path)
         paths = PVE_BACKUP_PATHS if host_type == 'pve' else PBS_BACKUP_PATHS
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         
@@ -187,7 +190,7 @@ class HostBackupService:
         # Crea directory destinazione
         mk = await ssh_service.execute(
             hostname=hostname,
-            command=f"mkdir -p {dest_path}",
+            command=f"mkdir -p {shlex.quote(dest_path)}",
             port=port,
             username=username,
             key_path=key_path
@@ -223,7 +226,20 @@ class HostBackupService:
         # Crea il tar — shlex.quote su ogni path/segreto (no shell injection)
         paths_str = " ".join(shlex.quote(p) for p in existing_paths)
 
-        if compress and encrypt and encrypt_password:
+        # Cifratura chiesta ma impossibile da fare: ci si ferma (11/12/2026).
+        # Prima senza compressione usciva un tar in chiaro dichiarato cifrato,
+        # e senza password un archivio in chiaro senza dirlo.
+        if encrypt and not encrypt_password:
+            return {"success": False,
+                    "error": "Cifratura richiesta ma manca la password di cifratura"}
+        if encrypt and not compress:
+            backup_file = f"{dest_path}/{backup_name}.tar.enc"
+            cmd = (
+                f"tar cf - {paths_str} 2>/dev/null | "
+                f"openssl enc -aes-256-cbc -salt -pbkdf2 "
+                f"-pass pass:{shlex.quote(encrypt_password)} -out {shlex.quote(backup_file)}"
+            )
+        elif compress and encrypt and encrypt_password:
             # Tar + gzip + openssl. La password resta visibile in `ps` sul nodo
             # remoto (residuo noto), ma non è più iniettabile.
             backup_file = f"{dest_path}/{backup_name}.tar.gz.enc"
@@ -274,7 +290,7 @@ class HostBackupService:
         # Verifica dimensione file creato
         size_result = await ssh_service.execute(
             hostname=hostname,
-            command=f"stat -c %s '{backup_file}' 2>/dev/null || echo '0'",
+            command=f"stat -c %s {shlex.quote(backup_file)} 2>/dev/null || echo '0'",
             port=port,
             username=username,
             key_path=key_path
@@ -300,7 +316,7 @@ class HostBackupService:
             "size": size,
             "size_human": self._format_size(size),
             "paths_backed_up": len(existing_paths),
-            "encrypted": encrypt and encrypt_password is not None,
+            "encrypted": backup_file.endswith(".enc"),
             "compressed": compress,
             "timestamp": timestamp
         }
@@ -316,7 +332,8 @@ class HostBackupService:
         """
         Elenca i backup esistenti sull'host.
         """
-        cmd = f"ls -la {backup_path}/proxmox-*.tar* 2>/dev/null | awk '{{print $5, $6, $7, $8, $9}}'"
+        backup_path = argomenti_sicuri.percorso_cartella(backup_path)
+        cmd = f"ls -la {shlex.quote(backup_path)}/proxmox-*.tar* 2>/dev/null | awk '{{print $5, $6, $7, $8, $9}}'"
         result = await ssh_service.execute(
             hostname=hostname,
             command=cmd,
@@ -366,7 +383,7 @@ class HostBackupService:
         
         result = await ssh_service.execute(
             hostname=hostname,
-            command=f"rm -f '{backup_path}'",
+            command=f"rm -f {shlex.quote(backup_path)}",
             port=port,
             username=username,
             key_path=key_path

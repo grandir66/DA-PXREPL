@@ -286,6 +286,11 @@ async def create_backup_job(
     if not pbs_node or pbs_node.node_type != NodeType.PBS.value:
         raise HTTPException(status_code=400, detail="Nodo PBS non valido")
 
+    if user.allowed_nodes is not None and not (
+        source_node.id in user.allowed_nodes and pbs_node.id in user.allowed_nodes
+    ):
+        raise HTTPException(status_code=403, detail="Accesso negato")
+
     cron, cfg = _resolve_schedule_pair(job_data.schedule, job_data.schedule_config)
 
     # Crea job
@@ -338,6 +343,8 @@ async def update_backup_job(
     job = db.query(BackupJob).filter(BackupJob.id == job_id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Backup job non trovato")
+    if not _job_visible_to(user, job):
+        raise HTTPException(status_code=403, detail="Accesso negato")
     
     update_data = job_data.model_dump(exclude_unset=True)
     if "schedule" in update_data or "schedule_config" in update_data:
@@ -349,6 +356,10 @@ async def update_backup_job(
         update_data["schedule_config"] = new_cfg
     for key, value in update_data.items():
         setattr(job, key, value)
+    # Anche i nodi NUOVI devono essere fra quelli dell'utente (11/12/2026).
+    if not _job_visible_to(user, job):
+        db.rollback()
+        raise HTTPException(status_code=403, detail="Accesso negato")
 
     job.updated_at = datetime.utcnow()
     db.commit()
@@ -375,6 +386,8 @@ async def delete_backup_job(
     job = db.query(BackupJob).filter(BackupJob.id == job_id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Backup job non trovato")
+    if not _job_visible_to(user, job):
+        raise HTTPException(status_code=403, detail="Accesso negato")
     
     job_name = job.name
     scheduler_service.remove_backup_pbs_schedule(job_id)
@@ -561,6 +574,8 @@ async def run_backup_job(
     job = db.query(BackupJob).filter(BackupJob.id == job_id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Backup job non trovato")
+    if not _job_visible_to(user, job):
+        raise HTTPException(status_code=403, detail="Accesso negato")
     
     if job.current_status == BackupJobStatus.RUNNING.value:
         raise HTTPException(status_code=400, detail="Backup già in esecuzione")
@@ -590,6 +605,8 @@ async def list_job_backups(
     job = db.query(BackupJob).filter(BackupJob.id == job_id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Backup job non trovato")
+    if not _job_visible_to(user, job):
+        raise HTTPException(status_code=403, detail="Accesso negato")
     
     pbs_node = db.query(Node).filter(Node.id == job.pbs_node_id).first()
     if not pbs_node:
@@ -620,6 +637,8 @@ async def delete_backup(
     job = db.query(BackupJob).filter(BackupJob.id == job_id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Backup job non trovato")
+    if not _job_visible_to(user, job):
+        raise HTTPException(status_code=403, detail="Accesso negato")
     
     pbs_node = db.query(Node).filter(Node.id == job.pbs_node_id).first()
     if not pbs_node:

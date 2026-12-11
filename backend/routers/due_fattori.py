@@ -332,6 +332,9 @@ async def imponi(
     """Impone la 2FA a un utente (la configura al prossimo accesso) o toglie l'obbligo."""
     target = _utente(db, user_id)
     target.totp_imposta = body.imposta
+    if body.imposta and not target.totp_attiva:
+        # Le sessioni aperte con la sola password non valgono più (11/12/2026).
+        df.revoca_sessioni(db, target)
     log_audit(db, admin.id, "2fa_imposta" if body.imposta else "2fa_obbligo_tolto", "user",
               resource_id=target.id, details=f"Utente: {target.username}", ip_address=_ip(request))
     db.refresh(target)
