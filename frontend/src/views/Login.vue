@@ -7,7 +7,8 @@
       </div>
       
       <p class="subtitle" v-if="setupRequired">{{ t('login.setupIniziale') }}</p>
-      <p class="subtitle" v-else>{{ t('login.sottotitolo') }}</p>
+      <p class="subtitle" v-else-if="passo === 'credenziali'">{{ t('login.sottotitolo') }}</p>
+      <p class="subtitle" v-else>{{ t('dueFattori.titolo') }}</p>
 
       <div v-if="loginError" class="alert alert-danger">
         {{ loginError }}
@@ -37,7 +38,7 @@
       </form>
 
       <!-- LOGIN FORM -->
-      <form v-else @submit.prevent="doLogin">
+      <form v-else-if="passo === 'credenziali'" @submit.prevent="doLogin">
         <div class="form-group">
             <label>{{ t('login.utente') }}</label>
             <input type="text" class="form-input" v-model="loginForm.username" placeholder="admin" required>
@@ -61,6 +62,58 @@
         </button>
       </form>
       
+      <!-- VERIFICA IN DUE PASSAGGI: codice dell'app o di recupero -->
+      <form v-else-if="passo === 'codice'" @submit.prevent="inviaCodice">
+        <p class="istruzione">{{ usaRecupero ? t('dueFattori.istruzioneRecupero') : t('dueFattori.istruzioneCodice') }}</p>
+        <div class="form-group">
+            <label for="campo-codice">{{ usaRecupero ? t('dueFattori.codiceRecupero') : t('dueFattori.codice') }}</label>
+            <input
+                id="campo-codice"
+                ref="campoCodice"
+                v-model="codice"
+                type="text"
+                class="form-input campo-codice"
+                :inputmode="usaRecupero ? 'text' : 'numeric'"
+                :autocomplete="usaRecupero ? 'off' : 'one-time-code'"
+                :maxlength="usaRecupero ? 9 : 7"
+                :placeholder="usaRecupero ? 'XXXX-XXXX' : '000000'"
+                required
+            >
+        </div>
+        <button type="submit" class="btn btn-primary w-full" :disabled="loading">
+            {{ loading ? t('dueFattori.verificaInCorso') : t('dueFattori.verifica') }}
+        </button>
+        <div class="collegamenti">
+            <button type="button" class="link-btn" @click="cambiaModoCodice">
+                {{ usaRecupero ? t('dueFattori.usaApp') : t('dueFattori.usaRecupero') }}
+            </button>
+            <button type="button" class="link-btn" @click="tornaAlLogin">← {{ t('dueFattori.tornaLogin') }}</button>
+        </div>
+      </form>
+
+      <!-- VERIFICA IN DUE PASSAGGI: configurazione obbligata -->
+      <div v-else-if="passo === 'configura'">
+        <p class="istruzione">{{ t('dueFattori.obbligatoriaLogin') }}</p>
+        <ConfiguraDueFattori
+            ref="configura"
+            :configurazione="configurazione"
+            :in-corso="loading"
+            :etichetta="t('dueFattori.attivaEdEntra')"
+            @conferma="confermaConfigurazione"
+        />
+        <div class="collegamenti">
+            <button type="button" class="link-btn" @click="tornaAlLogin">← {{ t('dueFattori.tornaLogin') }}</button>
+        </div>
+      </div>
+
+      <!-- VERIFICA IN DUE PASSAGGI: codici di recupero, una volta sola -->
+      <CodiciRecupero
+        v-else-if="passo === 'codici'"
+        :codici="codiciRecupero"
+        :utente="loginForm.username"
+        @continua="entraDopoConfigurazione"
+      />
+
       <div class="footer-info">
         v{{ appVersion }}
       </div>
@@ -69,10 +122,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
-import authService from '../services/auth';
+import authService, {
+    type ConfigurazioneDueFattori, type LoginResponse, type SecondoFattore,
+} from '../services/auth';
+import ConfiguraDueFattori from '../components/auth/ConfiguraDueFattori.vue';
+import CodiciRecupero from '../components/auth/CodiciRecupero.vue';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
@@ -121,13 +178,114 @@ onMounted(async () => {
   }
 });
 
+// Verifica in due passaggi (3.44.0): dopo la password può servire un codice
+// (passo «codice») o la configurazione obbligata («configura», poi «codici»).
+type Passo = 'credenziali' | 'codice' | 'configura' | 'codici';
+const passo = ref<Passo>('credenziali');
+const sfida = ref('');
+const codice = ref('');
+const usaRecupero = ref(false);
+const configurazione = ref<ConfigurazioneDueFattori | null>(null);
+const codiciRecupero = ref<string[]>([]);
+const campoCodice = ref<HTMLInputElement | null>(null);
+const configura = ref<InstanceType<typeof ConfiguraDueFattori> | null>(null);
+let gettoniInAttesa: LoginResponse | null = null;
+
+const vaiAvanti = async (esito: SecondoFattore | null) => {
+    if (!esito) {
+        router.push({ name: 'dashboard' });
+        return;
+    }
+    sfida.value = esito.sfida;
+    codice.value = '';
+    usaRecupero.value = false;
+    if (esito.secondo_fattore === 'codice') {
+        passo.value = 'codice';
+        await nextTick();
+        campoCodice.value?.focus();
+        return;
+    }
+    passo.value = 'configura';
+    configurazione.value = null;
+    configurazione.value = (await authService.loginConfigura(esito.sfida)).data;
+};
+
+const tornaAlLogin = () => {
+    passo.value = 'credenziali';
+    sfida.value = '';
+    codice.value = '';
+    configurazione.value = null;
+    codiciRecupero.value = [];
+    gettoniInAttesa = null;
+    loginForm.value.password = '';
+};
+
+const cambiaModoCodice = async () => {
+    usaRecupero.value = !usaRecupero.value;
+    codice.value = '';
+    await nextTick();
+    campoCodice.value?.focus();
+};
+
+// Codice sbagliato: resta qui coi tentativi rimasti; sfida scaduta o esaurita
+// (401 senza tentativi): si torna alla password.
+const erroreSecondoPasso = (e: any) => {
+    const dettaglio = e.response?.data?.detail || t('login.credenzialiNonValide');
+    const rimasti = e.response?.headers?.['x-tentativi-rimasti'];
+    if (rimasti) {
+        loginError.value = `✕ ${dettaglio} · ${t('dueFattori.tentativiRimasti', { n: rimasti })}`;
+        return;
+    }
+    if (e.response?.status === 401) tornaAlLogin();
+    loginError.value = `✕ ${dettaglio}`;
+};
+
+const inviaCodice = async () => {
+    loading.value = true;
+    loginError.value = '';
+    try {
+        const r = await authService.loginCodice(sfida.value, codice.value.trim());
+        await authStore.salvaGettoni(r.data);
+        router.push({ name: 'dashboard' });
+    } catch (e: any) {
+        erroreSecondoPasso(e);
+        codice.value = '';
+        await nextTick();
+        campoCodice.value?.focus();
+    } finally {
+        loading.value = false;
+    }
+};
+
+const confermaConfigurazione = async (primoCodice: string) => {
+    loading.value = true;
+    loginError.value = '';
+    try {
+        const r = await authService.loginConfiguraConferma(sfida.value, primoCodice);
+        gettoniInAttesa = r.data;
+        codiciRecupero.value = r.data.codici_recupero;
+        passo.value = 'codici';
+    } catch (e: any) {
+        erroreSecondoPasso(e);
+        configura.value?.svuota();
+    } finally {
+        loading.value = false;
+    }
+};
+
+const entraDopoConfigurazione = async () => {
+    if (!gettoniInAttesa) return tornaAlLogin();
+    await authStore.salvaGettoni(gettoniInAttesa);
+    gettoniInAttesa = null;
+    router.push({ name: 'dashboard' });
+};
+
 // Actions
 const doLogin = async () => {
     loading.value = true;
     loginError.value = '';
     try {
-        await authStore.login(loginForm.value);
-        router.push({ name: 'dashboard' });
+        await vaiAvanti(await authStore.login(loginForm.value));
     } catch (e: any) {
         console.error(e);
         loginError.value = e.response?.data?.detail || t('login.credenzialiNonValide');
@@ -142,12 +300,12 @@ const doSetup = async () => {
     try {
         await authService.setup(setupForm.value);
         // Auto-login con le credenziali appena create
-        await authStore.login({
+        await vaiAvanti(await authStore.login({
             username: setupForm.value.username,
             password: setupForm.value.password,
             realm: 'pam',
-        });
-        router.push({ name: 'dashboard' });
+        }));
+        setupRequired.value = false;
     } catch (e: any) {
         console.error(e);
         loginError.value = e.response?.data?.detail || t('login.erroreSetup');
@@ -229,6 +387,32 @@ const doSetup = async () => {
     border-radius: var(--radius-md);
     margin-bottom: 1.5rem;
     font-size: 0.875rem;
+}
+.istruzione {
+    margin: 0 0 1rem;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+}
+.campo-codice {
+    font-family: var(--font-mono);
+    font-size: 1.25rem;
+    letter-spacing: 0.2em;
+    text-align: center;
+}
+.collegamenti {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 1rem;
+}
+.link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    font-size: 0.875rem;
+    color: var(--color-info-fg);
+    text-decoration: underline;
 }
 .alert-danger {
     background: var(--color-danger-dim);

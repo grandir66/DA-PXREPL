@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import authService, { type User } from '../services/auth'
+import authService, { eSecondoFattore, type LoginResponse, type SecondoFattore, type User } from '../services/auth'
 
 export const useAuthStore = defineStore('auth', {
     state: () => ({
@@ -15,23 +15,26 @@ export const useAuthStore = defineStore('auth', {
     },
 
     actions: {
-        async login(credentials: any) {
-            try {
-                const response = await authService.login(credentials)
-                this.token = response.data.access_token
-                this.isAuthenticated = true
-                localStorage.setItem('access_token', this.token || '')
-                if (response.data.refresh_token) {
-                    localStorage.setItem('refresh_token', response.data.refresh_token)
-                }
+        /**
+         * Primo passo del login. Restituisce la sfida se serve il secondo
+         * passaggio (verifica in due passaggi), altrimenti null: si è dentro.
+         */
+        async login(credentials: any): Promise<SecondoFattore | null> {
+            const response = await authService.login(credentials)
+            if (eSecondoFattore(response.data)) return response.data
+            await this.salvaGettoni(response.data)
+            return null
+        },
 
-                // Fetch user details immediately after login
-                await this.fetchUser()
-                return true
-            } catch (error) {
-                console.error('Login failed', error)
-                throw error
+        /** Salva i gettoni (login completo, o gettoni nuovi dopo un cambio della 2FA). */
+        async salvaGettoni(dati: LoginResponse) {
+            this.token = dati.access_token
+            this.isAuthenticated = true
+            localStorage.setItem('access_token', this.token || '')
+            if (dati.refresh_token) {
+                localStorage.setItem('refresh_token', dati.refresh_token)
             }
+            await this.fetchUser()
         },
 
         async fetchUser() {

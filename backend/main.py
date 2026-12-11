@@ -19,6 +19,7 @@ from routers import recovery_jobs, backup_jobs, host_info, host_backup, migratio
 from routers import ha, clusters
 from routers import file_endpoints, file_replication_jobs
 from routers import nas_sync_jobs
+from routers import due_fattori as due_fattori_router
 from routers import replica_lotti
 from routers import pbs_stato
 from routers import vm_snapshot_jobs
@@ -185,6 +186,8 @@ if dapx_mode == "lb":
 
 # Core Routers (available in all modes)
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
+# Verifica in due passaggi (3.44.0): secondo passo del login, profilo, admin.
+app.include_router(due_fattori_router.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(nodes.router, prefix="/api/nodes", tags=["Nodes"])
 app.include_router(settings.router, prefix="/api/settings", tags=["Settings"])
 app.include_router(logs.router, prefix="/api/logs", tags=["Logs"])

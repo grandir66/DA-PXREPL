@@ -6,7 +6,7 @@ Supporta autenticazione locale e integrata Proxmox VE
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from typing import Optional, List
+from typing import Optional, List, Union
 from datetime import datetime, timedelta
 from pydantic import BaseModel, EmailStr, validator
 import logging
@@ -17,6 +17,7 @@ from database import (
 )
 from services.auth_service import auth_service, ACCESS_TOKEN_EXPIRE_MINUTES
 from services.proxmox_auth_service import proxmox_auth_service, ProxmoxUser
+from services import due_fattori
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -87,9 +88,24 @@ class UserResponse(BaseModel):
     last_login: Optional[datetime]
     created_at: datetime
     allowed_nodes: Optional[List[int]]
+    # Verifica in due passaggi (3.44.0): solo lo stato, mai il segreto
+    totp_attiva: Optional[bool] = False
+    totp_imposta: Optional[bool] = False
     
     class Config:
         from_attributes = True
+
+
+class SecondoFattoreResponse(BaseModel):
+    """Password giusta, ma serve il secondo passo: nessun gettone ancora."""
+    secondo_fattore: str  # "codice" | "configura"
+    sfida: str
+    scade_tra: int
+
+
+class TokenConCodiciResponse(TokenResponse):
+    """Gettoni più i codici di recupero appena creati (mostrati una volta sola)."""
+    codici_recupero: List[str]
 
 
 class AuthConfigResponse(BaseModel):
@@ -157,6 +173,15 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account disabilitato"
+        )
+
+    # Verifica in due passaggi accesa, spenta o azzerata: i gettoni di prima
+    # non valgono più (services/due_fattori.py, versione_token).
+    if due_fattori.gettone_revocato(user, payload):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessione revocata, effettua nuovamente il login",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     # Verifica revoca: il logout marca tutte le UserSession dell'utente
@@ -413,7 +438,7 @@ def _login_clear_failures(ip: Optional[str]) -> None:
         _LOGIN_FAIL.pop(ip, None)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=Union[TokenResponse, SecondoFattoreResponse])
 async def login(
     request: Request,
     login_data: LoginRequest,
@@ -527,17 +552,70 @@ async def login(
             detail="Account disabilitato"
         )
     
-    # ===== GENERA TOKEN =====
-    access_token = auth_service.create_access_token(
-        data={
-            "sub": str(user.id),
+    # ===== VERIFICA IN DUE PASSAGGI =====
+    # Password giusta: chi ha la 2FA (o l'obbligo di configurarla) riceve una
+    # sfida al posto dei gettoni (routers/due_fattori.py completa il login).
+    passo = due_fattori.passo_successivo(db, user)
+    if passo:
+        sfida = due_fattori.sfide.crea(
+            user.id, passo, proxmox_ticket=proxmox_ticket, proxmox_csrf=proxmox_csrf
+        )
+        log_audit(db, user.id, "login_password_ok", "auth",
+                  details=f"Attesa del secondo passaggio: {passo}",
+                  ip_address=client_ip)
+        return SecondoFattoreResponse(
+            secondo_fattore=passo, sfida=sfida, scade_tra=due_fattori.DURATA_SFIDA
+        )
+
+    return emetti_sessione(db, user, request, proxmox_ticket, proxmox_csrf)
+
+
+def dati_gettone(user: User) -> dict:
+    """Contenuto del gettone di accesso; ``ver`` serve alla revoca (versione_token)."""
+    return {
+        "sub": str(user.id),
+        "username": user.username,
+        "role": user.role,
+        "auth_method": user.auth_method,
+        "ver": user.versione_token or 0,
+    }
+
+
+def _risposta_gettoni(user: User, access_token: str, refresh_token: str) -> dict:
+    return dict(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        user={
+            "id": user.id,
             "username": user.username,
+            "full_name": user.full_name,
             "role": user.role,
-            "auth_method": user.auth_method
+            "auth_method": user.auth_method,
+            "must_change_password": user.must_change_password
         }
     )
+
+
+def emetti_sessione(
+    db: Session,
+    user: User,
+    request: Request,
+    proxmox_ticket: Optional[str] = None,
+    proxmox_csrf: Optional[str] = None,
+    azione_audit: str = "login_success",
+) -> TokenResponse:
+    """Emette i gettoni e apre la sessione: ultimo atto di un login riuscito.
+
+    Era il blocco «genera token» di ``login``; ora lo usa anche il secondo passo
+    della verifica in due passaggi (routers/due_fattori.py).
+    """
+    client_ip = request.client.host if request.client else None
+
+    # ===== GENERA TOKEN =====
+    access_token = auth_service.create_access_token(data=dati_gettone(user))
     refresh_token = auth_service.create_refresh_token(
-        data={"sub": str(user.id)}
+        data={"sub": str(user.id), "ver": user.versione_token or 0}
     )
     
     # Aggiorna ultimo login
@@ -555,26 +633,15 @@ async def login(
     )
     db.add(session)
     
-    log_audit(db, user.id, "login_success", "auth",
-              details=f"Method: {user.auth_method}",
+    metodo = f"Method: {user.auth_method}" + (", 2FA" if user.totp_attiva else "")
+    log_audit(db, user.id, azione_audit, "auth",
+              details=metodo,
               ip_address=client_ip)
     _login_clear_failures(client_ip)
 
     db.commit()
     
-    return TokenResponse(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user={
-            "id": user.id,
-            "username": user.username,
-            "full_name": user.full_name,
-            "role": user.role,
-            "auth_method": user.auth_method,
-            "must_change_password": user.must_change_password
-        }
-    )
+    return TokenResponse(**_risposta_gettoni(user, access_token, refresh_token))
 
 
 @router.post("/refresh", response_model=TokenResponse)
@@ -608,30 +675,21 @@ async def refresh_token(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Utente non valido"
         )
+
+    # Un gettone di rinnovo vale 7 giorni: se nel frattempo la verifica in due
+    # passaggi è cambiata, non deve più servire (services/due_fattori.py).
+    if due_fattori.gettone_revocato(user, payload):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessione revocata, effettua nuovamente il login"
+        )
     
-    access_token = auth_service.create_access_token(
-        data={
-            "sub": str(user.id),
-            "username": user.username,
-            "role": user.role,
-            "auth_method": user.auth_method
-        }
+    access_token = auth_service.create_access_token(data=dati_gettone(user))
+    refresh_token = auth_service.create_refresh_token(
+        data={"sub": str(user.id), "ver": user.versione_token or 0}
     )
-    refresh_token = auth_service.create_refresh_token(data={"sub": str(user.id)})
     
-    return TokenResponse(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user={
-            "id": user.id,
-            "username": user.username,
-            "full_name": user.full_name,
-            "role": user.role,
-            "auth_method": user.auth_method,
-            "must_change_password": user.must_change_password
-        }
-    )
+    return TokenResponse(**_risposta_gettoni(user, access_token, refresh_token))
 
 
 @router.post("/logout")

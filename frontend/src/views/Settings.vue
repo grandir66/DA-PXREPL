@@ -45,6 +45,15 @@
  <option value="local">{{ t('impostazioni.authLocale') }}</option>
  </select>
  </div>
+ <div class="form-group" v-if="isAdmin">
+ <label for="obbligo-2fa">{{ t('dueFattori.obbligoGenerale') }}</label>
+ <select id="obbligo-2fa" v-model="obbligoDueFattori" class="form-input">
+ <option value="nessuno">{{ t('dueFattori.obbligoNessuno') }}</option>
+ <option value="admin_operator">{{ t('dueFattori.obbligoAdminOperator') }}</option>
+ <option value="tutti">{{ t('dueFattori.obbligoTutti') }}</option>
+ </select>
+ <p class="text-secondary text-sm mt-2">{{ t('dueFattori.obbligoNota') }}</p>
+ </div>
  <button class="btn btn-primary btn-sm mt-2" @click="saveAuth">{{ t('impostazioni.authSalva') }}</button>
  </div>
  </div>
@@ -212,7 +221,7 @@ import { useToast, errorMessage } from '../stores/toast';
 import { ref, onMounted, computed } from 'vue';
 import settingsService, { type NotificationConfig, type AuthConfig } from '../services/settings';
 import apiClient from '../services/api';
-import authService from '../services/auth';
+import authService, { type ObbligoDueFattori } from '../services/auth';
 import PageHeader from '../components/ui/PageHeader.vue';
 import Icon from '../components/ui/Icon.vue';
 import UserManagement from './settings/UserManagement.vue';
@@ -248,7 +257,7 @@ onMounted(async () => {
  ]);
  notifications.value = notifRes.data;
  authConfig.value = authRes.data;
- if (isAdmin.value) await caricaRecupero();
+ if (isAdmin.value) await Promise.all([caricaRecupero(), caricaObbligo()]);
  } catch (e) {
  toast.error(t('impostazioni.erroreCarico'), errorMessage(e));
  }
@@ -286,10 +295,21 @@ const salvaRecupero = async () => {
  }
 };
 
+// Verifica in due passaggi: per chi vale l'obbligo generale (3.44.0).
+const obbligoDueFattori = ref<ObbligoDueFattori>('nessuno');
+const caricaObbligo = async () => {
+ try {
+ obbligoDueFattori.value = (await authService.leggiObbligoDueFattori()).data.valore;
+ } catch (e) {
+ toast.error(t('impostazioni.erroreCarico'), errorMessage(e));
+ }
+};
+
 const saveAuth = async () => {
  if (!authConfig.value) return;
  try {
  await settingsService.updateAuthConfig(authConfig.value);
+ if (isAdmin.value) await authService.scriviObbligoDueFattori(obbligoDueFattori.value);
  toast.success(t('impostazioni.authSalvate'));
  } catch (e) {
  toast.error(t('comune.erroreSalvataggio'));

@@ -107,6 +107,15 @@ def update_schema():
             _ensure_column(conn, "nodes", "host_info", "JSON")
             _ensure_column(conn, "nodes", "host_info_updated_at", "DATETIME")
 
+            # Verifica in due passaggi (3.44.0, 11/12/2026): services/due_fattori.py.
+            # Tutte vuote o a zero: gli utenti di prima entrano come prima.
+            _ensure_column(conn, "users", "totp_segreto", "VARCHAR(255)")
+            _ensure_column(conn, "users", "totp_attiva", "BOOLEAN DEFAULT 0")
+            _ensure_column(conn, "users", "totp_attivata_il", "DATETIME")
+            _ensure_column(conn, "users", "totp_imposta", "BOOLEAN DEFAULT 0")
+            _ensure_column(conn, "users", "totp_ultimo_passo", "INTEGER")
+            _ensure_column(conn, "users", "versione_token", "INTEGER DEFAULT 0")
+
             # trigger_source: distingue run schedulati da manuali (NON è il FK triggered_by).
             _ensure_column(conn, "job_logs", "trigger_source", "VARCHAR(20)")
 

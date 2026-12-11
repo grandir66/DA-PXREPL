@@ -16,6 +16,7 @@
                         <th>{{ t('comune.email') }}</th>
                         <th>{{ t('comune.ruolo') }}</th>
                         <th>{{ t('utenti.auth') }}</th>
+                        <th>{{ t('dueFattori.colonna') }}</th>
                         <th>{{ t('comune.azioni') }}</th>
                     </tr>
                 </thead>
@@ -30,8 +31,29 @@
                         <td>
                             <span class="badge badge-secondary">{{ user.auth_method }}</span>
                         </td>
+                        <td class="cella-2fa">
+                            <span v-if="user.totp_attiva" class="badge badge-success">✓ {{ t('dueFattori.statoAttiva') }}</span>
+                            <span v-else-if="user.totp_imposta" class="badge badge-warning">▲ {{ t('dueFattori.daConfigurare') }}</span>
+                            <span v-else class="badge badge-secondary">— {{ t('dueFattori.statoSpenta') }}</span>
+                            <small v-if="user.totp_imposta" class="text-secondary">{{ t('dueFattori.obbligatoria') }}</small>
+                        </td>
                         <td>
                              <div class="btn-group">
+                                <button
+                                    class="btn btn-secondary btn-xs"
+                                    :title="user.totp_imposta ? t('dueFattori.togliObbligoTitolo') : t('dueFattori.imponiTitolo')"
+                                    @click="imponi(user, !user.totp_imposta)"
+                                >
+                                    <Icon name="shield" :size="14" />{{ user.totp_imposta ? t('dueFattori.togliObbligo') : t('dueFattori.imponi') }}
+                                </button>
+                                <button
+                                    v-if="user.totp_attiva && user.id !== currentUserId"
+                                    class="btn btn-danger btn-xs"
+                                    :title="t('dueFattori.azzeraTitolo')"
+                                    @click="azzera(user)"
+                                >
+                                    <Icon name="rotate-ccw" :size="14" />{{ t('dueFattori.azzera') }}
+                                </button>
                                 <button class="btn btn-danger btn-xs" @click="deleteUser(user)" v-if="user.id !== currentUserId" :title="t('comune.elimina')">
                                     <Icon name="trash" :size="14" />
                                 </button>
@@ -171,6 +193,34 @@ const deleteUser = async (user: any) => {
     }
 };
 
+// Verifica in due passaggi: l'admin la impone (configurazione al prossimo
+// accesso) o la azzera a un altro utente; per sé si passa dal profilo.
+const imponi = async (user: any, imposta: boolean) => {
+    try {
+        await authService.imponiDueFattori(user.id, imposta);
+        toast.success(imposta ? t('dueFattori.impostaOk', { utente: user.username }) : t('dueFattori.obbligoTolto', { utente: user.username }));
+        loadUsers();
+    } catch (e: any) {
+        toast.error(t('comune.erroreSalvataggio'), errorMessage(e));
+    }
+};
+
+const azzera = async (user: any) => {
+    const ok = await confirmDangerous(
+        t('dueFattori.azzeraDomanda', { utente: user.username }),
+        t('dueFattori.azzeraSpiegazione'),
+        t('dueFattori.azzera'),
+    );
+    if (!ok) return;
+    try {
+        await authService.azzeraDueFattori(user.id);
+        toast.success(t('dueFattori.azzerataOk', { utente: user.username }));
+        loadUsers();
+    } catch (e: any) {
+        toast.error(t('comune.errore'), errorMessage(e));
+    }
+};
+
 const getRoleClass = (role: string) => {
     if (role === 'admin') return 'badge-danger';
     if (role === 'operator') return 'badge-warning';
@@ -185,6 +235,8 @@ const getRoleClass = (role: string) => {
 .badge-warning { background: var(--color-warning-dim); color: var(--color-warning-fg); }
 .badge-info { background: var(--color-info-dim); color: var(--color-info-fg); }
 .badge-secondary { background: var(--color-bg-element); color: var(--text-secondary); }
+.cella-2fa { white-space: nowrap; }
+.cella-2fa small { margin-left: 6px; }
 
 /* Modal Styles */
 .modal-overlay {

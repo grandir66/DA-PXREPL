@@ -172,7 +172,18 @@ class User(Base):
     role = Column(String(20), default=UserRole.VIEWER.value)
     is_active = Column(Boolean, default=True)
     must_change_password = Column(Boolean, default=False)
-    
+
+    # Verifica in due passaggi (TOTP), dal 11/12/2026: services/due_fattori.py.
+    # Il segreto sta solo cifrato (prefisso enc:v1:), mai in chiaro né nei log.
+    totp_segreto = Column(String(255), nullable=True)
+    totp_attiva = Column(Boolean, default=False)
+    totp_attivata_il = Column(DateTime, nullable=True)
+    totp_imposta = Column(Boolean, default=False)  # imposta dall'admin a questo utente
+    totp_ultimo_passo = Column(Integer, nullable=True)  # lo stesso codice non vale due volte
+    # Cresce quando la 2FA si accende, si spegne o si azzera: i gettoni emessi
+    # prima (anche quelli di rinnovo, che valgono 7 giorni) non valgono più.
+    versione_token = Column(Integer, default=0)
+
     # Restrizioni nodi (JSON array di node_id, null = tutti)
     allowed_nodes = Column(JSON, nullable=True)
     
@@ -184,6 +195,21 @@ class User(Base):
     # Relationships
     sessions = relationship("UserSession", back_populates="user", cascade="all, delete-orphan")
     audit_logs = relationship("AuditLog", back_populates="user")
+    codici_recupero = relationship("CodiceRecupero2FA", cascade="all, delete-orphan")
+
+
+class CodiceRecupero2FA(Base):
+    """Codici di recupero della verifica in due passaggi: ognuno vale una volta.
+
+    Nel database c'è solo l'impronta (HMAC-SHA256 con DAPX_SECRET_KEY), mai il codice.
+    """
+    __tablename__ = "codici_recupero_2fa"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    impronta = Column(String(64), nullable=False)
+    usato_il = Column(DateTime, nullable=True)
+    creato_il = Column(DateTime, default=datetime.utcnow)
 
 
 class UserSession(Base):
@@ -1237,6 +1263,7 @@ def init_default_config(db_session):
         ("auth_proxmox_verify_ssl", "false", "bool", "auth", "Verifica SSL Proxmox"),
         ("auth_session_timeout", "480", "int", "auth", "Timeout sessione in minuti"),
         ("auth_allow_local_fallback", "true", "bool", "auth", "Permetti login locale se Proxmox non disponibile"),
+        ("auth_2fa_obbligo", "nessuno", "string", "auth", "Verifica in due passaggi obbligatoria per: nessuno, admin_operator, tutti"),
         
         # Syncoid defaults (ZFS)
         ("syncoid_default_compress", "lz4", "string", "syncoid", "Compressione default"),

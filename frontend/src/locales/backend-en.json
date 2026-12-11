@@ -185,5 +185,17 @@
   "VMID non valido": "Invalid VMID",
   "VMID sorgente non configurato per questo job": "Source VMID not configured for this job",
   "Webhook non abilitato": "Webhook not enabled",
-  "attesa_avvio_s deve stare tra 30 e 1800 secondi": "attesa_avvio_s must be between 30 and 1800 seconds"
+  "attesa_avvio_s deve stare tra 30 e 1800 secondi": "attesa_avvio_s must be between 30 and 1800 seconds",
+  "Verifica scaduta: rifai il login": "Verification expired: sign in again",
+  "Troppi codici sbagliati: rifai il login": "Too many wrong codes: sign in again",
+  "Codice non valido": "Invalid code",
+  "Segreto della verifica in due passaggi illeggibile: chiedi all'amministratore di azzerarla": "Two-step verification secret unreadable: ask the administrator to reset it",
+  "Configurazione scaduta: ricomincia": "Setup expired: start again",
+  "Cifratura non disponibile: verifica in due passaggi non attivata": "Encryption unavailable: two-step verification not turned on",
+  "La verifica in due passaggi è già attiva": "Two-step verification is already on",
+  "Troppi codici sbagliati: ricomincia": "Too many wrong codes: start again",
+  "La verifica in due passaggi non è attiva": "Two-step verification is not on",
+  "Verifica in due passaggi obbligatoria: non la puoi spegnere": "Two-step verification is required: you can't turn it off",
+  "Per la tua verifica in due passaggi usa il profilo": "Use your profile for your own two-step verification",
+  "Valore non valido per l'obbligo della verifica in due passaggi": "Invalid value for the two-step verification requirement"
 }
