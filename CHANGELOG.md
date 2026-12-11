@@ -5,6 +5,8 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.44.0] - 2026-12-11
+
 ### Novità
 - **Verifica in due passaggi (2FA) per entrare nell'interfaccia** (Riccardo, 11/12: la sola password non deve bastare, ma l'opzione si accende utente per utente). Il secondo passo è il codice di 6 cifre di un'app di autenticazione (TOTP, Google o Microsoft Authenticator); niente email. Chi non l'ha accesa entra come prima, e nessuno viene buttato fuori all'aggiornamento.
   - **Profilo → Verifica in due passaggi**: l'utente la attiva inquadrando un codice QR (o scrivendo la chiave) e confermando un codice; riceve 10 codici di recupero monouso, da copiare o scaricare, che non vedrà più. Può generarne di nuovi e spegnerla (con un codice), salvo quando è obbligatoria.
