@@ -230,23 +230,48 @@ Testi nuovi in `frontend/src/locales/it.json` e `en.json`; le frasi fisse d'erro
 
 ## Passi
 
-- [ ] 1. Prove del backend (falliscono)
-- [ ] 2. Servizio `due_fattori.py` e colonne (prove del servizio verdi)
-- [ ] 3. Rotte e modifica del login (tutte le prove verdi, `test_auth.py` compreso)
-- [ ] 4. `azzera_2fa.py`
-- [ ] 5. Frontend: login, profilo, utenti, impostazioni, testi in due lingue; lint e build
-- [ ] 6. Giro nel browser in locale e schermate a 1920
-- [ ] 7. Una revisione del ramo (agente `reviewer`, sola lettura): la chiede il livello completo
-- [ ] 8. Rilascio 3.44.0 da `main` (5 file, `npm run build`, CHANGELOG, tag, `gh release create`)
-- [ ] 9. Domarc: snapshot del CT 332, aggiornamento, verifica (rotte nuove in `/openapi.json`, colonne,
+- [x] 1. Prove del backend (falliscono) — `backend/tests/test_due_fattori_2026_12_11.py`
+- [x] 2. Servizio `due_fattori.py` e colonne (prove del servizio verdi)
+- [x] 3. Rotte e modifica del login — 73 verdi con `test_auth.py`
+- [x] 4. `azzera_2fa.py` — 3 prove verdi (`TestComandoShell`)
+- [x] 5. Frontend: login, profilo, utenti, impostazioni, testi in due lingue — `npm run lint` e `npm run build:check` esito 0
+- [x] 6. Giro nel browser in locale a 1920 (database usa e getta): i sei riquadri visti, codici calcolati dal segreto di prova
+- [x] 7. Revisione del ramo (`reviewer`): 4 difetti da correggere, corretti con 4 prove viste fallire (commit `15520b3`)
+- [x] 8. Rilascio 3.44.0 da `main` — commit `8928dff`, tag e release `v3.44.0` («Latest»), `version.json` su `main` = 3.44.0; cancello del backend 738 verdi
+- [ ] 9. Domarc (aspetta l'ok di Riccardo): snapshot del CT 332, aggiornamento, verifica (rotte nuove in `/openapi.json`, colonne,
       ora del CT, `azzera_2fa.py --elenca`, log senza segreti); poi Riccardo accende la 2FA sul suo utente col telefono
-- [ ] 10. `CONTEXT.md`, `docs/scheda-mappa.md`, consuntivo qui
+- [x] 10. `CONTEXT.md`, `docs/scheda-mappa.md`, consuntivo qui
 
 Lavoro su un ramo `feature/due-fattori`, fuso in `main` al rilascio. DTS non si tocca.
 
 ## Fuori da questo lavoro (da proporre a parte)
 
-- Download dei backup di configurazione: accetta gettoni di rinnovo e `?token=` nell'indirizzo, e non guarda
-  la revoca (valutazione del 25/11).
+- ~~Download dei backup di configurazione: accetta gettoni di rinnovo e non guarda la revoca~~: corretto
+  nella 3.44.0 dopo la revisione. Resta il `?token=` nell'indirizzo (finisce nei log del proxy), da togliere a parte.
 - Ruolo predefinito `viewer` per chi entra con Proxmox, o login Proxmox spento dove non serve (valutazione del 25/11).
 - `/refresh` che controlla anche le sessioni chiuse col logout, non solo `token_validi_dal`.
+
+## Consuntivo (11/12/2026)
+
+**Fatto.** Verifica in due passaggi con codice dall'app (TOTP), accesa utente per utente; recupero con 10 codici
+monouso, azzeramento da parte dell'admin e `azzera_2fa.py` da shell; obbligo imposto dall'admin al singolo utente
+e obbligo generale (nessuno / admin e operator / tutti, di serie nessuno). Rilasciata come 3.44.0.
+
+**Mancante.** Domarc non è ancora aggiornata: aspetta il sì di Riccardo, poi snapshot del CT 332 e copia di
+`dapx.db`. DTS non si tocca finché non lo dice lui.
+
+**Scostamenti dal piano.**
+- Revoca dei gettoni con un contatore (`users.versione_token`, claim `ver`) al posto di `token_validi_dal`: con
+  una data, un gettone emesso nello stesso secondo della revoca restava valido.
+- Nessuna icona nuova: `shield`, `key` e `rotate-ccw` c'erano già.
+- Dopo la revisione: limite per utente sui codici sbagliati (10 in 15 minuti), che il piano non prevedeva; il
+  download dei backup di configurazione, messo «fuori da questo lavoro», è stato corretto qui perché la revoca
+  dichiarata dalla 2FA lì non valeva.
+
+**Consigli.**
+- Accendere la 2FA dal profilo chiedendo anche la password attuale (minore della revisione: con un gettone
+  rubato si può chiudere fuori il titolare).
+- Il cambio password potrebbe revocare i gettoni con `versione_token`, dando un gettone nuovo alla sessione
+  corrente come fa già la 2FA.
+- La pagina Impostazioni aperta da un operator chiede una rotta solo admin (`/api/settings/auth/config`) e
+  mostra un errore: difetto vecchio, visto durante il giro nel browser.

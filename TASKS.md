@@ -24,9 +24,9 @@ Visto nel codice: nessun gettone API in uso (`api_keys` senza rotte), quindi la 
 - [x] Giro nel browser a 1920 su un server locale con database usa e getta: codice sbagliato («tentativi rimasti: 4») e giusto, configurazione obbligata al login con QR, chiave e codici di recupero, profilo con 2FA attiva, colonna 2FA e «Azzera 2FA» con conferma, obbligo generale nelle impostazioni
 - [x] Revisione del ramo col reviewer (11/12): quattro difetti da correggere, tutti corretti con una prova vista fallire (download dei backup che accettava gettoni revocati, limite per utente sui codici, 500 senza chiave, sfida «configura» dopo l'accensione); 77 prove verdi con `test_auth.py`
 - Minori della revisione, non fatti (da decidere con Riccardo): accendere la 2FA dal profilo senza chiedere la password attuale (con un gettone rubato si chiude fuori il titolare); il cambio password non revoca i gettoni (con `versione_token` basterebbe una riga, ma butterebbe fuori anche la sessione corrente senza un gettone nuovo).
-- [ ] Rilascio 3.44.0 da `main`
+- [x] Rilascio 3.44.0 da `main` (11/12): commit `8928dff`, tag e release `v3.44.0`, cancello del backend 738 verdi
 - [ ] **Domarc (CT 332)**: solo col sì di Riccardo, snapshot `pre-2fa-20261211` e copia di `dapx.db` prima
-- [ ] Consuntivo nel piano
+- [x] Consuntivo nel piano
 - Visto durante il giro, da fare a parte: la pagina Impostazioni aperta da un operator chiede `/api/settings/auth/config` (solo admin) e mostra «Errore nel caricamento delle impostazioni»; difetto vecchio, non della 2FA.
 - DTS non si tocca finché non lo dice Riccardo.
 
