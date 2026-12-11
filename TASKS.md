@@ -6,6 +6,7 @@
 Riccardo, 11/12, dopo la riverifica di sicurezza (rimedi fuori dal repo, vedi sezione del 25/11): «per ora mi basta registrare in un archivio locale indirizzi IP, nome utente e MAC address della macchina vista, accessi falliti ed eseguiti. Dopodiché costruiremo un sistema di blocco automatico di chi prova ad accedere e un qualche sistema di collegamento».
 
 - [x] Tabella `accessi`, scrittura da `log_audit` (password e secondo passo), lettura `GET /api/auth/accessi` per admin, righe tenute un anno (3.45.0). Prove: `tests/test_registro_accessi_2026_12_11.py`, più quelle di login e 2FA.
+- [ ] **Installare la 3.45.0**: rilasciata l'11/12 alle 02:04 (tag e release su GitHub), **non ancora installata da nessuna parte**. A Domarc alle 02:05 c'erano due repliche in corso dalle 01:00 (job 1 «VM-404 scsi1 → PX-NAS» e job 13 «VM-664 scsi0 → PX-NAS»): l'aggiornamento riavvia il servizio e le avrebbe interrotte. Da fare a corse finite: snapshot del CT 332 su DA-PX-04, `update.sh -y`, poi un accesso sbagliato e uno giusto e lettura di `GET /api/auth/accessi`. DTS solo quando lo dice Riccardo.
 - [ ] Limite noto: il MAC c'è solo per chi è sulla stessa rete del CT; oltre un router resta vuoto. Se serve anche per le altre reti va chiesto al router o al DHCP (IPAM?): da decidere con Riccardo.
 - [ ] Pagina nell'interfaccia per leggere il registro (da proporre oggetto per oggetto).
 - [ ] Blocco automatico di chi prova a entrare (Riccardo: dopo): soglie, durata, per indirizzo e/o MAC, lista di chi non si blocca mai. Zona rossa.
