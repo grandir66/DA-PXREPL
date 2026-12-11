@@ -22,7 +22,8 @@ Visto nel codice: nessun gettone API in uso (`api_keys` senza rotte), quindi la 
 - [x] Servizio, rotte, login in due passi, comando `azzera_2fa.py`
 - [x] Frontend e testi in due lingue: `npm run lint` e `npm run build:check` con esito 0
 - [x] Giro nel browser a 1920 su un server locale con database usa e getta: codice sbagliato («tentativi rimasti: 4») e giusto, configurazione obbligata al login con QR, chiave e codici di recupero, profilo con 2FA attiva, colonna 2FA e «Azzera 2FA» con conferma, obbligo generale nelle impostazioni
-- [ ] Revisione del ramo col reviewer (sola lettura)
+- [x] Revisione del ramo col reviewer (11/12): quattro difetti da correggere, tutti corretti con una prova vista fallire (download dei backup che accettava gettoni revocati, limite per utente sui codici, 500 senza chiave, sfida «configura» dopo l'accensione); 77 prove verdi con `test_auth.py`
+- Minori della revisione, non fatti (da decidere con Riccardo): accendere la 2FA dal profilo senza chiedere la password attuale (con un gettone rubato si chiude fuori il titolare); il cambio password non revoca i gettoni (con `versione_token` basterebbe una riga, ma butterebbe fuori anche la sessione corrente senza un gettone nuovo).
 - [ ] Rilascio 3.44.0 da `main`
 - [ ] **Domarc (CT 332)**: solo col sì di Riccardo, snapshot `pre-2fa-20261211` e copia di `dapx.db` prima
 - [ ] Consuntivo nel piano

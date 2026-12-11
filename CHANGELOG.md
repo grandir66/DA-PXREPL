@@ -12,7 +12,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
   - **Impostazioni → Utenti**: colonna «2FA» (✓ Attiva, ▲ Da configurare, — Spenta) e i comandi «Imponi» / «Togli obbligo» e «Azzera 2FA» (non su sé stessi; chiude le sessioni aperte dell'utente). **Impostazioni → Generale → Autenticazione**: obbligo generale per nessuno (di serie), admin e operator, o tutti.
   - **Da shell sul CT**, se l'unico admin perde il telefono e i codici: `cd /opt/dapx-unified/backend && /opt/dapx-unified/venv/bin/python3 azzera_2fa.py <utente>` (`--elenca` mostra chi l'ha accesa).
   - Il segreto dell'app è cifrato nel database con la chiave del prodotto e non compare mai in log o risposte; i codici di recupero sono salvati solo come impronta. Un codice già usato non vale una seconda volta. Attivarla, spegnerla o azzerarla chiude le sessioni aperte prima: i gettoni già emessi non valgono più (colonna `users.versione_token`), e chi lo fa dal profilo riceve subito una sessione nuova. Testi in italiano e inglese (`backend/services/due_fattori.py`, `backend/routers/due_fattori.py`, `backend/routers/auth.py`, `backend/database.py`, `backend/update_db_schema.py`, `backend/azzera_2fa.py`, `frontend/src/views/Login.vue`, `frontend/src/components/auth/`, `frontend/src/views/settings/UserProfile.vue`, `UserManagement.vue`, `frontend/src/views/Settings.vue`, `backend/tests/test_due_fattori_2026_12_11.py`).
+  - Dopo 10 codici sbagliati in 15 minuti per lo stesso utente (da qualunque indirizzo) il codice si blocca per un quarto d'ora. Dopo un azzeramento, e per chi deve averla e non l'ha ancora configurata, il primo accesso con la sola password registra il telefono: conviene farlo subito.
   - Attenzione: cambiare `DAPX_SECRET_KEY` rende illeggibili i segreti già salvati; chi l'aveva accesa va azzerato da shell. Il codice dipende dall'ora giusta sul CT.
+
+### Sicurezza
+- Il download dei backup di configurazione (che contengono segreti) accettava qualsiasi gettone firmato, anche di rinnovo o revocato; ora fa gli stessi controlli delle altre rotte (`backend/routers/config_backup.py`, `get_current_user_from_query` in `backend/routers/auth.py`). Trovato nella revisione del ramo della 2FA.
 
 ## [3.43.1] - 2026-12-11
 
