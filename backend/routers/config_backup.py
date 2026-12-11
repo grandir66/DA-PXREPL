@@ -281,24 +281,16 @@ async def create_backup(
 async def download_backup(
     request: Request,
     filename: str, 
-    token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
-    """Scarica un file di backup (supporta Auth Header o Query Param)"""
-    
+    """Scarica un file di backup. Il gettone va solo nell'intestazione
+    Authorization: nell'indirizzo finiva nei log e nella cronologia (11/12/2026)."""
+
     from fastapi.security import HTTPAuthorizationCredentials
-    from routers.auth import get_current_user_from_query, get_current_user
-    
+    from routers.auth import get_current_user
+
     user = None
-    
-    # 1. Prova Query Param
-    if token:
-        try:
-            user = await get_current_user_from_query(token, db)
-        except HTTPException:
-            pass
-        
-    # 2. Prova Header Authorization
+
     if not user:
         auth_header = request.headers.get("Authorization")
         if auth_header and auth_header.startswith("Bearer "):

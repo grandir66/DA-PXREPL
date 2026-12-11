@@ -507,6 +507,28 @@ async def delete_node(
     return {"message": "Nodo eliminato"}
 
 
+@router.post("/{node_id}/dimentica-chiave-ssh")
+async def dimentica_chiave_ssh(
+    node_id: int,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Fa dimenticare la chiave ssh ricordata di un nodo (nodo reinstallato):
+    il contatto successivo ricorda quella nuova. Vedi services/chiavi_nodi.py."""
+    from services import chiavi_nodi
+
+    node = db.query(Node).filter(Node.id == node_id).first()
+    if not node:
+        raise HTTPException(status_code=404, detail="Nodo non trovato")
+    tolta = chiavi_nodi.dimentica(node.hostname, node.ssh_port or 22)
+    log_audit(db, admin.id, "ssh_host_key_forgotten", "node", resource_id=node.id,
+              details=f"{node.name} ({node.hostname})",
+              ip_address=request.client.host if request.client else None)
+    db.commit()
+    return {"success": True, "tolta": tolta}
+
+
 @router.post("/{node_id}/test")
 async def test_node_connection(
     node_id: int,

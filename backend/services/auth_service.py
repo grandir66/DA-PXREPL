@@ -8,7 +8,8 @@ import secrets
 import bcrypt
 from datetime import datetime, timedelta
 from typing import Optional, Tuple
-from jose import JWTError, jwt
+import jwt  # PyJWT (11/12/2026: al posto di python-jose, fermo e con avvisi di sicurezza aperti)
+from jwt import PyJWTError as JWTError
 import logging
 
 logger = logging.getLogger(__name__)

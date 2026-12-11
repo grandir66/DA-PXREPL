@@ -143,20 +143,11 @@ class SSHService:
     ) -> paramiko.SSHClient:
         """Apre la connessione e la mette in pool. Chiamata sotto il lock dell'host."""
         client = paramiko.SSHClient()
-        # Load system known_hosts for host key verification
-        known_hosts_paths = [
-            os.path.expanduser("~/.ssh/known_hosts"),
-            "/etc/ssh/ssh_known_hosts",
-        ]
-        for kh_path in known_hosts_paths:
-            if os.path.exists(kh_path):
-                try:
-                    client.load_host_keys(kh_path)
-                except Exception as e:
-                    logger.warning(f"Could not load known_hosts from {kh_path}: {e}")
-        # Warn and auto-add only if no known_hosts found (first connection)
-        # In production, consider switching to RejectPolicy and managing keys manually
-        client.set_missing_host_key_policy(paramiko.WarningPolicy())
+        # Chiave del nodo ricordata al primo contatto e verificata dopo
+        # (services/chiavi_nodi.py, 11/12/2026): prima un host mai visto si
+        # accettava ogni volta senza ricordarlo.
+        from services import chiavi_nodi
+        chiavi_nodi.prepara(client)
         
         try:
             client.connect(

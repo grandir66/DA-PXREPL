@@ -9,6 +9,7 @@ from typing import Optional, Tuple, List, Dict
 from dataclasses import dataclass
 import logging
 import paramiko
+from services import chiavi_nodi
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -162,7 +163,7 @@ class SSHKeyService:
             
             def _distribute():
                 client = paramiko.SSHClient()
-                client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                chiavi_nodi.prepara(client)
                 
                 try:
                     # Prima prova con la chiave esistente
@@ -270,7 +271,7 @@ class SSHKeyService:
         
         def _test():
             client = paramiko.SSHClient()
-            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            chiavi_nodi.prepara(client)
             
             try:
                 client.connect(
@@ -387,7 +388,7 @@ class SSHKeyService:
         
         def _remove():
             client = paramiko.SSHClient()
-            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            chiavi_nodi.prepara(client)
             
             try:
                 client.connect(
@@ -444,7 +445,7 @@ class SSHKeyService:
             
             def _copy():
                 client = paramiko.SSHClient()
-                client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                chiavi_nodi.prepara(client)
                 
                 try:
                     client.connect(
@@ -578,7 +579,7 @@ class SSHKeyService:
         
         def _add_known_hosts():
             client = paramiko.SSHClient()
-            client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            chiavi_nodi.prepara(client)
             
             try:
                 client.connect(

@@ -222,24 +222,6 @@ async def get_current_user(
 
 
 
-async def get_current_user_from_query(
-    token: Optional[str] = Query(None),
-    db: Session = Depends(get_db)
-) -> User:
-    """Ottiene utente da token in query param (per download file).
-
-    Passa da get_current_user, così valgono gli stessi controlli: gettone di
-    accesso (non di rinnovo), utente attivo, gettone non revocato (3.44.0: prima
-    bastava un JWT qualsiasi con «sub», anche revocato).
-    """
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token mancante"
-        )
-    return await get_current_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), db)
-
-
 async def get_current_user_optional(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: Session = Depends(get_db)

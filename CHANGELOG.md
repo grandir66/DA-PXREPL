@@ -5,6 +5,15 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.47.0] - 2026-12-11
+
+### Sicurezza
+Riccardo, 11/12: «continua con la soluzione di problemi di sicurezza» (rilievi della valutazione del 25/11).
+- **Identità ssh dei nodi ricordata e verificata**: le connessioni ssh del prodotto accettavano qualunque chiave da un host mai visto e non la ricordavano, quindi una macchina messa al posto di un nodo non veniva notata. Ora la chiave vista al primo contatto si scrive in `known_hosts_nodi`, accanto al database, e da lì in poi una chiave diversa fa fallire la connessione. Vale anche per la distribuzione delle chiavi e la prova di connessione. **Un nodo reinstallato cambia chiave per davvero**: un admin la fa dimenticare con `POST /api/nodes/{id}/dimentica-chiave-ssh` (toglie anche la riga dal known_hosts dell'utente del servizio) e il contatto successivo ricorda quella nuova. Restano fuori i comandi `ssh` lanciati dai nodi verso altri nodi (syncoid, rsync, migrazione), che usano il known_hosts del nodo (`backend/services/chiavi_nodi.py`, `backend/services/ssh_service.py`, `backend/services/ssh_key_service.py`, `backend/routers/nodes.py`).
+- **Il gettone non passa più nell'indirizzo**: il download del backup della configurazione accettava anche `?token=…`, che finisce nei log e nella cronologia del browser. L'interfaccia usava già l'intestazione; la via dell'indirizzo è tolta (`backend/routers/config_backup.py`, `backend/routers/auth.py`).
+- **PyJWT al posto di python-jose** per i gettoni di accesso: python-jose è fermo e ha avvisi di sicurezza aperti. Stesso algoritmo e stessa chiave: i gettoni già emessi restano validi, nessuno deve rientrare. L'aggiornamento installa la libreria nuova (`backend/services/auth_service.py`, `backend/requirements.txt`).
+- Prove in `backend/tests/test_sicurezza_2_2026_12_11.py`.
+
 ## [3.46.0] - 2026-12-11
 
 ### Sicurezza
