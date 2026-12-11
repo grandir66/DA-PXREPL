@@ -3,6 +3,7 @@ Migration Service - Gestione migrazione/copia VM tra nodi Proxmox
 Usa funzionalità native di Proxmox (qm copy / pct copy)
 """
 
+from services import chiavi_nodi
 import asyncio
 from typing import Optional, Dict, Tuple, List
 import logging
@@ -628,7 +629,7 @@ class MigrationService:
         
         # Usa rsync per avere progress e migliore gestione errori
         # --info=progress2 mostra progresso globale
-        rsync_cmd = f"rsync -avz --progress --info=progress2 -e 'ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i {source_key} -p {dest_port}' {backup_file} {dest_user}@{dest_hostname}:/var/tmp/"
+        rsync_cmd = f"rsync -avz --progress --info=progress2 -e 'ssh -o {chiavi_nodi.opz_controllo()} -o {chiavi_nodi.opz_file_noti()} -i {source_key} -p {dest_port}' {backup_file} {dest_user}@{dest_hostname}:/var/tmp/"
         
         # Esegui rsync e monitora il progresso
         transfer_start = time.time()
@@ -650,7 +651,7 @@ class MigrationService:
         # Fallback a scp se rsync fallisce
         if not transfer_result.success:
             logger.warning(f"rsync fallito, provo con scp: {transfer_result.stderr}")
-            scp_cmd = f"scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i {source_key} -P {dest_port} {backup_file} {dest_user}@{dest_hostname}:/var/tmp/"
+            scp_cmd = f"scp -o {chiavi_nodi.opz_controllo()} -o {chiavi_nodi.opz_file_noti()} -i {source_key} -P {dest_port} {backup_file} {dest_user}@{dest_hostname}:/var/tmp/"
             transfer_result = await ssh_service.execute(
                 hostname=source_hostname,
                 command=scp_cmd,

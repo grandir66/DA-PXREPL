@@ -5,6 +5,16 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.49.0] - 2026-12-11
+
+### Sicurezza
+Riccardo, 11/12: i tre rilievi rimasti della seconda revisione, con la consegna «non rompiamo il funzionamento»: nessuno dei tre cambia il comportamento di un sito se non lo si chiede.
+- **Export della configurazione cifrato con password**: l'archivio contiene database, chiavi ssh private e la chiave dei segreti, e usciva sempre in chiaro. Ora in «Backup configurazione» c'è il campo «Password di cifratura» (almeno 10 caratteri): con la password l'archivio esce cifrato (scrypt + Fernet, nome `…-cifrato.dapx-backup.tar.gz`) e il ripristino la chiede. Senza password tutto resta com'era. La password non si recupera. Il file sul disco ha ora permessi 600 (`backend/services/archivio_cifrato.py`, `backend/routers/config_backup.py`, `frontend/src/views/settings/ConfigBackup.vue`).
+- **PBS: l'impronta si verifica sulla connessione vera**: con l'impronta configurata sul nodo PBS, il controllo avveniva su una connessione a parte e quella che mandava password e ticket restava senza verifica. Ora è la stessa connessione a essere verificata. Senza impronta configurata resta com'era (con l'avviso nel log) (`backend/services/pbs_service.py`).
+- **ssh fra nodi con verifica, a interruttore**: migrazione, replica file, btrfs e replica nativa lanciano dai nodi un `ssh` verso la destinazione con `StrictHostKeyChecking=no`. Con `DAPX_SSH_VERIFICA_NODI=1` nel file di configurazione il nodo ricorda la chiave della destinazione al primo contatto (`accept-new`) e poi rifiuta una chiave diversa. **Di serie è spento**: acceso alla cieca fermerebbe le repliche verso un nodo reinstallato che il nodo sorgente ricorda con la chiave vecchia (`backend/services/chiavi_nodi.py` e i cinque servizi che compongono il comando).
+- Non cambiato: la verifica del certificato dei nodi Proxmox resta spenta di serie (i nodi hanno certificati autofirmati); si accende nodo per nodo dove c'è un certificato valido.
+- Prove in `backend/tests/test_sicurezza_4_2026_12_11.py`.
+
 ## [3.48.0] - 2026-12-11
 
 ### Sicurezza

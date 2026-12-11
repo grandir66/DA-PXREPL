@@ -245,6 +245,21 @@ class PBSService:
         ctx.verify_mode = ssl.CERT_NONE
         return ctx
 
+    def _ssl_per(self, fingerprint: Optional[str]):
+        """Cosa passare ad aiohttp come `ssl`. Con l'impronta configurata la
+        verifica avviene SULLA connessione che porta password e ticket
+        (11/12/2026: prima si controllava su una connessione a parte, e quella
+        vera restava senza verifica). Senza impronta resta com'era."""
+        if fingerprint:
+            try:
+                grezza = bytes.fromhex(self._normalize_fingerprint(fingerprint))
+                if len(grezza) == 32:
+                    return aiohttp.Fingerprint(grezza)
+            except ValueError:
+                pass
+            logger.warning("Impronta PBS non leggibile come SHA-256: connessione non verificata")
+        return self._get_ssl_context(False)
+
     @staticmethod
     def _normalize_fingerprint(fp: str) -> str:
         return (fp or "").replace(":", "").replace(" ", "").upper()
@@ -321,7 +336,7 @@ class PBSService:
             )
 
         api_url = f"https://{hostname}:{port}/api2/json/access/ticket"
-        ssl_ctx = self._get_ssl_context(False, fingerprint)
+        ssl_ctx = self._ssl_per(fingerprint)
         
         try:
             async with aiohttp.ClientSession() as session:
@@ -366,7 +381,7 @@ class PBSService:
             raise Exception("Authentication failed")
 
         api_url = f"https://{pbs_hostname}:{port}/api2/json/admin/datastore/{datastore}/snapshots"
-        ssl_ctx = self._get_ssl_context(False)
+        ssl_ctx = self._ssl_per(pbs_fingerprint)
         
         # PBSAuthCookie must be passed. Ensure no URL encoding issues.
         # usually requests/aiohttp handles cookies transparently.
@@ -786,7 +801,7 @@ class PBSService:
             )
             if ticket_data:
                 api_url = f"https://{node.hostname}:8007/api2/json/admin/datastore"
-                ssl_ctx = self._get_ssl_context(False)
+                ssl_ctx = self._ssl_per(getattr(node, "pbs_fingerprint", None))
                 cookies = {"PBSAuthCookie": urllib.parse.quote_plus(ticket_data["ticket"])}
                 try:
                     async with aiohttp.ClientSession(cookies=cookies) as session:

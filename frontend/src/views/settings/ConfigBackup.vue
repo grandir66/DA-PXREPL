@@ -92,6 +92,12 @@
  </label>
  </div>
 
+ <div class="form-group mt-4">
+ <label class="form-label">{{ t('backupConfig.password') }}</label>
+ <input type="password" class="form-input" v-model="exportOptions.password" autocomplete="new-password" />
+ <small class="text-secondary">{{ t('backupConfig.passwordNota') }}</small>
+ </div>
+
  <div class="actions mt-4">
  <button class="btn btn-success" @click="createBackup" :disabled="exporting">
  {{ exporting ? t('backupConfig.creazione') : t('backupConfig.crea') }}
@@ -145,6 +151,11 @@
  <input type="checkbox" v-model="importOptions.config" />
  <span class="option-label"><Icon name="settings" :size="14" /> {{ t('backupConfig.rConfig') }}</span>
  </label>
+ </div>
+
+ <div v-if="selectedFile" class="form-group mt-4">
+ <label class="form-label">{{ t('backupConfig.rPassword') }}</label>
+ <input type="password" class="form-input" v-model="importOptions.password" autocomplete="off" />
  </div>
 
  <div v-if="selectedFile" class="warning-box mt-4">
@@ -262,14 +273,16 @@ const exportOptions = reactive({
  database: true,
  ssh_keys: true,
  certificates: true,
- config: true
+ config: true,
+ password: ''
 });
 
 const importOptions = reactive({
  database: true,
  ssh_keys: true,
  certificates: true,
- config: true
+ config: true,
+ password: ''
 });
 
 const loadSystemInfo = async () => {
@@ -300,7 +313,8 @@ const createBackup = async () => {
  include_database: exportOptions.database,
  include_ssh_keys: exportOptions.ssh_keys,
  include_certificates: exportOptions.certificates,
- include_config: exportOptions.config
+ include_config: exportOptions.config,
+ password: exportOptions.password || undefined
  });
  
  if (res.data.success) {
@@ -370,7 +384,8 @@ const restoreBackup = async () => {
  restore_database: importOptions.database,
  restore_ssh_keys: importOptions.ssh_keys,
  restore_certificates: importOptions.certificates,
- restore_config: importOptions.config
+ restore_config: importOptions.config,
+ password: importOptions.password || undefined
  });
  
  restoreResult.value = res.data;

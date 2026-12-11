@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from services import chiavi_nodi
+
 import asyncio
 import logging
 import os
@@ -26,7 +28,7 @@ def _ssh_cmd(endpoint: FileEndpoint) -> tuple[list[str], dict[str, str]]:
                 "-p",
                 str(port),
                 "-o",
-                "StrictHostKeyChecking=no",
+                chiavi_nodi.opz_controllo(),
                 "-i",
                 endpoint.ssh_key_path,
             ],
@@ -41,13 +43,13 @@ def _ssh_cmd(endpoint: FileEndpoint) -> tuple[list[str], dict[str, str]]:
                 "-p",
                 str(port),
                 "-o",
-                "StrictHostKeyChecking=no",
+                chiavi_nodi.opz_controllo(),
                 "-o",
-                "UserKnownHostsFile=/dev/null",
+                chiavi_nodi.opz_file_noti(),
             ],
             {"SSHPASS": password},
         )
-    return (["ssh", "-p", str(port), "-o", "StrictHostKeyChecking=no"], {})
+    return (["ssh", "-p", str(port), "-o", chiavi_nodi.opz_controllo()], {})
 
 
 async def stream_synology_to_qnap(

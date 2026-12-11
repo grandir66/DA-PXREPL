@@ -1134,7 +1134,10 @@
     "erroreRipristino": "Error during the restore",
     "erroreElimina": "Could not delete the backup",
     "nChiavi": "{n} keys",
-    "nFile": "{n} files"
+    "nFile": "{n} files",
+    "password": "Encryption password (recommended)",
+    "passwordNota": "At least 10 characters. The archive holds the database, ssh keys and the secrets key: without a password it is written in clear. The password cannot be recovered: without it the encrypted archive cannot be opened.",
+    "rPassword": "Backup password (if encrypted)"
   },
   "registrazione": {
     "registra": "Register the VM on the destination node after replication",

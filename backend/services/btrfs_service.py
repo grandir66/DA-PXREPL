@@ -6,6 +6,7 @@ Questo servizio implementa la sincronizzazione di VM Proxmox tra nodi
 usando snapshot BTRFS e btrfs send/receive per trasferimenti incrementali.
 """
 
+from services import chiavi_nodi
 import asyncio
 from datetime import datetime
 from typing import Optional, Dict, List, Tuple
@@ -388,7 +389,7 @@ class BTRFSService:
             send_cmd = f"btrfs send '{snapshot_path}'"
         
         receive_cmd = f"mkdir -p '{dest_snapshot_dir}' && btrfs receive '{dest_snapshot_dir}'"
-        ssh_cmd = f"ssh -p {dest_port} -i {dest_key} -o StrictHostKeyChecking=no {dest_user}@{dest_host}"
+        ssh_cmd = f"ssh -p {dest_port} -i {dest_key} -o {chiavi_nodi.opz_controllo()} {dest_user}@{dest_host}"
         
         return f"{send_cmd} | {ssh_cmd} \"{receive_cmd}\""
     

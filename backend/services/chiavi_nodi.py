@@ -117,3 +117,21 @@ def dimentica(hostname: str, port: int = 22) -> bool:
     except (OSError, subprocess.SubprocessError) as e:
         logger.warning("ssh-keygen -R %s non riuscito: %s", nome, e)
     return tolta
+
+
+# ---- ssh lanciato DAI nodi verso altri nodi (migrazione, replica file, btrfs,
+# replica nativa). Di serie resta com'era (`StrictHostKeyChecking=no`): cambiare
+# la regola su repliche in esercizio senza guardare i nodi può fermarle. Con
+# DAPX_SSH_VERIFICA_NODI=1 il nodo ricorda la chiave della destinazione al primo
+# contatto (`accept-new`) e da lì in poi rifiuta una chiave diversa. 11/12/2026.
+
+def verifica_fra_nodi() -> bool:
+    return os.environ.get("DAPX_SSH_VERIFICA_NODI", "").strip().lower() in ("1", "true", "si", "sì", "yes")
+
+
+def opz_controllo() -> str:
+    return "StrictHostKeyChecking=accept-new" if verifica_fra_nodi() else "StrictHostKeyChecking=no"
+
+
+def opz_file_noti() -> str:
+    return "UserKnownHostsFile=~/.ssh/known_hosts" if verifica_fra_nodi() else "UserKnownHostsFile=/dev/null"

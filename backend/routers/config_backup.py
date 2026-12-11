@@ -156,18 +156,30 @@ async def list_available_backups(user: User = Depends(require_admin)) -> List[Ba
     return sorted(backups, key=lambda x: x.created_at, reverse=True)
 
 
+class EsportaCorpo(BaseModel):
+    # Nel corpo, mai nell'indirizzo. Vuota = archivio in chiaro, come prima.
+    password: Optional[str] = None
+
+
 @router.post("/export")
 async def create_backup(
     include_database: bool = True,
     include_ssh_keys: bool = True,
     include_certificates: bool = True,
     include_config: bool = True,
+    corpo: Optional[EsportaCorpo] = None,
     user: User = Depends(require_admin)
 ):
     """Crea backup completo e restituisce file per download"""
-    
+    from services import archivio_cifrato
+
+    password = (corpo.password if corpo else None) or None
+    if password and len(password) < archivio_cifrato.LUNGHEZZA_MINIMA:
+        raise HTTPException(status_code=400, detail="La password del backup deve avere almeno 10 caratteri")
+
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backup_name = f"dapx-backup-{timestamp}.dapx-backup.tar.gz"
+    cifrato = "-cifrato" if password else ""
+    backup_name = f"dapx-backup-{timestamp}{cifrato}.dapx-backup.tar.gz"
     
     # Directory temporanea per preparare il backup
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -266,10 +278,19 @@ async def create_backup(
                     arcname=item
                 )
         
+        if password:
+            with open(backup_path, "rb") as f:
+                in_chiaro = f.read()
+            with open(backup_path, "wb") as f:
+                f.write(archivio_cifrato.cifra(in_chiaro, password))
+            del in_chiaro
+        os.chmod(backup_path, 0o600)
+
         logger.info(f"Backup creato: {backup_path}")
         
         return {
             "success": True,
+            "encrypted": bool(password),
             "filename": backup_name,
             "size": os.path.getsize(backup_path),
             "path": backup_path,
@@ -343,6 +364,7 @@ async def restore_backup(
     restore_ssh_keys: bool = Form(True),
     restore_certificates: bool = Form(True),
     restore_config: bool = Form(True),
+    password: Optional[str] = Form(None),
     user: User = Depends(require_admin)
 ) -> RestoreResult:
     """Importa un backup da file caricato"""
@@ -366,6 +388,14 @@ async def restore_backup(
                     status_code=413,
                     detail=f"Archivio troppo grande (max {_MAX_UPLOAD // (1024*1024)} MiB)",
                 )
+            from services import archivio_cifrato
+            if archivio_cifrato.e_cifrato(content):
+                if not password:
+                    raise HTTPException(status_code=400, detail="Questo backup è cifrato: serve la password")
+                try:
+                    content = archivio_cifrato.decifra(content, password)
+                except archivio_cifrato.PasswordSbagliata:
+                    raise HTTPException(status_code=400, detail="Password del backup non corretta")
             f.write(content)
         
         # Estrai archivio

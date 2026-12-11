@@ -58,6 +58,7 @@ export default {
         include_ssh_keys?: boolean;
         include_certificates?: boolean;
         include_config?: boolean;
+        password?: string;
     } = {}) {
         const params = new URLSearchParams();
         if (options.include_database !== undefined) params.append('include_database', String(options.include_database));
@@ -66,7 +67,8 @@ export default {
         if (options.include_config !== undefined) params.append('include_config', String(options.include_config));
 
         return apiClient.post<{ success: boolean; filename: string; size: number; download_url: string }>(
-            `/config-backup/export?${params.toString()}`
+            `/config-backup/export?${params.toString()}`,
+            options.password ? { password: options.password } : undefined
         );
     },
 
@@ -83,6 +85,7 @@ export default {
         restore_ssh_keys?: boolean;
         restore_certificates?: boolean;
         restore_config?: boolean;
+        password?: string;
     } = {}) {
         const formData = new FormData();
         formData.append('file', file);
@@ -92,6 +95,8 @@ export default {
         if (options.restore_ssh_keys !== undefined) formData.append('restore_ssh_keys', String(options.restore_ssh_keys));
         if (options.restore_certificates !== undefined) formData.append('restore_certificates', String(options.restore_certificates));
         if (options.restore_config !== undefined) formData.append('restore_config', String(options.restore_config));
+
+        if (options.password) formData.append('password', options.password);
 
         return apiClient.post<RestoreResult>(
             '/config-backup/restore',

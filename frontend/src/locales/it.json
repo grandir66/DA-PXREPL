@@ -1134,7 +1134,10 @@
     "erroreRipristino": "Errore durante il ripristino",
     "erroreElimina": "Errore nell'eliminazione del backup",
     "nChiavi": "{n} chiavi",
-    "nFile": "{n} file"
+    "nFile": "{n} file",
+    "password": "Password di cifratura (consigliata)",
+    "passwordNota": "Almeno 10 caratteri. L'archivio contiene database, chiavi ssh e la chiave dei segreti: senza password esce in chiaro. La password non si recupera: senza, l'archivio cifrato non si apre.",
+    "rPassword": "Password del backup (se è cifrato)"
   },
   "registrazione": {
     "registra": "Registra la VM sul nodo di destinazione dopo la replica",

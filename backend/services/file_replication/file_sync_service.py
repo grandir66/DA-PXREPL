@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from services import chiavi_nodi
+
 import re
 from typing import Optional
 
@@ -49,14 +51,14 @@ def _ssh_transport(endpoint: FileEndpoint) -> str:
     """Comando trasporto SSH per rsync -e. Mai password in argv: usare _ssh_env + sshpass -e."""
     port = _ssh_port(endpoint)
     if endpoint.ssh_key_path:
-        return f"ssh -p {port} -o StrictHostKeyChecking=no -i {endpoint.ssh_key_path}"
+        return f"ssh -p {port} -o {chiavi_nodi.opz_controllo()} -i {endpoint.ssh_key_path}"
     password = decrypt_password(endpoint.password_enc or "")
     if password:
         return (
             f"sshpass -e ssh -p {port} "
-            f"-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+            f"-o {chiavi_nodi.opz_controllo()} -o {chiavi_nodi.opz_file_noti()}"
         )
-    return f"ssh -p {port} -o StrictHostKeyChecking=no"
+    return f"ssh -p {port} -o {chiavi_nodi.opz_controllo()}"
 
 
 def _ssh_env(endpoint: FileEndpoint) -> dict[str, str]:

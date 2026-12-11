@@ -29,6 +29,8 @@ bitmap).
 
 from __future__ import annotations
 
+from services import chiavi_nodi
+
 import logging
 import re
 import shlex
@@ -199,7 +201,7 @@ class PveNativeReplicateService:
         await _log(f"scp dell'archivio verso {dest_host}:{archive_dest}...")
         scp_opts = (
             f"-i {shlex.quote(source_key)} "  # chiave dapx, gia' autorizzata sul dest
-            f"-o StrictHostKeyChecking=no "
+            f"-o {chiavi_nodi.opz_controllo()} "
             f"-P {int(dest_port)} "
         )
         # Su sorgente eseguiamo `scp <archive> dest_user@dest_host:archive_dest`
@@ -208,7 +210,7 @@ class PveNativeReplicateService:
         scp_cmd = (
             f"mkdir -p {shlex.quote(dump_dir)} && "
             f"scp -i {shlex.quote(source_key)} "
-            f"-o StrictHostKeyChecking=no "
+            f"-o {chiavi_nodi.opz_controllo()} "
             f"-P {int(dest_port)} "
             f"{shlex.quote(archive_source)} "
             f"{shlex.quote(dest_user)}@{shlex.quote(dest_host)}:{shlex.quote(archive_dest)}"
@@ -223,7 +225,7 @@ class PveNativeReplicateService:
         # ora lo scp dal source
         scp_cmd = (
             f"scp -i {shlex.quote(source_key)} "
-            f"-o StrictHostKeyChecking=no -o BatchMode=yes "
+            f"-o {chiavi_nodi.opz_controllo()} -o BatchMode=yes "
             f"-P {int(dest_port)} "
             f"{shlex.quote(archive_source)} "
             f"{shlex.quote(dest_user)}@{shlex.quote(dest_host)}:{shlex.quote(archive_dest)}"
