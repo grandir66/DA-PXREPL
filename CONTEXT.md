@@ -70,3 +70,5 @@ nata su un ramo 35 commit indietro non arrivò mai su `main`.
 
 **11/12**: Domarc e DTS sono alla 3.44.0 (DTS aggiornata alle 01:50 dalla 3.39.6, snapshot `pre-pxrepl-3440-20261211`). Verifica in due passaggi spenta per tutti nei due siti. Da leggere le corse della notte a DTS.
 
+**Trappola (DTS, 11/12)**: il job «Funzione» chiude «riuscita» ma non copia 14 cartelle sotto `/Funzione` (più `/Users` e `/disegni_pdf/MCS`): sul Synology-DTS2 l'utente della copia non ha il permesso di lettura. Il resoconto le conta come «2 file non copiati» ciascuna. Dettaglio in TASKS.md, sezione dell'11/12.
+

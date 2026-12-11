@@ -664,7 +664,9 @@ Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli 
 ## 2026-12-11 — DTS alla 3.44.0
 
 - [x] Riccardo, 11/12: «Aggiorno pure la macchina di DTS» (letto come via libera). LXC 124 su DTS-PX-04 portato dalla 3.39.6 alla 3.44.0 alle 01:50, nessuna copia in corso al momento; snapshot `pre-pxrepl-3440-20261211` fatto prima. Dopo: `/api/health` «healthy» (db, scheduler, schema ok), nessun errore nel registro.
-- [ ] Da leggere: la corsa delle 02:00 del job «Funzione» e le repliche della notte, le prime sulla 3.44.0.
+- [x] Lette l'11/12 alle 10:13 (sola lettura): dopo l'aggiornamento 3 repliche file e 4 repliche VM, tutte «riuscita», nessun errore nel registro, `/api/health` «healthy». «Rsync1» 21.349 file controllati, nessuno non copiato; «TEST» verso S3-IDRIVE niente da copiare.
+- [ ] **«Funzione» non copia intere cartelle e chiude «riuscita».** Corsa dell'11/12: 1.734.465 file controllati, 38 «non copiati», ma 34 di quelle righe sono cartelle intere che rsync non riesce ad aprire sul Synology-DTS2 (`change_dir … Permission denied (13)`): sotto `/Funzione` Acquisti, Amministrazione, Cnc, Commerciale, Direzione, Magazzino, Marketing, Produzione, Progettazione_sviluppo, Spedizioni, IT, Risorse Umane, Salute e Sicurezza, test; più `/Users` e `/disegni_pdf/MCS` (da leggere il motivo). `/Comune/Laser Kalo` non esiste più sul NAS. Vero file non copiato: uno in `/Comune/progetti` (cartella non vuota da cancellare). Non è nato con la 3.44: è l'utente della copia che sul NAS non ha il permesso. Da decidere con Riccardo: dare il permesso di lettura sul Synology (sistema del cliente).
+- [ ] Difetto del prodotto: una cartella intera non letta conta come «2 file non copiati» e la corsa resta «riuscita». Deve dire «N cartelle non lette» in testa al resoconto, chiudere con un esito di attenzione e avvisare.
 - [ ] Non guardata a schermo l'interfaccia nuova (dalla 3.41) a DTS. Verifica in due passaggi disponibile ma spenta: la accende ogni utente.
 - [ ] Snapshot dell'LXC 124 da togliere quando Riccardo lo dice: `pre-pxrepl-3395-20261210`, `pre-pxrepl-3396-20261210`, `pre-pxrepl-3440-20261211`.
 
