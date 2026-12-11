@@ -5,6 +5,15 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Novità
+- **Verifica in due passaggi (2FA) per entrare nell'interfaccia** (Riccardo, 11/12: la sola password non deve bastare, ma l'opzione si accende utente per utente). Il secondo passo è il codice di 6 cifre di un'app di autenticazione (TOTP, Google o Microsoft Authenticator); niente email. Chi non l'ha accesa entra come prima, e nessuno viene buttato fuori all'aggiornamento.
+  - **Profilo → Verifica in due passaggi**: l'utente la attiva inquadrando un codice QR (o scrivendo la chiave) e confermando un codice; riceve 10 codici di recupero monouso, da copiare o scaricare, che non vedrà più. Può generarne di nuovi e spegnerla (con un codice), salvo quando è obbligatoria.
+  - **Login**: dopo la password chi l'ha accesa scrive il codice dell'app o un codice di recupero (5 tentativi per sfida, sfida valida 5 minuti, più il limite di errori per indirizzo già in uso); chi deve averla e non l'ha ancora configurata la configura lì, prima di entrare.
+  - **Impostazioni → Utenti**: colonna «2FA» (✓ Attiva, ▲ Da configurare, — Spenta) e i comandi «Imponi» / «Togli obbligo» e «Azzera 2FA» (non su sé stessi; chiude le sessioni aperte dell'utente). **Impostazioni → Generale → Autenticazione**: obbligo generale per nessuno (di serie), admin e operator, o tutti.
+  - **Da shell sul CT**, se l'unico admin perde il telefono e i codici: `cd /opt/dapx-unified/backend && /opt/dapx-unified/venv/bin/python3 azzera_2fa.py <utente>` (`--elenca` mostra chi l'ha accesa).
+  - Il segreto dell'app è cifrato nel database con la chiave del prodotto e non compare mai in log o risposte; i codici di recupero sono salvati solo come impronta. Un codice già usato non vale una seconda volta. Attivarla, spegnerla o azzerarla chiude le sessioni aperte prima: i gettoni già emessi non valgono più (colonna `users.versione_token`), e chi lo fa dal profilo riceve subito una sessione nuova. Testi in italiano e inglese (`backend/services/due_fattori.py`, `backend/routers/due_fattori.py`, `backend/routers/auth.py`, `backend/database.py`, `backend/update_db_schema.py`, `backend/azzera_2fa.py`, `frontend/src/views/Login.vue`, `frontend/src/components/auth/`, `frontend/src/views/settings/UserProfile.vue`, `UserManagement.vue`, `frontend/src/views/Settings.vue`, `backend/tests/test_due_fattori_2026_12_11.py`).
+  - Attenzione: cambiare `DAPX_SECRET_KEY` rende illeggibili i segreti già salvati; chi l'aveva accesa va azzerato da shell. Il codice dipende dall'ora giusta sul CT.
+
 ## [3.43.1] - 2026-12-11
 
 ### Correzioni

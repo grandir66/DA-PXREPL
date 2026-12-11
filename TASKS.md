@@ -17,8 +17,16 @@ Visto nel codice: nessun gettone API in uso (`api_keys` senza rotte), quindi la 
 
 - [x] Domande a Riccardo e lettura del codice (11/12)
 - [x] Piano con interfaccia riquadro per riquadro (11/12)
-- [ ] **Ok di Riccardo sul piano** — niente codice prima
-- [ ] Passi 1-10 del piano (prove, servizio, rotte, comando shell, frontend, schermate, revisione, rilascio 3.44.0, Domarc con snapshot, documenti)
+- [x] **Ok di Riccardo sul piano** (11/12: «Sì, procedi»; copre livello completo, revisione col reviewer, libreria `qrcode`, rilascio 3.44.0)
+- [x] Prove del backend: 41 nuove in `backend/tests/test_due_fattori_2026_12_11.py`, verdi con `test_auth.py` (73)
+- [x] Servizio, rotte, login in due passi, comando `azzera_2fa.py`
+- [x] Frontend e testi in due lingue: `npm run lint` e `npm run build:check` con esito 0
+- [x] Giro nel browser a 1920 su un server locale con database usa e getta: codice sbagliato («tentativi rimasti: 4») e giusto, configurazione obbligata al login con QR, chiave e codici di recupero, profilo con 2FA attiva, colonna 2FA e «Azzera 2FA» con conferma, obbligo generale nelle impostazioni
+- [ ] Revisione del ramo col reviewer (sola lettura)
+- [ ] Rilascio 3.44.0 da `main`
+- [ ] **Domarc (CT 332)**: solo col sì di Riccardo, snapshot `pre-2fa-20261211` e copia di `dapx.db` prima
+- [ ] Consuntivo nel piano
+- Visto durante il giro, da fare a parte: la pagina Impostazioni aperta da un operator chiede `/api/settings/auth/config` (solo admin) e mostra «Errore nel caricamento delle impostazioni»; difetto vecchio, non della 2FA.
 - DTS non si tocca finché non lo dice Riccardo.
 
 ## 2026-12-10 — Interfaccia più compatta e da lavoro (3.41.0 e 3.41.1 a Domarc)

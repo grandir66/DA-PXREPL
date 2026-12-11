@@ -16,6 +16,10 @@ replica dati, sync NAS, backup e recovery PBS, backup host, migrazione live.
 accesa alla VM originale con nome e impostazioni suoi (syncoid a ruoli
 invertiti, due tempi, disco vecchio messo da parte). In esercizio a Domarc e a DTS.
 
+**3.44.0**: verifica in due passaggi (codice dall'app) per entrare
+nell'interfaccia, utente per utente, con codici di recupero e obbligo
+generale facoltativo.
+
 **Trappola corrente**: il rilascio si fa solo da `main` e finisce alla
 release di GitHub (`.claude/rules/rilascio.md`): l'8 settembre una versione
 nata su un ramo 35 commit indietro non arrivò mai su `main`.
