@@ -71,6 +71,16 @@ class MigrationJobUpdate(BaseModel):
     notify_subject: Optional[str] = None
 
 
+def _controlla_valori_job(dati) -> None:
+    """Tipo di VM, suffisso e configurazione hardware entrano in comandi sui
+    nodi: si accettano solo nella forma attesa (11/12/2026)."""
+    from services import argomenti_sicuri
+    if getattr(dati, "vm_type", None) is not None:
+        argomenti_sicuri.tipo_vm(dati.vm_type)
+    argomenti_sicuri.suffisso_nome_vm(getattr(dati, "dest_vm_name_suffix", None))
+    argomenti_sicuri.config_hardware(getattr(dati, "hw_config", None))
+
+
 class MigrationJobResponse(BaseModel):
     id: int
     name: str
@@ -403,6 +413,7 @@ async def create_migration_job(
     db: Session = Depends(get_db)
 ):
     """Crea un nuovo job di migrazione"""
+    _controlla_valori_job(job)
     
     source_node = db.query(Node).filter(Node.id == job.source_node_id).first()
     dest_node = db.query(Node).filter(Node.id == job.dest_node_id).first()
@@ -478,6 +489,7 @@ async def update_migration_job(
     db: Session = Depends(get_db)
 ):
     """Aggiorna un job di migrazione"""
+    _controlla_valori_job(update)
     
     job = db.query(MigrationJob).filter(MigrationJob.id == job_id).first()
     if not job:

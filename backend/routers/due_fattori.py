@@ -375,6 +375,12 @@ async def scrivi_obbligo(
             detail="Valore non valido per l'obbligo della verifica in due passaggi",
         )
     set_config_value(db, df.CHIAVE_OBBLIGO, body.valore)
+    # Chi ora è obbligato e non ha ancora l'autenticatore perde le sessioni
+    # aperte con la sola password (11/12/2026): al rientro lo configura.
+    from database import User as _User
+    for u in db.query(_User).filter(_User.is_active == True).all():  # noqa: E712
+        if not u.totp_attiva and df.obbligata(db, u):
+            df.revoca_sessioni(db, u)
     log_audit(db, admin.id, "2fa_obbligo_generale", "settings", details=f"Valore: {body.valore}",
               ip_address=_ip(request))
     return {"valore": body.valore}

@@ -449,6 +449,7 @@ class HostBackupService:
     ) -> Optional[bytes]:
         """Recupera il contenuto di un file di backup."""
         return await ssh_service.read_remote_file(
+            solo_file_vero=True,
             hostname=hostname,
             remote_path=backup_path,
             port=port,

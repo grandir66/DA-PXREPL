@@ -11,6 +11,7 @@ import time
 import asyncio
 
 from services.ssh_service import ssh_service
+from services import argomenti_sicuri
 
 logger = logging.getLogger(__name__)
 
@@ -198,11 +199,11 @@ class HAService:
         Aggiunge una risorsa all'HA.
         Port of ProxmoxScripts/HighAvailability/AddResources.sh
         """
-        sid = f"{vm_type}:{vmid}"
+        sid = f"{argomenti_sicuri.tipo_ha(vm_type)}:{int(vmid)}"
         
-        cmd = f"ha-manager add {sid} --state {state} --max_restart {max_restart} --max_relocate {max_relocate}"
+        cmd = f"ha-manager add {sid} --state {argomenti_sicuri.stato_ha(state)} --max_restart {int(max_restart)} --max_relocate {int(max_relocate)}"
         if group:
-            cmd += f" --group {group}"
+            cmd += f" --group {argomenti_sicuri.nome_gruppo_ha(group)}"
         
         result = await ssh_service.execute(
             hostname=hostname,
@@ -229,7 +230,7 @@ class HAService:
         """
         Rimuove una risorsa dall'HA.
         """
-        sid = f"{vm_type}:{vmid}"
+        sid = f"{argomenti_sicuri.tipo_ha(vm_type)}:{int(vmid)}"
         
         result = await ssh_service.execute(
             hostname=hostname,
@@ -257,11 +258,11 @@ class HAService:
         """
         Imposta lo stato di una risorsa HA.
         """
-        sid = f"{vm_type}:{vmid}"
+        sid = f"{argomenti_sicuri.tipo_ha(vm_type)}:{int(vmid)}"
         
         result = await ssh_service.execute(
             hostname=hostname,
-            command=f"ha-manager set {sid} --state {state}",
+            command=f"ha-manager set {sid} --state {argomenti_sicuri.stato_ha(state)}",
             port=port,
             username=username,
             key_path=key_path
@@ -288,9 +289,9 @@ class HAService:
         Port of ProxmoxScripts/HighAvailability/CreateHAGroup.sh
         """
         # Nodes format: node1:priority,node2:priority or just node1,node2
-        nodes_str = ",".join(nodes)
+        nodes_str = ",".join(argomenti_sicuri.nodo_con_priorita(n) for n in nodes)
         
-        cmd = f"ha-manager groupadd {group_name} --nodes {nodes_str}"
+        cmd = f"ha-manager groupadd {argomenti_sicuri.nome_gruppo_ha(group_name)} --nodes {nodes_str}"
         if restricted:
             cmd += " --restricted 1"
         if nofailback:
@@ -322,7 +323,7 @@ class HAService:
         """
         result = await ssh_service.execute(
             hostname=hostname,
-            command=f"ha-manager groupremove {group_name}",
+            command=f"ha-manager groupremove {argomenti_sicuri.nome_gruppo_ha(group_name)}",
             port=port,
             username=username,
             key_path=key_path
@@ -346,7 +347,7 @@ class HAService:
         """
         result = await ssh_service.execute(
             hostname=hostname,
-            command=f"pvesh get /cluster/ha/groups/{group_name} --output-format json 2>/dev/null",
+            command=f"pvesh get /cluster/ha/groups/{argomenti_sicuri.nome_gruppo_ha(group_name)} --output-format json 2>/dev/null",
             port=port,
             username=username,
             key_path=key_path

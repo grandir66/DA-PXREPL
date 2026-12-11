@@ -250,8 +250,14 @@ def _lotto(db: Session, user: User, lotto_id: int) -> ReplicaLotto:
     lotto = db.query(ReplicaLotto).filter(ReplicaLotto.id == lotto_id).first()
     if not lotto:
         raise HTTPException(status_code=404, detail="Lotto non trovato")
-    if user.role != "admin" and user.allowed_nodes is not None and lotto.dest_node_id not in user.allowed_nodes:
-        raise HTTPException(status_code=403, detail="Accesso negato al nodo destinazione")
+    if user.role != "admin" and user.allowed_nodes is not None:
+        if lotto.dest_node_id not in user.allowed_nodes:
+            raise HTTPException(status_code=403, detail="Accesso negato al nodo destinazione")
+        # Anche tutti i nodi sorgente delle VM del lotto (11/12/2026): prima
+        # bastava la destinazione per cambiare pianificazione e copie.
+        sorgenti = {j.source_node_id for j in db.query(SyncJob).filter(SyncJob.lotto_id == lotto.id).all()}
+        if not sorgenti <= set(user.allowed_nodes):
+            raise HTTPException(status_code=403, detail="Accesso negato al nodo sorgente")
     return lotto
 
 

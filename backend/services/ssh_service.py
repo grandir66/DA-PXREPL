@@ -554,7 +554,8 @@ class SSHService:
         remote_path: str,
         port: int = 22,
         username: str = "root",
-        key_path: str = None
+        key_path: str = None,
+        solo_file_vero: bool = False,
     ) -> Optional[bytes]:
         """Legge un file remoto in binario usando SFTP"""
         key_path = key_path or self.DEFAULT_KEY_PATH
@@ -565,6 +566,15 @@ class SSHService:
             try:
                 client = self._get_client(hostname, port, username, key_path)
                 sftp = client.open_sftp()
+                if solo_file_vero:
+                    # Niente link simbolici, né nel file né nella cartella
+                    # (11/12/2026): un link in una cartella di backup portava
+                    # a scaricare un file qualunque del nodo.
+                    import stat as _stat
+                    if not _stat.S_ISREG(sftp.lstat(remote_path).st_mode) \
+                            or sftp.normalize(remote_path) != remote_path:
+                        logger.error(f"Lettura rifiutata, non è un file vero: {hostname}:{remote_path}")
+                        return None
                 with sftp.open(remote_path, 'rb') as f:
                     return f.read()
             except Exception as e:

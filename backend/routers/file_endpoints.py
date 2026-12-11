@@ -144,6 +144,17 @@ def update_endpoint(
         raise HTTPException(status_code=404, detail="Endpoint non trovato")
 
     data = body.model_dump(exclude_unset=True)
+    # Indirizzo cambiato senza riscrivere la password: la password salvata non
+    # si manda a un host diverso da quello per cui era stata data (11/12/2026).
+    cambia_indirizzo = any(
+        k in data and data[k] is not None and data[k] != getattr(ep, k)
+        for k in ("host", "port", "protocol")
+    )
+    if cambia_indirizzo and ep.password_enc and not data.get("password"):
+        raise HTTPException(
+            status_code=400,
+            detail="Cambiando indirizzo, porta o protocollo va riscritta la password",
+        )
     if "password" in data:
         pwd = data.pop("password")
         if pwd:

@@ -90,3 +90,82 @@ def percorso_cartella(valore) -> str:
 def nome_file_backup(valore) -> str:
     """Nome di un archivio di backup host: solo `*.tar`, `*.tar.gz`, `*.tar.gz.enc`."""
     return _controlla(valore, _FILE_BACKUP, "Nome file non valido")
+
+
+# ---- HA, cluster, migrazioni (11/12/2026, terza revisione): gruppi, stati,
+# tipi e valori di configurazione entravano nei comandi così com'erano.
+
+_GRUPPO_HA = re.compile(r"^[A-Za-z][A-Za-z0-9_\-]{0,63}$")
+_NODO_PRIO = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9\-]{0,61}[A-Za-z0-9])?(:[0-9]{1,4})?$")
+_INDIRIZZO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.:\-]{0,253}$")
+_COLLEGAMENTO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.:,=\-]{0,120}$")
+_SUFFISSO = re.compile(r"^[A-Za-z0-9._\-]{0,40}$")
+_CHIAVE_HW = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
+_VALORE_HW = re.compile(r"^[A-Za-z0-9_.:,=/@+\-]{0,200}$")
+
+
+def tipo_ha(valore) -> str:
+    if valore not in ("vm", "ct"):
+        raise HTTPException(status_code=400, detail="Tipo di risorsa non valido")
+    return valore
+
+
+def stato_ha(valore) -> str:
+    if valore not in ("started", "stopped", "enabled", "disabled", "ignored"):
+        raise HTTPException(status_code=400, detail="Stato HA non valido")
+    return valore
+
+
+def nome_gruppo_ha(valore) -> str:
+    return _controlla(valore, _GRUPPO_HA, "Nome del gruppo HA non valido")
+
+
+def nodo_con_priorita(valore) -> str:
+    return _controlla(valore, _NODO_PRIO, "Nodo del gruppo HA non valido")
+
+
+def indirizzo_host(valore) -> str:
+    return _controlla(valore, _INDIRIZZO, "Indirizzo non valido")
+
+
+def collegamento_cluster(valore) -> str:
+    return _controlla(valore, _COLLEGAMENTO, "Collegamento del cluster non valido")
+
+
+def tipo_vm(valore) -> str:
+    if valore not in ("qemu", "lxc"):
+        raise HTTPException(status_code=400, detail="Tipo di VM non valido")
+    return valore
+
+
+def suffisso_nome_vm(valore):
+    if valore is None:
+        return None
+    if not isinstance(valore, str) or not _SUFFISSO.match(valore):
+        raise HTTPException(status_code=400, detail="Suffisso del nome non valido")
+    return valore
+
+
+def config_hardware(valore, _livello: int = 0):
+    """Riconfigurazione hardware di una migrazione: chiavi e valori semplici,
+    niente spazi né metacaratteri (finiscono in `qm set` / `pct set`)."""
+    errore = HTTPException(status_code=400, detail="Configurazione hardware non valida")
+    if valore is None:
+        return None
+    if _livello > 4:
+        raise errore
+    if isinstance(valore, dict):
+        for k, v in valore.items():
+            if not isinstance(k, str) or not _CHIAVE_HW.match(k):
+                raise errore
+            config_hardware(v, _livello + 1)
+        return valore
+    if isinstance(valore, (list, tuple)):
+        for v in valore:
+            config_hardware(v, _livello + 1)
+        return valore
+    if isinstance(valore, (bool, int, float)):
+        return valore
+    if isinstance(valore, str) and _VALORE_HW.match(valore):
+        return valore
+    raise errore

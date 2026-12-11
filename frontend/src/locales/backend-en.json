@@ -200,8 +200,18 @@
   "Valore non valido per l'obbligo della verifica in due passaggi": "Invalid value for the two-step verification requirement",
   "Troppi codici sbagliati per questo utente: riprova fra un quarto d'ora": "Too many wrong codes for this user: try again in fifteen minutes",
   "Percorso non valido": "Invalid path",
-  "Questo account ha la verifica in due passaggi su Proxmox: per entrare serve anche quella di DA-PXREPL, che un amministratore deve prima imporre all'account": "This account has two-step verification on Proxmox: to sign in it also needs DA-PXREPL's own, which an administrator must first require for the account",
   "La password del backup deve avere almeno 10 caratteri": "The backup password must be at least 10 characters",
   "Questo backup è cifrato: serve la password": "This backup is encrypted: the password is required",
-  "Password del backup non corretta": "Wrong backup password"
+  "Password del backup non corretta": "Wrong backup password",
+  "Questo account ha la verifica in due passaggi su Proxmox: per entrare serve che sia già attiva anche quella di DA-PXREPL": "This account has two-step verification on Proxmox: to sign in, DA-PXREPL's own must already be active as well",
+  "Cambiando indirizzo, porta o protocollo va riscritta la password": "When changing address, port or protocol the password must be entered again",
+  "Tipo di risorsa non valido": "Invalid resource type",
+  "Stato HA non valido": "Invalid HA state",
+  "Nome del gruppo HA non valido": "Invalid HA group name",
+  "Nodo del gruppo HA non valido": "Invalid HA group node",
+  "Indirizzo non valido": "Invalid address",
+  "Collegamento del cluster non valido": "Invalid cluster link",
+  "Tipo di VM non valido": "Invalid VM type",
+  "Suffisso del nome non valido": "Invalid name suffix",
+  "Configurazione hardware non valida": "Invalid hardware configuration"
 }

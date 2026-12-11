@@ -487,7 +487,9 @@ async def login(
                 user = db.query(User).filter(
                     User.proxmox_userid == proxmox_user.userid
                 ).first()
-                if not user or not user.is_active or not due_fattori.passo_successivo(db, user):
+                # Serve un autenticatore GIÀ attivo: con il solo obbligo si
+                # arriverebbe a configurarne uno nuovo con la sola password.
+                if not user or not user.is_active or not user.totp_attiva:
                     log_audit(db, user.id if user else None, "login_failed", "auth",
                               details="Proxmox chiede il secondo fattore e l'account non ha quello del prodotto",
                               ip_address=client_ip, status="failed",
@@ -496,7 +498,7 @@ async def login(
                     db.commit()
                     raise HTTPException(
                         status_code=status.HTTP_401_UNAUTHORIZED,
-                        detail="Questo account ha la verifica in due passaggi su Proxmox: per entrare serve anche quella di DA-PXREPL, che un amministratore deve prima imporre all'account",
+                        detail="Questo account ha la verifica in due passaggi su Proxmox: per entrare serve che sia già attiva anche quella di DA-PXREPL",
                     )
             elif success and proxmox_user:
                 # Crea/aggiorna utente locale

@@ -42,8 +42,12 @@ def _safe_extractall(tar: "tarfile.TarFile", dest_dir: str) -> None:
                 detail=f"Archivio non sicuro: '{member.name}' esce dalla cartella di estrazione",
             )
         if member.issym() or member.islnk():
-            link_target = os.path.join(os.path.dirname(target), member.linkname)
-            if not _is_within_directory(dest_dir, link_target):
+            # Un link simbolico si risolve dalla cartella dell'elemento, un link
+            # fisico dalla radice dell'archivio (11/12/2026: prima tutti e due
+            # dalla cartella dell'elemento, e un link fisico poteva uscire).
+            base = os.path.dirname(target) if member.issym() else dest_dir
+            link_target = os.path.join(base, member.linkname)
+            if os.path.isabs(member.linkname) or not _is_within_directory(dest_dir, link_target):
                 raise HTTPException(
                     status_code=400,
                     detail=f"Archivio non sicuro: link '{member.name}' punta fuori dalla cartella",
@@ -53,7 +57,10 @@ def _safe_extractall(tar: "tarfile.TarFile", dest_dir: str) -> None:
                 status_code=400,
                 detail=f"Archivio non sicuro: '{member.name}' è un device/fifo",
             )
-    tar.extractall(dest_dir)
+    if hasattr(tarfile, "data_filter"):
+        tar.extractall(dest_dir, filter="data")
+    else:
+        tar.extractall(dest_dir)
 
 # Configurazione percorsi
 INSTALL_DIR = os.environ.get("DAPX_INSTALL_DIR", "/opt/dapx-unified")
@@ -271,19 +278,27 @@ async def create_backup(
         os.makedirs(backup_dir, exist_ok=True)
         backup_path = os.path.join(backup_dir, backup_name)
         
-        with tarfile.open(backup_path, "w:gz") as tar:
+        # L'archivio in chiaro nasce nella cartella temporanea (che sparisce a
+        # fine richiesta); nella cartella dei backup arriva già cifrato, se c'è
+        # la password (11/12/2026: prima vi restava in chiaro per un momento).
+        provvisorio = os.path.join(temp_dir, "archivio.tar.gz")
+        with tarfile.open(provvisorio, "w:gz") as tar:
             for item in os.listdir(backup_content_dir):
                 tar.add(
                     os.path.join(backup_content_dir, item),
                     arcname=item
                 )
-        
+
+        da_scrivere = provvisorio
         if password:
-            with open(backup_path, "rb") as f:
+            with open(provvisorio, "rb") as f:
                 in_chiaro = f.read()
-            with open(backup_path, "wb") as f:
+            da_scrivere = os.path.join(temp_dir, "archivio.enc")
+            with open(da_scrivere, "wb") as f:
                 f.write(archivio_cifrato.cifra(in_chiaro, password))
             del in_chiaro
+        os.chmod(da_scrivere, 0o600)
+        shutil.move(da_scrivere, backup_path)
         os.chmod(backup_path, 0o600)
 
         logger.info(f"Backup creato: {backup_path}")

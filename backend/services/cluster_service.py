@@ -4,6 +4,7 @@ Ported from ProxmoxScripts/Cluster/
 """
 
 import logging
+from services import argomenti_sicuri
 from typing import Dict, List, Optional, Any, Tuple
 import json
 import re
@@ -226,7 +227,7 @@ class ClusterService:
         """
         result = await ssh_service.execute(
             hostname=hostname,
-            command=f"pvesh get /cluster/status --output-format json 2>/dev/null | jq -r '.[] | select(.name==\"{node_name}\") | .ip'",
+            command=f"pvesh get /cluster/status --output-format json 2>/dev/null | jq -r '.[] | select(.name==\"{argomenti_sicuri.nome_nodo(node_name)}\") | .ip'",
             port=port,
             username=username,
             key_path=key_path
@@ -249,7 +250,7 @@ class ClusterService:
         """
         result = await ssh_service.execute(
             hostname=hostname,
-            command=f"pvesh get /cluster/resources --type vm --output-format json 2>/dev/null | jq -r '.[] | select(.node==\"{node_name}\") | \"\\(.type) \\(.vmid)\"'",
+            command=f"pvesh get /cluster/resources --type vm --output-format json 2>/dev/null | jq -r '.[] | select(.node==\"{argomenti_sicuri.nome_nodo(node_name)}\") | \"\\(.type) \\(.vmid)\"'",
             port=port,
             username=username,
             key_path=key_path
@@ -283,11 +284,11 @@ class ClusterService:
             cluster_ip = existing_cluster_host
         
         # Costruisci comando
-        cmd = f"pvecm add {cluster_ip}"
+        cmd = f"pvecm add {argomenti_sicuri.indirizzo_host(cluster_ip)}"
         if link0:
-            cmd += f" --link0 {link0}"
+            cmd += f" --link0 {argomenti_sicuri.collegamento_cluster(link0)}"
         if link1:
-            cmd += f" --link1 {link1}"
+            cmd += f" --link1 {argomenti_sicuri.collegamento_cluster(link1)}"
         
         # Esegui sul NUOVO nodo
         result = await ssh_service.execute(
@@ -323,25 +324,25 @@ class ClusterService:
         if not force:
             has_guests, guests = await self.check_node_has_guests(hostname, node_name, port, username, key_path)
             if has_guests:
-                return False, f"Il nodo {node_name} ha ancora {len(guests)} VM/CT. Migrale o usa force=True"
+                return False, f"Il nodo {argomenti_sicuri.nome_nodo(node_name)} ha ancora {len(guests)} VM/CT. Migrale o usa force=True"
         
         # Verifica se il nodo è online (dovrebbe essere offline)
         node_ip = await self.get_node_ip(hostname, node_name, port, username, key_path)
         if node_ip:
             ping_result = await ssh_service.execute(
                 hostname=hostname,
-                command=f"ping -c 1 -W 2 {node_ip} 2>/dev/null && echo 'ONLINE' || echo 'OFFLINE'",
+                command=f"ping -c 1 -W 2 {argomenti_sicuri.indirizzo_host(node_ip)} 2>/dev/null && echo 'ONLINE' || echo 'OFFLINE'",
                 port=port,
                 username=username,
                 key_path=key_path
             )
             if "ONLINE" in ping_result.stdout:
-                return False, f"Il nodo {node_name} ({node_ip}) è ancora online. Spegnilo prima della rimozione."
+                return False, f"Il nodo {argomenti_sicuri.nome_nodo(node_name)} ({node_ip}) è ancora online. Spegnilo prima della rimozione."
         
         # Rimuovi nodo
         result = await ssh_service.execute(
             hostname=hostname,
-            command=f"pvecm delnode {node_name}",
+            command=f"pvecm delnode {argomenti_sicuri.nome_nodo(node_name)}",
             port=port,
             username=username,
             key_path=key_path,
@@ -349,7 +350,7 @@ class ClusterService:
         )
         
         if result.success:
-            return True, f"Nodo {node_name} rimosso dal cluster"
+            return True, f"Nodo {argomenti_sicuri.nome_nodo(node_name)} rimosso dal cluster"
         else:
             return False, f"Errore rimozione: {result.stderr}"
     
@@ -366,11 +367,11 @@ class ClusterService:
         Port of cleanup logic from ProxmoxScripts/Cluster/RemoveClusterNode.sh
         """
         cleanup_cmd = f"""
-ssh-keygen -R '{node_name}' >/dev/null 2>&1 || true
-ssh-keygen -R '{node_name}.local' >/dev/null 2>&1 || true
-sed -i '/{node_name}/d' /etc/ssh/ssh_known_hosts 2>/dev/null || true
-rm -rf /etc/pve/nodes/{node_name} 2>/dev/null || true
-echo "Cleanup completed for {node_name}"
+ssh-keygen -R '{argomenti_sicuri.nome_nodo(node_name)}' >/dev/null 2>&1 || true
+ssh-keygen -R '{argomenti_sicuri.nome_nodo(node_name)}.local' >/dev/null 2>&1 || true
+sed -i '/{argomenti_sicuri.nome_nodo(node_name)}/d' /etc/ssh/ssh_known_hosts 2>/dev/null || true
+rm -rf /etc/pve/nodes/{argomenti_sicuri.nome_nodo(node_name)} 2>/dev/null || true
+echo "Cleanup completed for {argomenti_sicuri.nome_nodo(node_name)}"
 """
         
         result = await ssh_service.execute(
@@ -382,7 +383,7 @@ echo "Cleanup completed for {node_name}"
         )
         
         if result.success:
-            return True, f"Riferimenti a {node_name} puliti"
+            return True, f"Riferimenti a {argomenti_sicuri.nome_nodo(node_name)} puliti"
         else:
             return False, f"Errore cleanup: {result.stderr}"
     

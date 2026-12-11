@@ -12,7 +12,7 @@ from typing import Optional, List
 from datetime import datetime
 
 from database import get_db, Node, JobLog, HostBackupJob
-from routers.auth import get_current_user, require_operator, User
+from routers.auth import get_current_user, require_operator, require_admin, User
 from routers.deps import assert_node_access, check_node_access
 from services.host_backup_service import host_backup_service
 
@@ -617,9 +617,10 @@ async def download_node_backup(
     backup_file: str,
     backup_path: str = "/var/backups/proxmox-config",
     db: Session = Depends(get_db),
-    user: User = Depends(require_operator),
+    user: User = Depends(require_admin),
 ):
-    """Scarica un backup da un nodo."""
+    """Scarica un backup da un nodo. Solo admin (11/12/2026): l'archivio
+    contiene `/root/.ssh` e `/etc/pve/priv` del nodo."""
     node = _require_node(db, user, node_id)
 
     full_path = _safe_join(_cartella_backup(db, node, backup_path), backup_file)

@@ -313,8 +313,10 @@ class TestObbligo:
         r = client.put("/api/auth/2fa/obbligo", json={"valore": "tutti"}, headers=_bearer(admin_token))
         assert r.status_code == 200
         assert df.leggi_obbligo(db) == "tutti"
+        # Dalla 3.50.0 l'obbligo generale revoca le sessioni di chi non ha ancora
+        # l'autenticatore: il gettone del viewer non vale più (prima: 403).
         r = client.put("/api/auth/2fa/obbligo", json={"valore": "nessuno"}, headers=_bearer(viewer_token))
-        assert r.status_code == 403
+        assert r.status_code == 401
 
 
 # ---------------------------------------------------------------- profilo

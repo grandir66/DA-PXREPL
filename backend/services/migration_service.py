@@ -64,7 +64,15 @@ class MigrationService:
         """
         import time
         start_time = time.time()
-        
+
+        # Valori che finiscono in comandi sul nodo (11/12/2026): si controllano
+        # anche qui, perché un job già salvato non ripassa dalla rotta.
+        argomenti_sicuri.tipo_vm(vm_type)
+        argomenti_sicuri.suffisso_nome_vm(dest_vm_name_suffix)
+        argomenti_sicuri.config_hardware(hw_config)
+        vm_id = int(vm_id)
+        dest_vm_id = int(dest_vm_id) if dest_vm_id is not None else None
+
         cmd = "qm" if vm_type == "qemu" else "pct"
         
         # Determina VMID destinazione
@@ -888,6 +896,8 @@ class MigrationService:
         """Applica riconfigurazione hardware alla VM"""
         logger.info(f"=== Applicando hw_config a VM {vm_id} su {hostname} ===")
         logger.info(f"hw_config ricevuto: {json.dumps(hw_config, default=str)}")
+        argomenti_sicuri.tipo_vm(vm_type)
+        argomenti_sicuri.config_hardware(hw_config)
         
         cmd = "qm" if vm_type == "qemu" else "pct"
         changes = []

@@ -5,6 +5,22 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.50.0] - 2026-12-11
+
+### Sicurezza
+Riccardo, 11/12: terza revisione, fatta sulla 3.49.0; undici rilievi verificati nel codice, nove corretti qui.
+- **Comandi da HA e Cluster**: nomi dei gruppi HA, stati, tipo di risorsa, nodi del gruppo, nome del nodo da togliere o da ripulire e collegamenti del cluster entravano nei comandi sul nodo così com'erano, da rotte per «operator». Ora passano tutti da un controllo di forma (`backend/services/ha_service.py`, `backend/services/cluster_service.py`, `backend/services/argomenti_sicuri.py`).
+- **Comandi dai job di migrazione**: tipo di VM, suffisso del nome e configurazione hardware finivano in `qm set` / `pct set` e in `ls`. Si accettano solo `qemu`/`lxc`, un suffisso semplice e una configurazione hardware con chiavi e valori senza spazi né metacaratteri; il controllo c'è alla rotta e di nuovo all'esecuzione, per i job già salvati. **Un job esistente con valori fuori forma si ferma con «Configurazione hardware non valida»** (`backend/routers/migration_jobs.py`, `backend/services/migration_service.py`).
+- **2FA di Proxmox, seconda parte**: con la 2FA su Proxmox e il solo obbligo di configurare quella del prodotto, bastava la password per registrare un proprio autenticatore. Ora serve un autenticatore del prodotto già attivo (`backend/routers/auth.py`).
+- **Obbligo generale della 2FA**: accenderlo chiude le sessioni di chi è obbligato e non ha ancora l'autenticatore (compreso chi lo accende, se è nel caso) (`backend/routers/due_fattori.py`).
+- **Endpoint di replica file**: cambiando indirizzo, porta o protocollo va riscritta la password; prima quella salvata veniva usata verso l'host nuovo (`backend/routers/file_endpoints.py`).
+- **Lotti di replica**: per modificare o avviare un lotto servono anche i nodi sorgente delle sue VM, non solo la destinazione (`backend/routers/replica_lotti.py`).
+- **Download dei backup host**: ora solo admin (l'archivio contiene `/root/.ssh` e `/etc/pve/priv` del nodo), e si legge solo un file vero: niente link simbolici, né nel file né nella cartella (`backend/routers/host_backup.py`, `backend/services/ssh_service.py`).
+- **Ripristino della configurazione**: un link fisico nell'archivio si controlla dalla radice dell'archivio, come lo risolve Python; dove c'è, si usa anche il filtro `data` di `tarfile` (`backend/routers/config_backup.py`).
+- **Export della configurazione**: l'archivio in chiaro nasce in una cartella temporanea e arriva nella cartella dei backup già cifrato (`backend/routers/config_backup.py`).
+- Non cambiati, perché accenderli alla cieca ferma i siti: verifica del certificato dei nodi Proxmox e dei PBS senza impronta, `DAPX_SSH_VERIFICA_NODI` spento di serie, password dell'export facoltativa.
+- Prove in `backend/tests/test_sicurezza_5_2026_12_11.py`.
+
 ## [3.49.1] - 2026-12-11
 
 ### Correzioni
