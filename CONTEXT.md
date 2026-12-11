@@ -66,3 +66,5 @@ nata su un ramo 35 commit indietro non arrivò mai su `main`.
 
 **RustFS di Domarc (10/12)**: LXC 333 `da-rustfs` su DA-PX-04, 192.168.4.197 (DHCP, da fissare), 200 GB in `/srv/rustfs`, servizio `rustfs` (API 9000, console 9001), bucket `da-repl` con versioni e blocco; in DA-PXREPL è l'endpoint «DA-RUSTFS». Il RustFS di prova dentro l'LXC 332 è stato tolto il 10/12; il job «test» punta a «DA-RUSTFS» ed è spento. Aperti in TASKS.md.
 
+**11/12**: Domarc e DTS sono alla 3.44.0 (DTS aggiornata alle 01:50 dalla 3.39.6, snapshot `pre-pxrepl-3440-20261211`). Verifica in due passaggi spenta per tutti nei due siti. Da leggere le corse della notte a DTS.
+

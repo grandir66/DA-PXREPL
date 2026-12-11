@@ -637,3 +637,11 @@ Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli 
 - [ ] RDP acceso con NLA, utenti del dominio nel gruppo Desktop remoto
 - [ ] unattend.xml: lingua it-IT, fuso Europe/Rome, nome macchina e join a domarc.it al primo avvio
 - Nota: Proxmox avvisa di problemi noti con virtio-win 0.1.285: se i driver danno noie usare la 0.1.271.
+
+## 2026-12-11 — DTS alla 3.44.0
+
+- [x] Riccardo, 11/12: «Aggiorno pure la macchina di DTS» (letto come via libera). LXC 124 su DTS-PX-04 portato dalla 3.39.6 alla 3.44.0 alle 01:50, nessuna copia in corso al momento; snapshot `pre-pxrepl-3440-20261211` fatto prima. Dopo: `/api/health` «healthy» (db, scheduler, schema ok), nessun errore nel registro.
+- [ ] Da leggere: la corsa delle 02:00 del job «Funzione» e le repliche della notte, le prime sulla 3.44.0.
+- [ ] Non guardata a schermo l'interfaccia nuova (dalla 3.41) a DTS. Verifica in due passaggi disponibile ma spenta: la accende ogni utente.
+- [ ] Snapshot dell'LXC 124 da togliere quando Riccardo lo dice: `pre-pxrepl-3395-20261210`, `pre-pxrepl-3396-20261210`, `pre-pxrepl-3440-20261211`.
+
