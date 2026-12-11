@@ -38,11 +38,13 @@ def _pulizia(monkeypatch):
     auth_router._LOGIN_FAIL.clear()
     df.sfide.svuota()
     df.attese_profilo.svuota()
+    df._errori_utente.clear()
     monkeypatch.setattr(df, "_adesso", lambda: ORA)
     yield
     auth_router._LOGIN_FAIL.clear()
     df.sfide.svuota()
     df.attese_profilo.svuota()
+    df._errori_utente.clear()
 
 
 def _codice(segreto, delta_passi=0):
@@ -486,3 +488,70 @@ class TestComandoShell:
         assert azzera_2fa.main(["--elenca"]) == 0
         uscita = capsys.readouterr().out
         assert "operator" in uscita and "admin" in uscita
+
+
+# ---------------------------------------------------------------- dopo la revisione del ramo (11/12)
+
+
+class TestDopoRevisione:
+    """Quattro difetti trovati dal reviewer prima del rilascio 3.44.0."""
+
+    def _sbagliato(self, s):
+        return "000000" if _codice(s) != "000000" else "111111"
+
+    def test_download_backup_rifiuta_gettoni_revocati_e_di_rinnovo(self, client, db, admin_user, admin_token):
+        """Il download dei backup di configurazione (che contengono segreti) accettava
+        qualsiasi JWT con «sub»: un gettone revocato o di rinnovo passava."""
+        via = "/api/config-backup/download/nessuno.dapx-backup.tar.gz"
+        # gettone buono: arriva fino al file (che non c'è)
+        assert client.get(via, headers=_bearer(admin_token)).status_code == 404
+        rinnovo = auth_service.create_refresh_token(data={"sub": str(admin_user.id)})
+        assert client.get(via, headers=_bearer(rinnovo)).status_code == 401
+        assert client.get(via, params={"token": rinnovo}).status_code == 401
+        df.revoca_sessioni(db, admin_user)
+        db.commit()
+        assert client.get(via, headers=_bearer(admin_token)).status_code == 401
+        assert client.get(via, params={"token": admin_token}).status_code == 401
+
+    def test_limite_per_utente_resiste_al_login_di_un_altro(self, client, db, admin_user, operator_user):
+        """Un login riuscito dallo stesso IP azzerava il contatore: i tentativi sul
+        codice di un utente non avevano tetto."""
+        s = _accendi(db, admin_user)
+        for _ in range(2):
+            sfida = _login(client).json()["sfida"]
+            for _ in range(5):
+                client.post("/api/auth/login/codice", json={"sfida": sfida, "codice": self._sbagliato(s)})
+            assert "access_token" in _login(client, "operator", "Operator123!").json()
+        sfida = _login(client).json()["sfida"]
+        r = client.post("/api/auth/login/codice", json={"sfida": sfida, "codice": _codice(s)})
+        assert r.status_code == 429
+        assert r.json()["detail"] == "Troppi codici sbagliati per questo utente: riprova fra un quarto d'ora"
+        # passato il quarto d'ora si entra
+        df._errori_utente[admin_user.id] = [t - 901 for t in df._errori_utente[admin_user.id]]
+        sfida = _login(client).json()["sfida"]
+        r = client.post("/api/auth/login/codice", json={"sfida": sfida, "codice": _codice(s, 1)})
+        assert r.status_code == 200, r.text
+
+    def test_codice_di_recupero_senza_chiave_non_da_500(self, client, db, admin_user, monkeypatch):
+        _accendi(db, admin_user)
+        sfida = _login(client).json()["sfida"]
+        monkeypatch.delenv("DAPX_SECRET_KEY", raising=False)
+        monkeypatch.delenv("SANOID_MANAGER_SECRET_KEY", raising=False)
+        r = client.post("/api/auth/login/codice", json={"sfida": sfida, "codice": "ABCD-EFGH"})
+        assert r.status_code == 403
+        assert "illeggibile" in r.json()["detail"]
+
+    def test_configura_al_login_rifiutata_se_l_utente_l_ha_gia_accesa(self, client, db, admin_user):
+        """Chi aveva la password ed era fermo a «configura» poteva sovrascrivere il segreto
+        appena acceso dall'utente vero col proprio."""
+        admin_user.totp_imposta = True
+        db.commit()
+        sfida = _login(client).json()["sfida"]
+        r = client.post("/api/auth/login/configura", json={"sfida": sfida})
+        segreto_intruso = r.json()["segreto"]
+        segreto_vero = _accendi(db, admin_user)  # intanto l'utente vero la accende
+        r = client.post("/api/auth/login/configura/conferma",
+                        json={"sfida": sfida, "codice": _codice(segreto_intruso)})
+        assert r.status_code == 401
+        db.refresh(admin_user)
+        assert df.decifra_segreto(admin_user.totp_segreto) == segreto_vero

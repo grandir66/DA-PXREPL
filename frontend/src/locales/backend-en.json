@@ -197,5 +197,6 @@
   "La verifica in due passaggi non è attiva": "Two-step verification is not on",
   "Verifica in due passaggi obbligatoria: non la puoi spegnere": "Two-step verification is required: you can't turn it off",
   "Per la tua verifica in due passaggi usa il profilo": "Use your profile for your own two-step verification",
-  "Valore non valido per l'obbligo della verifica in due passaggi": "Invalid value for the two-step verification requirement"
+  "Valore non valido per l'obbligo della verifica in due passaggi": "Invalid value for the two-step verification requirement",
+  "Troppi codici sbagliati per questo utente: riprova fra un quarto d'ora": "Too many wrong codes for this user: try again in fifteen minutes"
 }

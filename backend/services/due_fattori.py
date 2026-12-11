@@ -72,6 +72,41 @@ class SegretoIlleggibile(Exception):
     """Il segreto nel database non si decifra (chiave cambiata o valore rovinato)."""
 
 
+# Limite per utente sui codici sbagliati (3.44.0, dopo la revisione): il limite
+# per IP del login si azzera con un login riuscito qualsiasi dallo stesso IP,
+# quindi da solo non mette un tetto ai tentativi sul codice di un utente.
+LIMITE_ERRORI_UTENTE = 10
+FINESTRA_ERRORI_UTENTE = 900  # secondi
+_errori_utente: dict[int, list[float]] = {}
+
+
+def _errori_recenti(user_id: int) -> list[float]:
+    adesso = _adesso()
+    recenti = [t for t in _errori_utente.get(user_id, []) if adesso - t < FINESTRA_ERRORI_UTENTE]
+    if recenti:
+        _errori_utente[user_id] = recenti
+    else:
+        _errori_utente.pop(user_id, None)
+    return recenti
+
+
+def utente_bloccato(user_id: int) -> int:
+    """Secondi di attesa se l'utente ha troppi codici sbagliati recenti, altrimenti 0."""
+    recenti = _errori_recenti(user_id)
+    if len(recenti) < LIMITE_ERRORI_UTENTE:
+        return 0
+    return max(1, int(min(recenti) + FINESTRA_ERRORI_UTENTE - _adesso()))
+
+
+def segna_errore_utente(user_id: int) -> None:
+    _errori_recenti(user_id)
+    _errori_utente.setdefault(user_id, []).append(_adesso())
+
+
+def azzera_errori_utente(user_id: int) -> None:
+    _errori_utente.pop(user_id, None)
+
+
 def _adesso() -> float:
     """Ora corrente in secondi; le prove la sostituiscono."""
     return time.time()

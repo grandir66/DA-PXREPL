@@ -5,7 +5,10 @@ disegno e decisioni di Riccardo (11/12/2026) in
 ``docs/superpowers/plans/2026-12-11-verifica-in-due-passaggi.md``.
 
 Zona rossa: ogni rotta che accetta un codice passa dal limite per IP del login
-(``_login_rate_limit_check``), e ogni codice sbagliato conta lì.
+(``_login_rate_limit_check``), e ogni codice sbagliato conta lì. Le rotte che
+controllano il segreto già salvato (login, disattiva, nuovi codici) passano anche
+dal limite per utente (``df.utente_bloccato``), che un login riuscito di un altro
+account dallo stesso IP non azzera.
 """
 
 import logging
@@ -99,14 +102,31 @@ def _segreto_illeggibile(db: Session, request: Request, user: User) -> HTTPExcep
 
 
 def _sfida_valida(db: Session, chiave: str, modo: str):
+    """La sfida, se è ancora buona per questo modo e lo stato dell'utente non è cambiato.
+
+    Una sfida «configura» non vale più se intanto l'utente ha acceso la 2FA (chi
+    ha solo la password non deve poter sovrascrivere il segreto vero col suo), e
+    una sfida «codice» non vale più se intanto è stata spenta o azzerata.
+    """
     sfida = df.sfide.prendi(chiave)
     if sfida is None or sfida.modo != modo:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Verifica scaduta: rifai il login")
     user = db.query(User).filter(User.id == sfida.user_id).first()
-    if not user or not user.is_active:
+    attiva = bool(user and user.totp_attiva)
+    if not user or not user.is_active or attiva != (modo == df.MODO_CODICE):
         df.sfide.chiudi(chiave)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Verifica scaduta: rifai il login")
     return sfida, user
+
+
+def _controlla_blocco_utente(user: User) -> None:
+    attesa = df.utente_bloccato(user.id)
+    if attesa:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Troppi codici sbagliati per questo utente: riprova fra un quarto d'ora",
+            headers={"Retry-After": str(attesa)},
+        )
 
 
 def _codice_sbagliato_al_login(db: Session, request: Request, chiave: str, user: User) -> None:
@@ -130,17 +150,17 @@ async def login_codice(body: CodiceSfida, request: Request, db: Session = Depend
     """Secondo passo: codice dell'app o codice di recupero."""
     _login_rate_limit_check(_ip(request))
     sfida, user = _sfida_valida(db, body.sfida, df.MODO_CODICE)
-    if not user.totp_attiva:
-        df.sfide.chiudi(body.sfida)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Verifica scaduta: rifai il login")
+    _controlla_blocco_utente(user)
     try:
         esito = df.verifica_codice_utente(db, user, body.codice)
-    except df.SegretoIlleggibile:
+    except (df.SegretoIlleggibile, df.CifraturaNonDisponibile):
         df.sfide.chiudi(body.sfida)
         raise _segreto_illeggibile(db, request, user) from None
     if esito is None:
+        df.segna_errore_utente(user.id)
         _codice_sbagliato_al_login(db, request, body.sfida, user)
     df.sfide.chiudi(body.sfida)
+    df.azzera_errori_utente(user.id)
     if esito == "recupero":
         log_audit(db, user.id, "codice_recupero_usato", "auth",
                   details=f"Codici rimasti: {df.codici_rimasti(db, user)}", ip_address=_ip(request))
@@ -186,15 +206,18 @@ async def login_configura_conferma(body: CodiceSfida, request: Request, db: Sess
 
 
 def _codice_dal_profilo(db: Session, request: Request, user: User, codice: str) -> str:
+    _controlla_blocco_utente(user)
     try:
         esito = df.verifica_codice_utente(db, user, codice)
-    except df.SegretoIlleggibile:
+    except (df.SegretoIlleggibile, df.CifraturaNonDisponibile):
         raise _segreto_illeggibile(db, request, user) from None
     if esito is None:
+        df.segna_errore_utente(user.id)
         _login_record_failure(_ip(request))
         log_audit(db, user.id, "2fa_codice_errato", "auth", details="Dal profilo",
                   ip_address=_ip(request), status="failed")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Codice non valido")
+    df.azzera_errori_utente(user.id)
     return esito
 
 

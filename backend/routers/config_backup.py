@@ -286,8 +286,8 @@ async def download_backup(
 ):
     """Scarica un file di backup (supporta Auth Header o Query Param)"""
     
+    from fastapi.security import HTTPAuthorizationCredentials
     from routers.auth import get_current_user_from_query, get_current_user
-    from services.auth_service import auth_service
     
     user = None
     
@@ -302,11 +302,14 @@ async def download_backup(
     if not user:
         auth_header = request.headers.get("Authorization")
         if auth_header and auth_header.startswith("Bearer "):
+            # Stessi controlli delle altre rotte (tipo, utente attivo, revoca): 3.44.0.
             bearer_token = auth_header.split(" ")[1]
-            success, payload = auth_service.verify_token(bearer_token)
-            if success and payload:
-                user_id = payload.get("sub")
-                user = db.query(User).filter(User.id == int(user_id)).first()
+            try:
+                user = await get_current_user(
+                    HTTPAuthorizationCredentials(scheme="Bearer", credentials=bearer_token), db
+                )
+            except HTTPException:
+                user = None
 
     if not user:
         raise HTTPException(status_code=401, detail="Autenticazione richiesta")

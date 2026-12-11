@@ -57,6 +57,7 @@ def main(argv=None) -> int:
         print(f"✓ Verifica in due passaggi azzerata per {user.username}; sessioni chiuse.")
         if df.obbligata(db, user):
             print("▲ È obbligatoria: al prossimo accesso dovrà configurarla di nuovo.")
+        print("▲ Fino ad allora basta la password: fai entrare subito l'utente e riaccenderla.")
         return 0
     finally:
         db.close()
