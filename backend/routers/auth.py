@@ -16,6 +16,7 @@ from database import (
     get_config_value, init_default_config
 )
 from services.auth_service import auth_service, ACCESS_TOKEN_EXPIRE_MINUTES
+from services import registro_accessi
 from services.proxmox_auth_service import proxmox_auth_service, ProxmoxUser
 from services import due_fattori
 
@@ -278,9 +279,14 @@ def log_audit(
     resource_id: Optional[int] = None,
     details: Optional[str] = None,
     ip_address: Optional[str] = None,
-    status: str = "success"
+    status: str = "success",
+    username: Optional[str] = None,
+    user_agent: Optional[str] = None,
 ):
     """Registra un'azione nel log di audit"""
+    # Gli esiti di accesso vanno anche nel registro degli accessi (11/12/2026):
+    # passano tutti di qui, password e secondo passo.
+    registro_accessi.da_audit(db, action, user_id, username, ip_address, details, user_agent)
     audit = AuditLog(
         user_id=user_id,
         action=action,
@@ -486,7 +492,8 @@ async def login(
                 if not allow_local:
                     log_audit(db, None, "login_failed", "auth",
                               details=f"Proxmox auth failed: {login_data.username}@{realm}",
-                              ip_address=client_ip, status="failed")
+                              ip_address=client_ip, status="failed",
+                              username=f"{login_data.username}@{realm}")
                     _login_record_failure(client_ip)
                     raise HTTPException(
                         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -505,7 +512,8 @@ async def login(
         if not user:
             log_audit(db, None, "login_failed", "auth",
                       details=f"User not found: {login_data.username}",
-                      ip_address=client_ip, status="failed")
+                      ip_address=client_ip, status="failed",
+                      username=login_data.username)
             _login_record_failure(client_ip)
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -627,7 +635,8 @@ def emetti_sessione(
     metodo = f"Method: {user.auth_method}" + (", 2FA" if user.totp_attiva else "")
     log_audit(db, user.id, azione_audit, "auth",
               details=metodo,
-              ip_address=client_ip)
+              ip_address=client_ip,
+              user_agent=request.headers.get("user-agent"))
     _login_clear_failures(client_ip)
 
     db.commit()

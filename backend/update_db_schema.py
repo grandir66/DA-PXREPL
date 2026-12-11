@@ -255,6 +255,14 @@ def cleanup_old_logs(days_jobs: int = 30, days_audit: int = 90) -> dict:
         except Exception as e:
             logger.warning(f"cleanup audit_logs: {e}")
         try:
+            # Registro degli accessi: si tiene un anno.
+            conn.execute(
+                text("DELETE FROM accessi WHERE quando < :c"),
+                {"c": (datetime.utcnow() - timedelta(days=365)).isoformat()},
+            )
+        except Exception as e:
+            logger.warning(f"cleanup accessi: {e}")
+        try:
             conn.commit()
         except Exception:
             pass

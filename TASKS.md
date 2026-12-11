@@ -1,6 +1,17 @@
 # TASKS — DA-PXREPL
 
 
+## 2026-12-11 — Registro degli accessi (poi blocco automatico)
+
+Riccardo, 11/12, dopo la riverifica di sicurezza (rimedi fuori dal repo, vedi sezione del 25/11): «per ora mi basta registrare in un archivio locale indirizzi IP, nome utente e MAC address della macchina vista, accessi falliti ed eseguiti. Dopodiché costruiremo un sistema di blocco automatico di chi prova ad accedere e un qualche sistema di collegamento».
+
+- [x] Tabella `accessi`, scrittura da `log_audit` (password e secondo passo), lettura `GET /api/auth/accessi` per admin, righe tenute un anno (3.45.0). Prove: `tests/test_registro_accessi_2026_12_11.py`, più quelle di login e 2FA.
+- [ ] Limite noto: il MAC c'è solo per chi è sulla stessa rete del CT; oltre un router resta vuoto. Se serve anche per le altre reti va chiesto al router o al DHCP (IPAM?): da decidere con Riccardo.
+- [ ] Pagina nell'interfaccia per leggere il registro (da proporre oggetto per oggetto).
+- [ ] Blocco automatico di chi prova a entrare (Riccardo: dopo): soglie, durata, per indirizzo e/o MAC, lista di chi non si blocca mai. Zona rossa.
+- [ ] «Un qualche sistema di collegamento» (Riccardo: dopo): da chiarire con lui cosa collega (Wazuh via syslog? Zabbix? IPAM?).
+- [ ] Restringere le reti ammesse (`DAPX_ALLOWED_NETS` + firewall del CT): aspetta l'elenco delle reti da Riccardo.
+
 ## 2026-12-11 — Verifica in due passaggi (2FA) per entrare nell'interfaccia
 
 Riccardo, 11/12: «un modulo per la two-factor authentication all'applicativo, per evitare di far

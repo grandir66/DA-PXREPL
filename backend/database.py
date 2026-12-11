@@ -262,6 +262,29 @@ class AuditLog(Base):
 
 # ============== CONFIG MODELS ==============
 
+
+class AccessoRegistrato(Base):
+    """Registro degli accessi all'interfaccia: un tentativo, una riga.
+
+    Riccardo, 11/12/2026: indirizzo, nome utente, MAC della macchina vista,
+    accessi falliti ed eseguiti, in un archivio locale; servira' poi al blocco
+    automatico. Lo scrive `services/registro_accessi.py`. Il MAC c'e' solo per
+    chi sta sulla stessa rete del CT (tabella dei vicini): oltre un router
+    resta vuoto.
+    """
+    __tablename__ = "accessi"
+
+    id = Column(Integer, primary_key=True, index=True)
+    quando = Column(DateTime, default=datetime.utcnow, index=True)
+    esito = Column(String(10), nullable=False, index=True)  # riuscito, fallito
+    username = Column(String(150), nullable=True, index=True)  # come e' stato scritto
+    user_id = Column(Integer, nullable=True)  # se l'utente esiste
+    ip = Column(String(45), nullable=True, index=True)
+    mac = Column(String(17), nullable=True, index=True)
+    motivo = Column(String(200), nullable=True)
+    user_agent = Column(String(300), nullable=True)
+
+
 class SystemConfig(Base):
     """Configurazione di sistema"""
     __tablename__ = "system_config"

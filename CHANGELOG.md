@@ -5,6 +5,13 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.45.0] - 2026-12-11
+
+### Novità
+- **Registro degli accessi** (Riccardo, 11/12: «registrare in un archivio locale indirizzi IP, nome utente e MAC address della macchina vista, accessi falliti ed eseguiti»; ci si costruirà sopra il blocco automatico di chi prova a entrare). Ogni tentativo di accesso concluso lascia una riga nella tabella `accessi` del database: quando, esito (`riuscito` / `fallito`), nome utente come è stato scritto (anche se non esiste), indirizzo, MAC, motivo, programma usato. Contano la password e il codice del secondo passo. Si legge da `GET /api/auth/accessi` (solo admin; filtri `esito`, `ip`, `username`, `mac`, `limite`); la pagina nell'interfaccia non c'è ancora. Le righe si tengono un anno.
+  - **Il MAC c'è solo per chi sta sulla stessa rete del CT**: si legge dalla tabella dei vicini del sistema (`ip neigh`). Di chi arriva passando da un router il sistema vede il router e non la macchina: il campo resta vuoto, non ci finisce il MAC del router.
+  - Un guasto del registro non ferma un accesso: finisce nel log e basta (`backend/services/registro_accessi.py`, `backend/routers/accessi.py`, `backend/routers/auth.py` in `log_audit`, `backend/database.py`, `backend/update_db_schema.py`, `backend/main.py`, `backend/tests/test_registro_accessi_2026_12_11.py`).
+
 ### Modifiche
 - **README**: la descrizione di cosa fa il prodotto era ferma alla 3.24. Riscritta per aree (VM, PBS, file dei NAS, host e cluster, esercizio e sicurezza), con i limiti noti; corretta la riga sulle credenziali (`README.md`).
 

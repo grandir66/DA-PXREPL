@@ -127,7 +127,7 @@ _DOCS_ACCESI = os.environ.get("DAPX_DOCS", "false").lower() == "true"
 app = FastAPI(
     title="DAPX-backandrepl",
     description="Sistema centralizzato di backup e replica per Proxmox VE. Supporta ZFS (Sanoid/Syncoid), BTRFS (btrfs send/receive) e PBS (Proxmox Backup Server).",
-    version="3.44.0",
+    version="3.45.0",
     lifespan=lifespan,
     # L'elenco delle API non si pubblica in esercizio (25/11/2026): si accende
     # con DAPX_DOCS=true.
@@ -188,6 +188,9 @@ if dapx_mode == "lb":
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 # Verifica in due passaggi (3.44.0): secondo passo del login, profilo, admin.
 app.include_router(due_fattori_router.router, prefix="/api/auth", tags=["Authentication"])
+# Registro degli accessi (sola lettura, admin).
+from routers import accessi as accessi_router  # noqa: E402
+app.include_router(accessi_router.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(nodes.router, prefix="/api/nodes", tags=["Nodes"])
 app.include_router(settings.router, prefix="/api/settings", tags=["Settings"])
 app.include_router(logs.router, prefix="/api/logs", tags=["Logs"])
@@ -230,7 +233,7 @@ async def health_check():
     from datetime import datetime as _dt
     payload: dict = {
         "status": "healthy",
-        "version": "3.44.0",
+        "version": "3.45.0",
         "auth_enabled": True,
         "mode": dapx_mode,
         "checks": {},
