@@ -6,6 +6,35 @@ Con supporto autenticazione integrata Proxmox
 from sqlalchemy import create_engine, Column, Integer, BigInteger, String, Boolean, DateTime, Text, ForeignKey, JSON, Enum
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
+from sqlalchemy.types import TypeDecorator
+
+
+class SegretoCifrato(TypeDecorator):
+    """Colonna di testo cifrata a riposo (11/12/2026, valutazione di sicurezza).
+
+    Chi legge e chi scrive l'attributo vede il valore in chiaro: la cifratura
+    (`services/secrets.py`, prefisso ``enc:v1:``, chiave `DAPX_SECRET_KEY`)
+    avviene solo fra l'oggetto e il database. Un valore vecchio salvato in
+    chiaro si legge com'e' e si cifra alla prima scrittura; all'avvio
+    `update_db_schema.cifra_segreti_in_chiaro` cifra quelli rimasti.
+    Chi legge la colonna con SQL scritto a mano riceve il valore cifrato:
+    passare da `services.secrets.decrypt_secret`.
+    """
+
+    impl = String
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if not value:
+            return value
+        from services.secrets import encrypt_secret
+        return encrypt_secret(value)
+
+    def process_result_value(self, value, dialect):
+        if not value:
+            return value
+        from services.secrets import decrypt_secret
+        return decrypt_secret(value)
 from datetime import datetime
 import logging
 import os
@@ -356,8 +385,8 @@ class ProxmoxCluster(Base):
     hosts = Column(String(500), nullable=False)  # Comma-separated IPs (e.g., "192.168.1.10, 192.168.1.11")
     api_user = Column(String(100), nullable=True)  # API user (e.g., root@pam)
     api_token_id = Column(String(100), nullable=True)  # Token ID (e.g., pxmon)
-    api_token_secret = Column(String(500), nullable=True)  # Token secret (encrypted)
-    api_password = Column(String(500), nullable=True)  # Alternative: password instead of token
+    api_token_secret = Column(SegretoCifrato(500), nullable=True)  # Token secret (encrypted)
+    api_password = Column(SegretoCifrato(500), nullable=True)  # Alternative: password instead of token
     verify_ssl = Column(Boolean, default=False)
     
     # Status (cached from API)
@@ -394,7 +423,7 @@ class Node(Base):
     
     # API Proxmox (per autenticazione integrata)
     proxmox_api_url = Column(String(500), nullable=True)  # https://host:8006/api2/json
-    proxmox_api_token = Column(String(500), nullable=True)  # user@pam!tokenid=secret
+    proxmox_api_token = Column(SegretoCifrato(500), nullable=True)  # user@pam!tokenid=secret
     proxmox_verify_ssl = Column(Boolean, default=False)
     is_auth_node = Column(Boolean, default=False)  # Nodo usato per autenticazione
     
@@ -402,7 +431,7 @@ class Node(Base):
     pbs_datastore = Column(String(100), nullable=True)  # Nome datastore PBS
     pbs_fingerprint = Column(String(255), nullable=True)  # Fingerprint SSL PBS
     pbs_username = Column(String(100), nullable=True, default="root@pam")  # Utente PBS (es: root@pam, backup@pbs)
-    pbs_password = Column(String(500), nullable=True)  # Password API PBS
+    pbs_password = Column(SegretoCifrato(500), nullable=True)  # Password API PBS
     
     # Storage type support (per PVE)
     storage_type = Column(String(20), default=StorageType.ZFS.value)  # zfs, btrfs
@@ -823,7 +852,7 @@ class HostBackupJob(Base):
     dest_path = Column(String(500), default="/var/backups/proxmox-config")
     compress = Column(Boolean, default=True)
     encrypt = Column(Boolean, default=False)
-    encrypt_password = Column(String(500), nullable=True)  # Password per cifratura AES
+    encrypt_password = Column(SegretoCifrato(500), nullable=True)  # Password per cifratura AES
     
     # Retention policy
     keep_last = Column(Integer, default=7)

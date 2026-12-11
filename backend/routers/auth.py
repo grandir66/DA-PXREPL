@@ -325,14 +325,29 @@ def create_user_from_proxmox(
     if not user:
         # Cerca per username
         user = db.query(User).filter(User.username == proxmox_user.username).first()
-    
-    # Determina ruolo
+        # Un utente LOCALE con lo stesso nome non si converte (11/12/2026):
+        # prima chi aveva un account Proxmox omonimo di un utente locale ne
+        # prendeva il posto, e l'utente locale perdeva la sua password.
+        if user and user.auth_method != "proxmox":
+            logger.warning(
+                "Login Proxmox di %s rifiutato: esiste un utente locale con lo stesso nome",
+                proxmox_user.userid,
+            )
+            return None
+
+    # Determina ruolo (11/12/2026, valutazione di sicurezza): chi ha privilegi
+    # alti su Proxmox e' admin; un utente nuovo senza privilegi alti nasce
+    # «viewer» (prima «operator», che puo' lanciare comandi sui nodi) e lo
+    # promuove un admin; chi esiste gia' tiene il ruolo che ha, salvo l'admin
+    # che ha perso i privilegi su Proxmox, che scende a «viewer».
     if role is None:
         if proxmox_user.is_admin:
             role = "admin"
+        elif user and user.role != "admin":
+            role = user.role
         else:
-            role = "operator"  # Default per utenti Proxmox
-    
+            role = "viewer"
+
     if user:
         # Aggiorna dati esistenti
         user.proxmox_userid = proxmox_user.userid
@@ -340,8 +355,8 @@ def create_user_from_proxmox(
         user.email = proxmox_user.email or user.email
         user.full_name = proxmox_user.full_name or user.full_name
         user.auth_method = "proxmox"
-        # S-08: risincronizza il ruolo a ogni login — un downgrade dei privilegi
-        # su Proxmox si riflette in DAPX (prima il role restava quello iniziale).
+        # S-08: il ruolo si ricalcola a ogni login (vedi sopra): la perdita dei
+        # privilegi alti su Proxmox si riflette qui.
         user.role = role
         user.last_login = datetime.utcnow()
     else:
@@ -382,7 +397,8 @@ async def get_auth_config(db: Session = Depends(get_db)):
     if auth_method == "proxmox":
         node = await get_auth_node(db)
         if node:
-            proxmox_node = node.hostname
+            # L'indirizzo del nodo non si da' a chi non e' entrato (11/12/2026):
+            # la pagina di accesso usa solo l'elenco dei realm.
             realms = await proxmox_auth_service.get_available_realms(
                 api_host=node.hostname,
                 port=8006,
@@ -479,7 +495,7 @@ async def login(
                 user = create_user_from_proxmox(db, proxmox_user)
                 
                 # Salva ticket Proxmox per operazioni future
-                cached_ticket = proxmox_auth_service.get_cached_ticket(proxmox_user.userid)
+                cached_ticket = proxmox_auth_service.get_cached_ticket(proxmox_user.userid) if user else None
                 if cached_ticket:
                     proxmox_ticket = cached_ticket.ticket
                     proxmox_csrf = cached_ticket.csrf_token
@@ -700,11 +716,10 @@ async def logout(
 ):
     """Effettua il logout"""
     
-    # Invalida sessioni
-    db.query(UserSession).filter(
-        UserSession.user_id == user.id,
-        UserSession.is_active == True
-    ).update({"is_active": False})
+    # Chiude le sessioni dell'utente e fa scadere i gettoni gia' emessi, anche
+    # quelli di rinnovo (11/12/2026): prima il gettone di rinnovo sopravviveva
+    # all'uscita per 7 giorni, e un nuovo accesso ridava valore ai vecchi.
+    due_fattori.revoca_sessioni(db, user)
     
     # Clear Proxmox ticket cache
     if user.proxmox_userid:

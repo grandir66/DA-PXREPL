@@ -226,8 +226,10 @@ class ProxmoxAuthService:
                     session, api_url, userid, headers
                 )
                 
-                is_admin = "Sys.Audit" in permissions.get("/", []) or \
-                           "Sys.Modify" in permissions.get("/", [])
+                # Sys.Audit e' di sola lettura e non fa un admin (11/12/2026):
+                # stessa regola del ramo con password, _check_admin_privileges.
+                _radice = permissions.get("/", [])
+                is_admin = "Sys.Modify" in _radice or "Permissions.Modify" in _radice
                 
                 proxmox_user = ProxmoxUser(
                     userid=userid,

@@ -5,6 +5,16 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.46.0] - 2026-12-11
+
+### Sicurezza
+Riccardo, 11/12: «procedi con altre correzioni di sicurezza» (rilievi della valutazione del 25/11).
+- **Password e token cifrati nel database**: la password dei PBS, il token API dei nodi, token e password dei cluster e la password dei backup degli host si salvavano in chiaro. Ora sono cifrati con la chiave del prodotto (colonne di tipo `SegretoCifrato`); chi li usa continua a vederli in chiaro, niente è cambiato nei comandi. All'avvio i valori già salvati in chiaro vengono cifrati, compresa la password SMTP dove era rimasta in chiaro. Attenzione: cambiare `DAPX_SECRET_KEY` li rende illeggibili e vanno riscritti (`backend/database.py`, `backend/update_db_schema.py`).
+- **L'uscita chiude davvero**: il gettone di rinnovo sopravviveva all'uscita per 7 giorni e un nuovo accesso ridava valore ai gettoni vecchi. Ora l'uscita fa scadere tutti i gettoni dell'utente, su tutti i dispositivi (`backend/routers/auth.py`, `revoca_sessioni`).
+- **Accesso con account Proxmox**: un utente nuovo senza privilegi alti nasce «viewer» e non più «operator» (lo promuove un admin, e la promozione resta); chi esiste già tiene il suo ruolo; un admin che perde i privilegi alti su Proxmox scende a «viewer». Con i token API il solo permesso di lettura `Sys.Audit` non fa più un admin. Un account Proxmox con lo stesso nome di un utente locale non ne prende più il posto: l'accesso prosegue come utente locale, con la sua password (`backend/routers/auth.py`, `backend/services/proxmox_auth_service.py`).
+- **Meno informazioni senza login**: `/api/auth/config` non dà più l'indirizzo del nodo Proxmox usato per l'accesso (`backend/routers/auth.py`).
+- Prove in `backend/tests/test_sicurezza_2026_12_11.py`.
+
 ## [3.45.0] - 2026-12-11
 
 ### Novità

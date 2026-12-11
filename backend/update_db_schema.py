@@ -213,6 +213,8 @@ def update_schema():
 
             migra_schedule_legacy(conn)
 
+            cifra_segreti_in_chiaro(conn)
+
             conn.commit()
         except Exception as e:
             conn.rollback()
@@ -271,3 +273,51 @@ def cleanup_old_logs(days_jobs: int = 30, days_audit: int = 90) -> dict:
 
 if __name__ == "__main__":
     update_schema()
+
+
+# Colonne che contengono un segreto e che prima del 11/12/2026 si salvavano in
+# chiaro (valutazione di sicurezza: password PBS, token e password dei cluster,
+# password dei backup host; a Domarc anche la password SMTP).
+SEGRETI_DA_CIFRARE = (
+    ("nodes", "pbs_password"),
+    ("nodes", "proxmox_api_token"),
+    ("proxmox_clusters", "api_token_secret"),
+    ("proxmox_clusters", "api_password"),
+    ("host_backup_jobs", "encrypt_password"),
+    ("notification_config", "smtp_password"),
+    ("notification_config", "webhook_secret"),
+    ("notification_config", "telegram_bot_token"),
+)
+
+
+def cifra_segreti_in_chiaro(conn) -> int:
+    """Cifra i segreti rimasti in chiaro; si puo' rilanciare, non ricifra.
+
+    Restituisce quanti valori ha cifrato. Una tabella o una colonna che manca
+    si salta e si scrive nel log: non deve fermare l'avvio.
+    """
+    from services.secrets import encrypt_secret, is_encrypted
+
+    fatti = 0
+    for tabella, colonna in SEGRETI_DA_CIFRARE:
+        try:
+            righe = conn.execute(text(
+                f"SELECT id, {colonna} FROM {tabella} "
+                f"WHERE {colonna} IS NOT NULL AND {colonna} <> ''"
+            )).fetchall()
+            for riga_id, valore in righe:
+                if is_encrypted(valore):
+                    continue
+                cifrato = encrypt_secret(valore)
+                if not is_encrypted(cifrato):
+                    raise RuntimeError("cifratura non riuscita")
+                conn.execute(
+                    text(f"UPDATE {tabella} SET {colonna} = :v WHERE id = :i"),
+                    {"v": cifrato, "i": riga_id},
+                )
+                fatti += 1
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"cifratura di {tabella}.{colonna} saltata: {e}")
+    if fatti:
+        logger.info(f"Cifrati {fatti} segreti che erano in chiaro nel database")
+    return fatti
