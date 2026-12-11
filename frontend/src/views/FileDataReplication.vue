@@ -147,7 +147,7 @@ function nasStatusTone(job: NasSyncJob): string {
   const s = nasDisplayStatus(job)
   if (s === 'running' || s === 'catalogo' || s === 'cancelling') return 'text-warning'
   if (s === 'failed') return 'text-danger'
-  if (s === 'waiting_s3') return 'text-warning'
+  if (s === 'waiting_s3' || s === 'warning') return 'text-warning'
   if (s === 'success') return 'text-success'
   return ''
 }

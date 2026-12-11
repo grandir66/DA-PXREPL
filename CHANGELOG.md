@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.49.1] - 2026-12-11
+
+### Correzioni
+- **Repliche dati, cartelle non lette**: una cartella intera che rsync non riesce ad aprire sull'origine (a DTS 14 cartelle con «Permission denied») contava come «2 file non copiati» e la corsa chiudeva «riuscita». Ora il resoconto apre con «ATTENZIONE: N cartelle non lette, NON copiate» e il loro elenco, la corsa chiude «con avvisi» e manda l'avviso anche a chi ha scelto «solo sui fallimenti». Le cartelle che non esistono più sull'origine sono elencate a parte e non danno attenzione (`backend/services/nas_sync/resoconto.py`, `execution.py`, `notifications.py`).
+
 ## [3.49.0] - 2026-12-11
 
 ### Sicurezza

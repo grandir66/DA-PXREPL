@@ -417,9 +417,11 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         duration = int((datetime.utcnow() - started).total_seconds())
         final_view = build_view(progress_state)
         job.last_run_at = datetime.utcnow()
-        job.last_run_status = "success"
-        job.last_run_duration_sec = duration
         tot = totali(passi_resoconto)
+        # Cartelle intere non lette: la corsa non è «riuscita» (DTS, 11/12/2026).
+        esito = "warning" if tot["non_lette"] else "success"
+        job.last_run_status = esito
+        job.last_run_duration_sec = duration
         job.last_bytes_transferred = (
             tot["byte_copiati"] if tot["con_numeri"] else int(progress_state.get("bytes_done") or 0)
         )
@@ -436,7 +438,7 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             summary = frase_breve(passi_resoconto, int(progress_state.get("files_copied") or 0))
             if warnings and not tot["saltati"]:
                 summary += " — con avvisi"
-            log_row.status = "success"
+            log_row.status = esito
             log_row.message = summary
             log_row.output = componi(
                 nome_job=job.name,
@@ -454,6 +456,13 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             log_row.completed_at = datetime.utcnow()
             db.commit()
 
+        if tot["non_lette"]:
+            avviso = (
+                f"ATTENZIONE: {tot['non_lette']} cartelle non lette sull'origine, non copiate. "
+                "Elenco nel registro della corsa."
+            )
+            warnings.append(avviso)
+            final_view = {**final_view, "hint": avviso}
         _progress[job_id] = {**final_view, "status": "success", "warnings": warnings}
         rientro = bool(attesa_finita and attesa_finita.get("avvisato"))
         if rientro:
@@ -464,7 +473,7 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
                 + ": copia di nuovo in pari.",
             }
         await notify_nas_sync_result(
-            job, source, dest, status="success", duration=duration,
+            job, source, dest, status=esito, duration=duration,
             progress=final_view, is_scheduled=bool(job.schedule), forza=rientro,
         )
 

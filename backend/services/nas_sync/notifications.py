@@ -31,7 +31,8 @@ async def notify_nas_sync_result(
     if not forza:
         if mode == "never":
             return
-        if mode == "failure" and status != "failed":
+        # Una corsa con cartelle non lette («warning») avvisa come un fallimento.
+        if mode == "failure" and status not in ("failed", "warning"):
             return
     else:
         mode = "always"

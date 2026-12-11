@@ -58,3 +58,36 @@ def test_resoconto_dice_livelli_copiati_e_saltati():
 
 def test_esclusione_delle_cartelle_fatte_solo_al_primo_livello():
     assert _step_exclude_lines(["*.tmp"], {"exclude_dirs": ["ELENA"]}) == ["*.tmp", "/ELENA/", "/ELENA"]
+
+
+def test_cartelle_non_lette_non_sono_file_non_copiati():
+    """DTS, 11/12/2026: 14 cartelle di /Funzione «Permission denied» e la corsa
+    chiudeva «riuscita, con 38 segnalazioni di file non copiati»."""
+    from services.nas_sync.resoconto import cartelle_non_lette, componi, frase_breve, totali
+
+    coda = "rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1462) [sender=3.1.2]"
+    passi = [
+        {"etichetta": "/Funzione/Acquisti", "statistiche": {},
+         "problemi": ['rsync: change_dir "/volume2/Funzione/Acquisti" failed: Permission denied (13)', coda]},
+        {"etichetta": "/Comune/Laser Kalo", "statistiche": {},
+         "problemi": ['rsync: change_dir "/volume2/Comune/Laser Kalo" failed: No such file or directory (2)', coda]},
+        {"etichetta": "/Comune/progetti", "statistiche": {"controllati": 10, "copiati": 1},
+         "problemi": ["cannot delete non-empty directory: a/b.stp", coda]},
+        {"etichetta": "/Comune/altro", "statistiche": {"controllati": 3}, "problemi": [coda]},
+    ]
+    chiuse = cartelle_non_lette(passi)
+    assert [(c["percorso"], c["motivo"], c["assente"]) for c in chiuse] == [
+        ("/volume2/Funzione/Acquisti", "Permission denied", False),
+        ("/volume2/Comune/Laser Kalo", "No such file or directory", True),
+    ]
+    t = totali(passi)
+    assert (t["non_lette"], t["assenti"], t["saltati"]) == (1, 1, 2)
+    testo = componi(nome_job="Funzione", origine="a", destinazione="b", percorsi=["/Funzione"],
+                    durata_sec=5, passi=passi, esclusioni=[])
+    assert "Esito: ATTENZIONE: 1 cartelle non lette sull'origine, NON copiate; 2 file non copiati" in testo
+    assert "  /volume2/Funzione/Acquisti — Permission denied" in testo
+    assert "Non più presenti sull'origine: /volume2/Comune/Laser Kalo" in testo
+    assert frase_breve(passi).startswith("ATTENZIONE: 1 cartelle non lette")
+    # Senza cartelle chiuse resta com'era.
+    assert "Esito: riuscita ·" in componi(nome_job="x", origine="a", destinazione="b", percorsi=["/x"],
+                                          durata_sec=1, passi=[{"etichetta": "/x", "statistiche": {"controllati": 1}, "problemi": []}], esclusioni=[])
