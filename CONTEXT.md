@@ -72,3 +72,5 @@ nata su un ramo 35 commit indietro non arrivò mai su `main`.
 
 **Trappola (DTS, 11/12)**: il job «Funzione» chiude «riuscita» ma non copia 14 cartelle sotto `/Funzione` (più `/Users` e `/disegni_pdf/MCS`): sul Synology-DTS2 l'utente della copia non ha il permesso di lettura. Il resoconto le conta come «2 file non copiati» ciascuna. Dettaglio in TASKS.md, sezione dell'11/12.
 
+**11/12 pomeriggio**: Domarc e DTS alla 3.49.1 (cartelle non lette → resoconto con ATTENZIONE, esito `warning`, avviso). Da leggere la corsa di «Funzione» del 12/12 a DTS.
+

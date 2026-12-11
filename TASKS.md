@@ -673,3 +673,10 @@ Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli 
 - [ ] Non guardata a schermo l'interfaccia nuova (dalla 3.41) a DTS. Verifica in due passaggi disponibile ma spenta: la accende ogni utente.
 - [ ] Snapshot dell'LXC 124 da togliere quando Riccardo lo dice: `pre-pxrepl-3395-20261210`, `pre-pxrepl-3396-20261210`, `pre-pxrepl-3440-20261211`.
 
+## 2026-12-11 — DTS alla 3.49.1
+
+- [x] Riccardo, 11/12: «Sì, aggiorna DTS». LXC 124 su DTS-PX-04 dalla 3.49.0 alla 3.49.1 alle 15:20, nessuna copia in corso; snapshot `pre-pxrepl-3491-20261211` prima. Dopo: «healthy», nessun errore nel registro.
+- [ ] Da leggere: la corsa delle 02:00 del 12/12 di «Funzione» deve chiudere «con avvisi» con l'elenco delle cartelle non lette, e mandare l'avviso.
+- [ ] Sul Synology-DTS2 il permesso di lettura all'utente della copia resta da dare (Riccardo): finché manca, quelle cartelle non sono nella copia.
+- [ ] Snapshot dell'LXC 124 da togliere quando Riccardo lo dice: cinque, dal `pre-pxrepl-3395-20261210` al `pre-pxrepl-3491-20261211`. Sull'LXC 332 c'è `pre-pxrepl-3491-20261211`.
+
