@@ -5,6 +5,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Modifiche
+- **README**: la descrizione di cosa fa il prodotto era ferma alla 3.24. Riscritta per aree (VM, PBS, file dei NAS, host e cluster, esercizio e sicurezza), con i limiti noti; corretta la riga sulle credenziali (`README.md`).
+
 ## [3.44.0] - 2026-12-11
 
 ### Novità

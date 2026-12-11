@@ -1,24 +1,47 @@
 # DAPX-Unified Replication Manager
 
-**DAPX-Unified** is a centralized web-based management system for backup and replication in Proxmox VE infrastructures. It unifies specific technologies like ZFS (Sanoid/Syncoid), BTRFS, and Proxmox Backup Server (PBS) into a single, easy-to-use interface.
+**DAPX-Unified** (DA-PXREPL, "DA-REPL" in the UI) is a web console that puts backup, replication and restore of a Proxmox VE infrastructure, plus the copies of NAS file shares, under a single dashboard. It runs as an appliance (one LXC per site), talks to the nodes over SSH and installs nothing on Proxmox or PBS hosts.
 
-## 🚀 Key Features
+## 🚀 What it does
 
-*   **Unified Dashboard**: Monitor the status of all your nodes, storage, and replication jobs in real-time.
-*   **Proxmox Integration**: Native authentication using Proxmox VE credentials (`root@pam`, etc.).
-*   **Multi-Protocol Support**:
-    *   **ZFS**: Advanced management of snapshots and replication via `Sanoid` and `Syncoid`.
-    *   **PBS**: Integration with Proxmox Backup Server for backup and recovery management.
-    *   **BTRFS**: Support for `btrfs send/receive` replication (experimental).
-*   **Job Management**:
-    *   **Sync Jobs**: Schedule and monitor replication between nodes.
-    *   **Backup & Recovery**: Manage PBS backup jobs and perform restores directly from the UI.
-    *   **Migration**: Tools to assist in moving workloads between nodes.
-*   **Host Protection**: Automated backup of host configurations (`/etc`, network, etc.).
-*   **Cluster Monitor**: 
-    *   Unified view of Node Health and Resources.
-    *   **Network Metrics**: Real-time traffic visualization (RX/TX) for Nodes and VMs.
-*   **Security & Logs**: Centralized logging, SSH key management for inter-node communication.
+### Virtual machines
+*   **VM replication (ZFS)**: copies the disks of a VM to another node with `Sanoid`/`Syncoid`, on a schedule. The job belongs to the VM and follows it when it moves inside the cluster. Several VMs can be replicated together as a **batch**.
+*   **Copies on the destination**: each job keeps a number of older copies; from any of them you can **start a test VM** (clone, new uuid, network detached) or **roll the replica back** to that point.
+*   **Return to the original**: after running on the replica, bring the data back to the original VM with a short stop; the old disk is renamed, never deleted.
+*   **Native Proxmox replication (`pvesr`)**: existing jobs are listed and can be imported.
+*   **VM snapshots**: scheduled creation and rotation; replicas and templates are skipped.
+*   **Migration**: move or copy a VM between nodes and storages.
+*   BTRFS `send/receive` replication is still experimental.
+
+### Proxmox Backup Server
+*   **Backup jobs**: the product **creates backups itself**: a job per VM, on a schedule or on demand, runs `vzdump` on the node towards a PBS storage and keeps the log of every run.
+*   **Recovery jobs** (replica through PBS): backup of a VM to PBS followed by an automatic restore on another node; backup-only and restore-only runs are available.
+*   **Restore**: guided restore of a VM from the backups found on PBS.
+*   **Status of the PBS servers**: jobs, tasks and datastore space are read every 15 minutes (read-only, no token), with daily history. The `vzdump` jobs defined in Proxmox itself are shown read-only.
+*   **Warnings**: failed tasks, datastore above 85%, datastore expected to fill within 60 days, garbage collection not running.
+
+### File shares (NAS)
+*   **Sources**: Synology, QNAP, Windows SMB shares, Linux. **Destinations**: another NAS (rsync, WORM snapshots on QNAP) or an **S3-compatible bucket** (Wasabi, IDrive e2, MinIO, RustFS…) through rclone.
+*   **Immutable copies on S3**: uses bucket versioning and Object Lock; default lock period and expiry of old versions are set from the endpoint.
+*   **Restore from the bucket**: browse folders, files and versions; restore a folder or a single file, as it is now or as it was at a date. It is always a copy: nothing is deleted on the NAS or in the bucket.
+*   **Run report**: every run ends with a readable report (copied, not copied and why, excluded by rule).
+*   **S3 not answering**: the job waits and resumes by itself instead of failing.
+
+### Hosts and cluster
+*   **Host backup**: scheduled backup of the host configuration (`/etc`, network, …).
+*   **Cluster view**: node health and resources, HA, network traffic of nodes and VMs.
+*   **Dashboard**: outcome of every job over the last 14 days, nodes, VMs, storage.
+
+### Operations and security
+*   **Notifications** by e-mail, **remote syslog** (e.g. towards Wazuh), `/api/health` for external monitoring.
+*   **Scheduler**: heartbeat, timeout on every check, optional catch-up at start of the runs missed while the appliance was off.
+*   **Access**: local users or Proxmox VE realms, three roles (`admin`, `operator`, `viewer`), optional **two-step verification (2FA)** per user. Permissions are enforced by the backend.
+*   **Interface** in Italian and English; states are shown with a sign as well as a colour (✓ ▲ ✕ ●).
+
+### Known limits
+*   Files are not encrypted by the product before leaving for S3.
+*   The destination of a file-replication job cannot be changed from the UI.
+*   A copy that fills the destination disk is not stopped or announced in advance.
 
 ## 📁 Repository layout
 
@@ -91,7 +114,7 @@ https://<YOUR-SERVER-IP>
 ```
 
 *   **Port**: 443 (HTTPS, default for new installs — self-signed certificate; upgrades keep their existing port, e.g. 8420)
-*   **Credentials**: Use your Proxmox VE credentials (e.g., `root` / `password`).
+*   **Credentials**: on a new install the first page creates the admin user; afterwards sign in with a local user or with a Proxmox VE realm (e.g. `root@pam`). Two-step verification can be turned on per user.
 
 ## 📂 Project Structure
 
