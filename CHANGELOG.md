@@ -5,6 +5,18 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.50.1] - 2026-12-12
+
+### Sicurezza
+Riccardo, 12/12: quarta revisione, sulla 3.50.0; quattro rilievi verificati nel codice e corretti.
+- **Pulizia del cluster**: «Pulisci riferimenti» cancella `/etc/pve/nodes/<nome>` su tutti i membri, e si poteva chiedere anche per un nodo che del cluster faceva ancora parte. Ora si rifiuta se il nodo è fra i membri, e non si esegue se l'elenco dei membri non si legge (`backend/routers/ha.py`).
+- **Archivio della copia di una VM**: il backup si scrive in una cartella creata per quella corsa (`dapx-migr-…`, solo di root) e non più direttamente in `/var/lib/vz/dump`, `/var/tmp` o `/tmp`, dove «l'archivio più recente» poteva non essere quello della corsa; il nome trovato deve avere la forma di un archivio di vzdump ed essere un file vero prima di entrare in un comando (`backend/services/migration_service.py`).
+
+### Corretto
+- **Copia di una VM con sovrascrittura**: la VM di destinazione si cancellava prima del backup; se il backup o il trasferimento non riuscivano, la destinazione restava senza VM. Ora si cancella solo quando la copia nuova è già sulla destinazione, subito prima del ripristino (`backend/services/migration_service.py`).
+- **Sorgente e destinazione uguali**: il backend accettava lo stesso nodo come sorgente e destinazione (l'interfaccia no); con lo stesso id e la sovrascrittura accesa la copia avrebbe cancellato la VM sorgente. Ora la rotta rifiuta lo stesso nodo e l'esecuzione si ferma se nodo e id coincidono (`backend/routers/migration_jobs.py`).
+- Prove in `backend/tests/test_sicurezza_6_2026_12_12.py`.
+
 ## [3.50.0] - 2026-12-11
 
 ### Sicurezza

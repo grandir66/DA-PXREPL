@@ -520,6 +520,19 @@ async def clean_node_references(
     Pulisce i riferimenti a un nodo rimosso su tutti i nodi del cluster.
     """
     node = _require_ha_node(db, user, node_id)
+
+    # La pulizia cancella /etc/pve/nodes/<nome> su tutti i membri: si fa solo
+    # per un nodo già tolto dal cluster, mai per uno che ne fa ancora parte
+    # (12/12/2026). Se l'elenco dei membri non si legge, non si pulisce.
+    from services import argomenti_sicuri
+    nome = argomenti_sicuri.nome_nodo(node_name)
+    membri = await cluster_service.get_cluster_nodes(
+        node.hostname, node.ssh_port, node.ssh_user, node.ssh_key_path, use_cache=False
+    )
+    if not membri:
+        raise HTTPException(status_code=409, detail="Elenco dei membri del cluster non leggibile: pulizia non eseguita")
+    if any(str(m.get("name", "")).lower() == nome.lower() for m in membri):
+        raise HTTPException(status_code=400, detail="Il nodo fa ancora parte del cluster: va prima rimosso")
     
     results = await cluster_service.clean_node_on_all_nodes(
         hostname=node.hostname,

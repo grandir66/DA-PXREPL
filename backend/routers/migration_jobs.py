@@ -420,6 +420,8 @@ async def create_migration_job(
     
     if not source_node or not dest_node:
         raise HTTPException(status_code=400, detail="Nodi non trovati")
+    if job.source_node_id == job.dest_node_id:
+        raise HTTPException(status_code=400, detail="Sorgente e destinazione devono essere nodi diversi")
     
     # Verifica accesso
     if user.allowed_nodes is not None:
@@ -497,6 +499,10 @@ async def update_migration_job(
     
     if not check_job_access(user, job, db):
         raise HTTPException(status_code=403, detail="Accesso negato")
+    _nuova_sorgente = update.source_node_id if update.source_node_id is not None else job.source_node_id
+    _nuova_dest = update.dest_node_id if update.dest_node_id is not None else job.dest_node_id
+    if _nuova_sorgente == _nuova_dest:
+        raise HTTPException(status_code=400, detail="Sorgente e destinazione devono essere nodi diversi")
     
     for key, value in update.model_dump(exclude_unset=True).items():
         setattr(job, key, value)

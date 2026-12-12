@@ -332,6 +332,17 @@ class MigrationService:
             timeout=30
         )
         
+        # Stesso nodo e stesso id: la «destinazione» è la VM sorgente, e con la
+        # sovrascrittura accesa la copia la cancellerebbe (12/12/2026).
+        if dest_hostname == source_hostname and int(target_vmid) == int(vm_id):
+            return {
+                "success": False,
+                "message": f"Sorgente e destinazione coincidono (stesso nodo, stessa VM {vm_id}): copia non eseguita",
+                "error": "Sorgente e destinazione coincidono",
+                "phase": "check",
+            }
+
+        elimina_prima_del_ripristino = False
         if check_result.success and check_result.stdout.strip():
             # La VM esiste già
             if not force_overwrite:
@@ -344,7 +355,13 @@ class MigrationService:
                     "dest_hostname": dest_hostname
                 }
             
-            # force_overwrite=True: elimina la VM esistente
+            # force_overwrite=True: la VM esistente si elimina, ma solo quando la
+            # copia nuova è già arrivata sulla destinazione: prima si cancellava
+            # subito, e un backup o un trasferimento fallito lasciava la
+            # destinazione senza VM (12/12/2026).
+            elimina_prima_del_ripristino = True
+
+        async def _elimina_vm_destinazione():
             logger.info(f"VM {target_vmid} esiste già su {dest_hostname}, la elimino prima di procedere")
             
             # Prima stoppa la VM se in esecuzione
@@ -391,6 +408,7 @@ class MigrationService:
                 }
             
             logger.info(f"VM {target_vmid} eliminata con successo")
+            return None
         
         # Crea snapshot se richiesto
         snapshot_name = None
@@ -468,6 +486,27 @@ class MigrationService:
                 "error": "No space available for backup"
             }
         
+        # Cartella privata di questa corsa: in /var/tmp e /tmp scrive chiunque,
+        # e «l'archivio più recente» poteva non essere il nostro (12/12/2026).
+        crea_dir = await ssh_service.execute(
+            hostname=source_hostname,
+            command=f"mkdir -p {backup_dir} && mktemp -d {backup_dir}/dapx-migr-XXXXXXXX",
+            port=source_port,
+            username=source_user,
+            key_path=source_key,
+            timeout=30
+        )
+        cartella_corsa = (crea_dir.stdout or "").strip().splitlines()[-1] if crea_dir.success and (crea_dir.stdout or "").strip() else ""
+        if not re.fullmatch(r"/[A-Za-z0-9/_.\-]+/dapx-migr-[A-Za-z0-9]{8}", cartella_corsa):
+            return {
+                "success": False,
+                "message": f"Impossibile creare la cartella di lavoro per il backup in {backup_dir}",
+                "error": (crea_dir.stderr or "cartella di lavoro non creata")[:300],
+                "phase": "backup",
+                "source_host": source_hostname,
+            }
+        backup_dir = cartella_corsa
+
         # Crea backup
         # Prova prima con --mode snapshot, poi fallback a --mode suspend/stop
         # Nota: non possiamo usare --storage e --dumpdir insieme
@@ -602,6 +641,34 @@ class MigrationService:
             }
         
         backup_file = find_result.stdout.strip()
+        # Il percorso entra nei comandi che seguono: deve essere un archivio di
+        # vzdump dentro la cartella di questa corsa, e un file vero.
+        nome_atteso = re.compile(
+            re.escape(backup_dir) + rf"/vzdump-{vm_type}-{int(vm_id)}-[0-9_\-]+\.(vma|tar)\.zst"
+        )
+        if not nome_atteso.fullmatch(backup_file):
+            return {
+                "success": False,
+                "message": "Il file di backup trovato non ha il nome atteso: copia interrotta",
+                "error": "Nome dell'archivio inatteso",
+                "phase": "find_backup_file",
+                "backup_dir": backup_dir,
+                "source_host": source_hostname,
+            }
+        vero = await ssh_service.execute(
+            hostname=source_hostname,
+            command=f"test -f {backup_file} && test ! -L {backup_file} && echo ok",
+            port=source_port, username=source_user, key_path=source_key, timeout=30
+        )
+        if not (vero.success and "ok" in (vero.stdout or "")):
+            return {
+                "success": False,
+                "message": "Il file di backup trovato non è un file regolare: copia interrotta",
+                "error": "Archivio non regolare",
+                "phase": "find_backup_file",
+                "backup_dir": backup_dir,
+                "source_host": source_hostname,
+            }
         
         # Ottieni dimensione del backup
         size_cmd = f"stat -c%s {backup_file} 2>/dev/null || stat -f%z {backup_file} 2>/dev/null"
@@ -673,7 +740,7 @@ class MigrationService:
             # Cleanup backup locale
             await ssh_service.execute(
                 hostname=source_hostname,
-                command=f"rm -f {backup_file}",
+                command=f"rm -rf {backup_dir}",
                 port=source_port,
                 username=source_user,
                 key_path=source_key
@@ -757,6 +824,13 @@ class MigrationService:
             restore_cmd = f"pct restore {target_vmid} {remote_backup} --storage {dest_storage}"
         else:
             restore_cmd = f"qmrestore {remote_backup} {target_vmid} --storage {dest_storage}"
+        if elimina_prima_del_ripristino:
+            errore_elimina = await _elimina_vm_destinazione()
+            if errore_elimina:
+                for h, c, po, u, k in ((dest_hostname, f"rm -f {remote_backup}", dest_port, dest_user, dest_key),
+                                       (source_hostname, f"rm -rf {backup_dir}", source_port, source_user, source_key)):
+                    await ssh_service.execute(hostname=h, command=c, port=po, username=u, key_path=k)
+                return errore_elimina
         restore_result = await ssh_service.execute(
             hostname=dest_hostname,
             command=restore_cmd,
@@ -778,7 +852,7 @@ class MigrationService:
         # Cleanup backup locale
         await ssh_service.execute(
             hostname=source_hostname,
-            command=f"rm -f {backup_file}",
+            command=f"rm -rf {backup_dir}",
             port=source_port,
             username=source_user,
             key_path=source_key
