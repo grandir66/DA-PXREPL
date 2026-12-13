@@ -3,7 +3,8 @@ import apiClient from './api'
 export interface InstallerStato {
   versione_scelta: string | null
   pronta: boolean
-  versioni: { versione: string; impronta: string }[]
+  sistemi_pronti?: string[]
+  versioni: { versione: string; impronta: string; sistemi?: string[] }[]
   fonte: string
 }
 
@@ -53,6 +54,8 @@ export interface NuovoCliente {
   esclusioni?: string[]
 }
 
+export const SISTEMI = ['windows', 'linux-x64', 'linux-arm64', 'macos-arm64', 'macos-x64'] as const
+
 export interface LinkInstallazione { link: string; scade: string }
 
 /** Salva un file arrivato dal backend col nome che il backend propone. */
@@ -85,8 +88,8 @@ export default {
   clienti: () => apiClient.get<ClienteSalvanza[]>(`${B}/clienti`),
   creaCliente: (c: NuovoCliente) => apiClient.post<ClienteSalvanza>(`${B}/clienti`, c, { timeout: 180000 }),
   chiave: (id: number) => apiClient.get(`${B}/clienti/${id}/chiave`, { responseType: 'blob' }),
-  nuovoPC: (clienteId: number, nome: string) =>
-    apiClient.post<LinkInstallazione>(`${B}/clienti/${clienteId}/pc`, { nome, sistema: 'windows' }),
+  nuovoPC: (clienteId: number, nome: string, sistema = 'windows') =>
+    apiClient.post<LinkInstallazione>(`${B}/clienti/${clienteId}/pc`, { nome, sistema }),
   rifai: (pcId: number) => apiClient.post<LinkInstallazione>(`${B}/pc/${pcId}/rifai`, {}, { timeout: 180000 }),
   revoca: (pcId: number) => apiClient.post(`${B}/pc/${pcId}/revoca`, {}, { timeout: 180000 }),
 }

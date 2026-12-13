@@ -58,7 +58,7 @@
             <thead><tr><th>{{ t('clientSalvanza.pc') }}</th><th>{{ t('comune.stato') }}</th><th>{{ t('clientSalvanza.gettone') }}</th><th>{{ t('clientSalvanza.ultimoPacchetto') }}</th><th></th></tr></thead>
             <tbody>
               <tr v-for="p in c.pc" :key="p.id">
-                <td><strong>{{ p.nome }}</strong></td>
+                <td><strong>{{ p.nome }}</strong> <span class="cs-muted">{{ nomeSistema(p.sistema || 'windows') }}</span></td>
                 <td><StatusPill :label="p.stato === 'attivo' ? t('clientSalvanza.attivo') : p.stato === 'in_attesa' ? t('clientSalvanza.inAttesa') : t('clientSalvanza.revocato')"
                                 :tone="p.stato === 'attivo' ? 'success' : p.stato === 'in_attesa' ? 'warning' : 'neutral'"
                                 :icon="p.stato === 'attivo' ? 'check' : p.stato === 'in_attesa' ? 'alert-triangle' : 'x'" :dot="false" /></td>
@@ -123,6 +123,13 @@
         <label>{{ t('clientSalvanza.nomePC') }}</label>
         <input v-model="nomePC" class="form-input" placeholder="PC-AMMINISTRAZIONE" />
       </div>
+      <div class="form-group">
+        <label>{{ t('clientSalvanza.sistema') }}</label>
+        <select v-model="sistemaPC" class="form-input">
+          <option v-for="s in SISTEMI" :key="s" :value="s" :disabled="!(inst?.sistemi_pronti || ['windows']).includes(s)">{{ nomeSistema(s) }}</option>
+        </select>
+        <small v-if="sistemaPC !== 'windows'" class="cs-muted">{{ t('clientSalvanza.sistemaUnixNota') }}</small>
+      </div>
       <template #footer>
         <button class="btn btn-secondary" @click="pcVisibile = false">{{ t('comune.annulla') }}</button>
         <button class="btn btn-primary" :disabled="!!occupato || !nomePC" @click="creaPC">
@@ -154,7 +161,7 @@
       </div>
       <div class="form-group">
         <label>MSI</label>
-        <input type="file" accept=".msi" class="form-input" @change="mano.msi = fileDa($event)" />
+        <input type="file" accept=".msi,.gz" class="form-input" @change="mano.msi = fileDa($event)" />
       </div>
       <div class="form-group">
         <label>SHA256SUMS.txt</label>
@@ -176,7 +183,7 @@ import StatusPill from '../ui/StatusPill.vue'
 import AdminGate from '../ui/AdminGate.vue'
 import ModalDialog from '../ModalDialog.vue'
 import QRCode from 'qrcode'
-import cs, { salvaFile, type ClienteSalvanza, type InstallerStato, type NodoPBS, type PCSalvanza } from '../../services/clientSalvanza'
+import cs, { SISTEMI, salvaFile, type ClienteSalvanza, type InstallerStato, type NodoPBS, type PCSalvanza } from '../../services/clientSalvanza'
 import { confirmDangerous } from '../../stores/confirm'
 import { useToast, errorMessage } from '../../stores/toast'
 import { dataOra } from '../../utils/formato'
@@ -199,6 +206,18 @@ const datastoreDelNodo = computed(() => nodi.value.find(n => n.id === nc.node_id
 const pcVisibile = ref(false)
 const clientePC = ref<ClienteSalvanza | null>(null)
 const nomePC = ref('')
+const sistemaPC = ref<string>('windows')
+
+function nomeSistema(s: string): string {
+  const nomi: Record<string, string> = {
+    windows: t('clientSalvanza.sis.windows'),
+    'linux-x64': t('clientSalvanza.sis.linux_x64'),
+    'linux-arm64': t('clientSalvanza.sis.linux_arm64'),
+    'macos-arm64': t('clientSalvanza.sis.macos_arm64'),
+    'macos-x64': t('clientSalvanza.sis.macos_x64'),
+  }
+  return nomi[s] || s
+}
 
 const manoVisibile = ref(false)
 const mano = reactive<{ versione: string; msi: File | null; sums: File | null }>({ versione: '', msi: null, sums: null })
@@ -308,7 +327,7 @@ async function creaPC() {
   if (!clientePC.value) return
   occupato.value = 'pc'
   try {
-    const r = await cs.nuovoPC(clientePC.value.id, nomePC.value.trim())
+    const r = await cs.nuovoPC(clientePC.value.id, nomePC.value.trim(), sistemaPC.value)
     pcVisibile.value = false
     await mostraLink(nomePC.value.trim(), r.data)
     await carica()

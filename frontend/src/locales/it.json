@@ -2255,7 +2255,7 @@
     "scaricaVersione": "Scarica versione",
     "scaricoInCorso": "Scarico in corso…",
     "caricaAMano": "Carica a mano",
-    "caricaAManoNota": "Per le appliance senza accesso a GitHub: carica l'MSI e il file SHA256SUMS.txt dello stesso rilascio. Se l'impronta non coincide il file viene scartato.",
+    "caricaAManoNota": "Per le appliance senza accesso a GitHub: carica un file del rilascio (l'MSI per Windows, o l'archivio salvanza-service-… per Linux e macOS) e il file SHA256SUMS.txt dello stesso rilascio. Se l'impronta non coincide il file viene scartato.",
     "carica": "Carica",
     "versione": "Versione",
     "impronta": "Impronta SHA-256",
@@ -2301,11 +2301,20 @@
     "namespaceUtente": "namespace {ns} · utente {utente}",
     "inAttesa": "In attesa di installazione",
     "linkTitolo": "Link di installazione per {pc}",
-    "linkNota": "Apri questo link dal browser del PC (o inquadra il QR): scarica il pacchetto pronto. Poi estrai lo zip e lancia installa.cmd come amministratore.",
+    "linkNota": "Apri questo link dal browser del computer (o inquadra il QR): scarica il pacchetto pronto. Su Windows estrai lo zip e lancia installa.cmd come amministratore; su Linux e macOS estrai l'archivio e lancia sudo sh installa.sh.",
     "copia": "Copia",
     "copiato": "Link copiato",
     "linkScade": "Vale una volta sola, fino a {quando}. Se scade o si perde, usa Rifai pacchetto.",
-    "sottotitolo": "Client Salvanza: installer, gettoni e link di installazione dei PC"
+    "sottotitolo": "Client Salvanza: installer, gettoni e link di installazione dei PC",
+    "sistema": "Sistema",
+    "sistemaUnixNota": "Sul computer: tar xzf del pacchetto, poi sudo sh installa.sh. Salva /home e /root su Linux, /Users su macOS. Senza app: si controlla con sudo salvanza-cli tui.",
+    "sis": {
+      "windows": "Windows 10/11 (64 bit)",
+      "linux_x64": "Linux (Intel/AMD 64 bit)",
+      "linux_arm64": "Linux (ARM 64 bit)",
+      "macos_arm64": "macOS (Apple silicon)",
+      "macos_x64": "macOS (Intel)"
+    }
   },
   "replicaPbs": {
     "sottotitolo": "Copia di VM su un altro nodo passando dal PBS, senza ZFS: ogni giro scrive solo i blocchi cambiati",

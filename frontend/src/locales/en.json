@@ -2255,7 +2255,7 @@
     "scaricaVersione": "Download version",
     "scaricoInCorso": "Downloading…",
     "caricaAMano": "Upload manually",
-    "caricaAManoNota": "For appliances without access to GitHub: upload the MSI and the SHA256SUMS.txt file of the same release. If the fingerprint does not match, the file is discarded.",
+    "caricaAManoNota": "For appliances without access to GitHub: upload a release file (the MSI for Windows, or the salvanza-service-… archive for Linux and macOS) and the SHA256SUMS.txt file of the same release. If the fingerprint does not match, the file is discarded.",
     "carica": "Upload",
     "versione": "Version",
     "impronta": "SHA-256 fingerprint",
@@ -2301,11 +2301,20 @@
     "namespaceUtente": "namespace {ns} · user {utente}",
     "inAttesa": "Waiting for installation",
     "linkTitolo": "Installation link for {pc}",
-    "linkNota": "Open this link in the PC's browser (or scan the QR): it downloads the ready package. Then extract the zip and run installa.cmd as administrator.",
+    "linkNota": "Open this link in the computer's browser (or scan the QR): it downloads the ready package. On Windows extract the zip and run installa.cmd as administrator; on Linux and macOS extract the archive and run sudo sh installa.sh.",
     "copia": "Copy",
     "copiato": "Link copied",
     "linkScade": "Valid once, until {quando}. If it expires or is lost, use Remake package.",
-    "sottotitolo": "Salvanza clients: installer, tokens and installation links for PCs"
+    "sottotitolo": "Salvanza clients: installer, tokens and installation links for PCs",
+    "sistema": "System",
+    "sistemaUnixNota": "On the computer: tar xzf the package, then sudo sh installa.sh. Backs up /home and /root on Linux, /Users on macOS. No app: check it with sudo salvanza-cli tui.",
+    "sis": {
+      "windows": "Windows 10/11 (64-bit)",
+      "linux_x64": "Linux (Intel/AMD 64-bit)",
+      "linux_arm64": "Linux (ARM 64-bit)",
+      "macos_arm64": "macOS (Apple silicon)",
+      "macos_x64": "macOS (Intel)"
+    }
   },
   "replicaPbs": {
     "sottotitolo": "Copy VMs to another node through PBS, without ZFS: each run writes only the changed blocks",

@@ -16,7 +16,7 @@ import logging
 import os
 import re
 import tempfile
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from services.client_salvanza import nomi
 
@@ -37,8 +37,45 @@ def cartella_base() -> str:
     return os.path.join(os.path.dirname(get_default_db_path()), "client-salvanza")
 
 
+# Un file del rilascio per sistema. Linux e macOS usano l'archivio del servizio (senza app):
+# va su qualunque distribuzione e si configura con lo stesso file di impostazioni (Riccardo, 13/12).
+SISTEMI = {
+    "windows": "Salvanza-{v}-windows-x64.msi",
+    "linux-x64": "salvanza-service-{v}-linux-x64.tar.gz",
+    "linux-arm64": "salvanza-service-{v}-linux-arm64.tar.gz",
+    "macos-arm64": "salvanza-service-{v}-macos-arm64.tar.gz",
+    "macos-x64": "salvanza-service-{v}-macos-x64.tar.gz",
+}
+
+
+def nome_file(versione: str, sistema: str = "windows") -> str:
+    if sistema not in SISTEMI:
+        raise ErroreInstaller("sistema non previsto")
+    return SISTEMI[sistema].format(v=nomi.versione(versione))
+
+
 def nome_msi(versione: str) -> str:
-    return f"Salvanza-{nomi.versione(versione)}-windows-x64.msi"
+    return nome_file(versione, "windows")
+
+
+def sistema_del_file(versione: str, nome: str) -> str:
+    for sis in SISTEMI:
+        if nome_file(versione, sis) == nome:
+            return sis
+    raise ErroreInstaller("il file non è uno degli installer previsti per questa versione")
+
+
+def _impronte(versione: str) -> Dict[str, str]:
+    """Le impronte registrate della versione: {nome file: impronta}."""
+    nota = os.path.join(cartella(versione), "impronta.txt")
+    out: Dict[str, str] = {}
+    if os.path.isfile(nota):
+        with open(nota) as f:
+            for riga in f:
+                pezzi = riga.split()
+                if len(pezzi) == 2:
+                    out[pezzi[1]] = pezzi[0]
+    return out
 
 
 def cartella(versione: str) -> str:
@@ -62,7 +99,7 @@ def sha256_file(percorso: str) -> str:
     return h.hexdigest()
 
 
-def _registra(versione: str, tmp: str, attesa: str) -> str:
+def _registra(versione: str, tmp: str, attesa: str, sistema: str = "windows") -> str:
     """Controlla l'impronta del file temporaneo e lo mette al suo posto, altrimenti lo scarta."""
     trovata = sha256_file(tmp)
     if trovata != attesa:
@@ -70,11 +107,15 @@ def _registra(versione: str, tmp: str, attesa: str) -> str:
         raise ErroreInstaller("l'impronta del file non coincide con SHA256SUMS.txt: file scartato")
     dest = cartella(versione)
     os.makedirs(dest, exist_ok=True)
-    finale = os.path.join(dest, nome_msi(versione))
+    nome = nome_file(versione, sistema)
+    finale = os.path.join(dest, nome)
     os.replace(tmp, finale)
+    impronte = _impronte(versione)
+    impronte[nome] = attesa
     with open(os.path.join(dest, "impronta.txt"), "w") as f:
-        f.write(f"{attesa}  {nome_msi(versione)}\n")
-    logger.info("client_salvanza: installer %s registrato, impronta %s", nome_msi(versione), attesa[:16])
+        for n in sorted(impronte, key=lambda x: (not x.endswith(".msi"), x)):
+            f.write(f"{impronte[n]}  {n}\n")
+    logger.info("client_salvanza: installer %s registrato, impronta %s", nome, attesa[:16])
     return finale
 
 
@@ -86,7 +127,11 @@ def _tmp() -> str:
 
 
 async def scarica(versione: str) -> str:
-    """Scarica dal rilascio GitHub l'MSI Windows x64 e lo controlla. Restituisce il percorso."""
+    """Scarica dal rilascio GitHub i file di tutti i sistemi e li controlla.
+
+    Restituisce il percorso dell'MSI Windows. Se un file non c'è o non torna, errore: meglio
+    saperlo subito che a «Nuovo PC».
+    """
     import httpx  # noqa: PLC0415
     versione = nomi.versione(versione)
     base = f"{RILASCI}/v{versione}"
@@ -94,66 +139,87 @@ async def scarica(versione: str) -> str:
         r = await c.get(f"{base}/SHA256SUMS.txt")
         if r.status_code != 200:
             raise ErroreInstaller(f"SHA256SUMS.txt della versione {versione} non trovato (HTTP {r.status_code})")
-        attesa = impronta_attesa(r.text, nome_msi(versione))
-        tmp = _tmp()
-        try:
-            dimensione = 0
-            async with c.stream("GET", f"{base}/{nome_msi(versione)}") as s:
-                if s.status_code != 200:
-                    raise ErroreInstaller(f"{nome_msi(versione)} non trovato (HTTP {s.status_code})")
-                with open(tmp, "wb") as f:
-                    async for blocco in s.aiter_bytes(1024 * 1024):
-                        dimensione += len(blocco)
-                        if dimensione > MAX_BYTE:
-                            raise ErroreInstaller("file troppo grande")
-                        f.write(blocco)
-            return _registra(versione, tmp, attesa)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+        sums = r.text
+        for sistema in SISTEMI:
+            nome = nome_file(versione, sistema)
+            attesa = impronta_attesa(sums, nome)
+            tmp = _tmp()
+            try:
+                dimensione = 0
+                async with c.stream("GET", f"{base}/{nome}") as s:
+                    if s.status_code != 200:
+                        raise ErroreInstaller(f"{nome} non trovato (HTTP {s.status_code})")
+                    with open(tmp, "wb") as f:
+                        async for blocco in s.aiter_bytes(1024 * 1024):
+                            dimensione += len(blocco)
+                            if dimensione > MAX_BYTE:
+                                raise ErroreInstaller("file troppo grande")
+                            f.write(blocco)
+                _registra(versione, tmp, attesa, sistema)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+    return os.path.join(cartella(versione), nome_msi(versione))
 
 
-def carica(versione: str, contenuto_msi: bytes, sums: str) -> str:
-    """Caricamento a mano (appliance senza accesso a GitHub), stesso controllo dell'impronta."""
+def carica(versione: str, contenuto: bytes, sums: str, nome: Optional[str] = None) -> str:
+    """Caricamento a mano (appliance senza accesso a GitHub), stesso controllo dell'impronta.
+
+    `nome` è il nome del file caricato: dice per quale sistema è (di serie l'MSI Windows).
+    """
     versione = nomi.versione(versione)
-    if len(contenuto_msi) > MAX_BYTE:
+    sistema = sistema_del_file(versione, nome) if nome else "windows"
+    if len(contenuto) > MAX_BYTE:
         raise ErroreInstaller("file troppo grande")
-    attesa = impronta_attesa(sums, nome_msi(versione))
+    attesa = impronta_attesa(sums, nome_file(versione, sistema))
     tmp = _tmp()
     try:
         with open(tmp, "wb") as f:
-            f.write(contenuto_msi)
-        return _registra(versione, tmp, attesa)
+            f.write(contenuto)
+        return _registra(versione, tmp, attesa, sistema)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
 
 
-def msi_pronto(versione: str) -> Optional[str]:
-    """Percorso dell'MSI se c'è e la sua impronta coincide ancora con quella registrata."""
+def file_pronto(versione: str, sistema: str = "windows") -> Optional[str]:
+    """Percorso del file del sistema se c'è e la sua impronta coincide ancora con quella registrata."""
     try:
+        nome = nome_file(versione, sistema)
         dest = cartella(versione)
-    except Exception:  # versione non valida
+    except Exception:  # versione o sistema non validi
         return None
-    finale = os.path.join(dest, nome_msi(versione))
-    nota = os.path.join(dest, "impronta.txt")
-    if not (os.path.isfile(finale) and os.path.isfile(nota)):
+    finale = os.path.join(dest, nome)
+    attesa = _impronte(versione).get(nome)
+    if not (attesa and os.path.isfile(finale)):
         return None
-    with open(nota) as f:
-        attesa = (f.read().split() or [""])[0]
     return finale if sha256_file(finale) == attesa else None
 
 
-def versioni_presenti() -> List[Dict[str, str]]:
+def msi_pronto(versione: str) -> Optional[str]:
+    return file_pronto(versione, "windows")
+
+
+def sistemi_pronti(versione: str) -> List[str]:
+    nomi_reg = _impronte(versione) if versione else {}
+    return [s for s in SISTEMI if versione and nome_file(versione, s) in nomi_reg and file_pronto(versione, s)]
+
+
+def versioni_presenti() -> List[Dict[str, Any]]:
     base = cartella_base()
     if not os.path.isdir(base):
         return []
     out = []
     for v in sorted(os.listdir(base)):
-        nota = os.path.join(base, v, "impronta.txt")
-        if os.path.isfile(nota):
-            with open(nota) as f:
-                out.append({"versione": v, "impronta": (f.read().split() or [""])[0]})
+        if not os.path.isfile(os.path.join(base, v, "impronta.txt")):
+            continue
+        imp = _impronte(v)
+        try:
+            msi = nome_msi(v)
+        except Exception:
+            continue
+        sistemi = [s for s in SISTEMI if nome_file(v, s) in imp]
+        out.append({"versione": v, "impronta": imp.get(msi, ""), "sistemi": sistemi})
     return out
 
 

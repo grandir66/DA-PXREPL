@@ -5,6 +5,7 @@ Ogni azione lascia una riga nel registro di audit, senza segreti.
 Spec: docs/superpowers/specs/2026-12-13-client-salvanza-design.md.
 """
 import hashlib
+import os
 import secrets
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
@@ -87,6 +88,7 @@ async def stato_installer(user: User = Depends(require_admin), db: Session = Dep
     return {
         "versione_scelta": scelta,
         "pronta": bool(scelta and installer.msi_pronto(scelta)),
+        "sistemi_pronti": installer.sistemi_pronti(scelta) if scelta else [],
         "versioni": installer.versioni_presenti(),
         "fonte": installer.RILASCI,
     }
@@ -122,7 +124,7 @@ async def carica_installer(request: Request, versione: str = Form(...), msi: Upl
     contenuto = await msi.read(installer.MAX_BYTE + 1)
     testo = (await sums.read(1024 * 1024)).decode("utf-8", "replace")
     try:
-        installer.carica(v, contenuto, testo)
+        installer.carica(v, contenuto, testo, os.path.basename(msi.filename or "") or None)
     except installer.ErroreInstaller as e:
         _audit(db, request, user, "client_salvanza_installer", "salvanza", None, f"caricamento {v} rifiutato: {e}", "failed")
         raise HTTPException(status_code=400, detail=f"File rifiutato: {e}") from e
@@ -242,10 +244,10 @@ class PCIn(BaseModel):
     sistema: str = "windows"
 
 
-async def _pacchetto(db: Session, c: SalvanzaCliente, pc_nome: str) -> Response:
-    """Crea il gettone del PC sul PBS e compone lo zip. Se lo zip non si fa, il gettone si toglie."""
+async def _pacchetto(db: Session, c: SalvanzaCliente, pc_nome: str, sistema: str = "windows") -> Response:
+    """Crea il gettone del PC sul PBS e compone il pacchetto. Se non si fa, il gettone si toglie."""
     versione = installer.versione_scelta(db)
-    msi = installer.msi_pronto(versione) if versione else None
+    msi = installer.file_pronto(versione, sistema) if versione else None
     if not msi:
         raise HTTPException(status_code=400, detail="Manca l'installer di Salvanza: scaricalo prima nel riquadro Installer")
     chiave = _chiave(c)
@@ -255,16 +257,22 @@ async def _pacchetto(db: Session, c: SalvanzaCliente, pc_nome: str) -> Response:
         imp = pacchetto.impostazioni(
             codice=c.codice, nome_cliente=c.nome, host_pbs=nodo.hostname,
             impronta_cert=impronta_cert or c.impronta_cert or "", tokenid=tokenid, segreto=segreto,
-            datastore=c.datastore, cartelle=c.cartelle, orario=c.orario, esclusioni=c.esclusioni)
-        dati = pacchetto.componi_zip(codice=c.codice, pc=pc_nome, versione=versione, percorso_msi=msi,
-                                     imp=imp, chiave=chiave)
+            datastore=c.datastore, cartelle=c.cartelle, orario=c.orario, esclusioni=c.esclusioni,
+            sistema=sistema)
+        if sistema == "windows":
+            dati = pacchetto.componi_zip(codice=c.codice, pc=pc_nome, versione=versione, percorso_msi=msi,
+                                         imp=imp, chiave=chiave)
+        else:
+            dati = pacchetto.componi_tar(codice=c.codice, pc=pc_nome, versione=versione, sistema=sistema,
+                                         percorso_archivio=msi, imp=imp, chiave=chiave)
     except Exception:
         await pbs_cs.revoca_pc(nodo, c.datastore, c.codice, pc_nome)
         raise
     finally:
         segreto = None  # noqa: F841 — il segreto non sopravvive alla richiesta
-    return Response(content=dati, media_type="application/zip", headers={
-        "Content-Disposition": f'attachment; filename="{pacchetto.nome_zip(c.codice, pc_nome, versione)}"',
+    tipo = "application/zip" if sistema == "windows" else "application/gzip"
+    return Response(content=dati, media_type=tipo, headers={
+        "Content-Disposition": f'attachment; filename="{pacchetto.nome_pacchetto(c.codice, pc_nome, versione, sistema)}"',
         "Cache-Control": "no-store"})
 
 
@@ -292,13 +300,13 @@ async def nuovo_pc(cid: int, body: PCIn, request: Request, user: User = Depends(
     """Registra il PC e dà il link di installazione. Il gettone nasce al download."""
     c = _cliente(db, cid)
     nome = nomi.nome_pc(body.nome)
-    if body.sistema != "windows":
-        raise HTTPException(status_code=400, detail="Per ora si preparano solo PC Windows")
+    if body.sistema not in installer.SISTEMI:
+        raise HTTPException(status_code=400, detail="Sistema non previsto")
     if db.query(SalvanzaPC).filter(SalvanzaPC.cliente_id == c.id, SalvanzaPC.nome == nome).first():
         raise HTTPException(status_code=409, detail="Questo PC c'è già: usa Rifai pacchetto")
-    if not installer.msi_pronto(installer.versione_scelta(db) or ""):
+    if not installer.file_pronto(installer.versione_scelta(db) or "", body.sistema):
         raise HTTPException(status_code=400, detail="Manca l'installer di Salvanza: scaricalo prima nel riquadro Installer")
-    p = SalvanzaPC(cliente_id=c.id, nome=nome, sistema="windows", token_id=nomi.gettone(c.codice, nome),
+    p = SalvanzaPC(cliente_id=c.id, nome=nome, sistema=body.sistema, token_id=nomi.gettone(c.codice, nome),
                    stato="in_attesa", creato_da=user.username)
     db.add(p)
     db.commit()
@@ -353,7 +361,7 @@ async def scarica_da_link(codice: str, request: Request, db: Session = Depends(g
     db.commit()
     c = _cliente(db, p.cliente_id)
     try:
-        risposta = await _pacchetto(db, c, p.nome)
+        risposta = await _pacchetto(db, c, p.nome, p.sistema or "windows")
     except Exception as e:
         lk.usato = None
         db.commit()

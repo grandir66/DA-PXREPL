@@ -237,3 +237,38 @@ def test_link_sbagliato_o_scaduto_rifiutato(client, db, admin_token, pbs_node):
         assert client.get("/api/client-salvanza/i/vecchio-codice-123").status_code == 404
         assert client.get("/api/client-salvanza/i/inventato-a-caso-99").status_code == 404
     assert not crea.called
+
+
+def test_pacchetto_linux_e_macos(tmp_path):
+    """Riccardo, 13/12/2026: anche Linux e macOS, con l'archivio del servizio e -apply-settings."""
+    import tarfile
+    arch = tmp_path / "salvanza-service-2.1.0-linux-x64.tar.gz"
+    arch.write_bytes(b"finto")
+    imp = pacchetto.impostazioni(codice="pc", nome_cliente="x", host_pbs="pbs", impronta_cert="77",
+                                 tokenid="pc@pbs!SRV", segreto=SEGRETO, datastore="Synology",
+                                 cartelle=["C:\\Users"], sistema="linux-x64")
+    s = imp["config"]["pbs_servers"]["domarc"]
+    assert s["encryption_key_file"] == "/var/lib/salvanza/chiavi/chiave-pc.json"
+    job = imp["scheduledJobs"][0]
+    assert job["backupDirs"] == ["/home", "/root"] and job["useVSS"] is False
+    dati = pacchetto.componi_tar(codice="pc", pc="SRV", versione="2.1.0", sistema="linux-x64",
+                                 percorso_archivio=str(arch), imp=imp, chiave=CHIAVE)
+    t = tarfile.open(fileobj=io.BytesIO(dati))
+    nomi_f = sorted(n.split("/", 1)[1] for n in t.getnames())
+    assert nomi_f == ["LEGGIMI.txt", "chiave-pc.json", "impostazioni.json", "installa.sh", arch.name]
+    sh = t.extractfile([m for m in t.getmembers() if m.name.endswith("installa.sh")][0]).read().decode()
+    assert sh.index("sh install.sh") < sh.index("-apply-settings") < sh.index('rm -f "$DIR/impostazioni.json"')
+    assert "/usr/libexec/salvanza/salvanza-svc" in sh
+    mac = pacchetto.installa_sh("pc", "macos-arm64", "salvanza-service-2.1.0-macos-arm64.tar.gz")
+    assert "/usr/local/libexec/salvanza/salvanza-svc" in mac and "launchctl kickstart" in mac
+
+
+def test_carica_a_mano_riconosce_il_sistema(tmp_path):
+    import hashlib
+    nome = "salvanza-service-2.1.0-macos-arm64.tar.gz"
+    with patch.object(installer, "cartella_base", return_value=str(tmp_path)):
+        installer.carica("2.1.0", b"TAR", hashlib.sha256(b"TAR").hexdigest() + "  " + nome + "\n", nome)
+        assert installer.file_pronto("2.1.0", "macos-arm64")
+        assert not installer.file_pronto("2.1.0", "windows")
+        with pytest.raises(installer.ErroreInstaller):
+            installer.carica("2.1.0", b"X", "", "altro.exe")
