@@ -1,6 +1,13 @@
 # TASKS — DA-PXREPL
 
 
+## 2026-12-13 — FallBCK nel DA-PXREPL (Riccardo: «abilitiamo la funzione e la usiamo per domarc, per il da-repl di domarc; la mettiamo come versione alpha per gli altri»)
+
+FallBCK resta un programma esterno (AGPL, non si copia nel prodotto): un server FallBCK a Domarc, il DA-PXREPL lo legge e lo comanda via API con una chiave. Funzione «alpha»: spenta di serie, accesa solo a Domarc. Piano proposto, in attesa delle risposte di Riccardo:
+- [ ] Server FallBCK a Domarc (senza interfaccia propria: si usa dal DA-PXREPL), PBS-DA con namespace dedicato e token solo `DatastoreBackup`.
+- [ ] Agenti sugli host da salvare (SQL Server, host Docker) con backup `copy_only` per non rompere i piani di manutenzione esistenti.
+- [ ] DA-PXREPL: sezione «Backup applicazioni (alpha)» in Backup PBS (agenti, job, corse ed esiti, «Esegui ora», gettone per registrare un agente), avvisi sulle corse non riuscite; rilascio da `main`.
+
 ## 2026-12-13 — Prova di ripristino programmata e prova di FallBCK (Riccardo: «Anche la prova FallBCK»)
 
 Dal confronto con Asternodis (asternodis.com, commerciale, DR per Proxmox da 99 $/anno) e FallBCK (github.com/OSShield/fallbck, AGPL: si usa, non si copia).
