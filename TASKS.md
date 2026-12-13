@@ -3,10 +3,12 @@
 
 ## 2026-12-13 — FallBCK nel DA-PXREPL (Riccardo: «abilitiamo la funzione e la usiamo per domarc, per il da-repl di domarc; la mettiamo come versione alpha per gli altri»)
 
-FallBCK resta un programma esterno (AGPL, non si copia nel prodotto): un server FallBCK a Domarc, il DA-PXREPL lo legge e lo comanda via API con una chiave. Funzione «alpha»: spenta di serie, accesa solo a Domarc. Piano proposto, in attesa delle risposte di Riccardo:
-- [ ] Server FallBCK a Domarc (senza interfaccia propria: si usa dal DA-PXREPL), PBS-DA con namespace dedicato e token solo `DatastoreBackup`.
-- [ ] Agenti sugli host da salvare (SQL Server, host Docker) con backup `copy_only` per non rompere i piani di manutenzione esistenti.
-- [ ] DA-PXREPL: sezione «Backup applicazioni (alpha)» in Backup PBS (agenti, job, corse ed esiti, «Esegui ora», gettone per registrare un agente), avvisi sulle corse non riuscite; rilascio da `main`.
+FallBCK resta un programma esterno (AGPL, non si copia nel prodotto): un server FallBCK a Domarc, il DA-PXREPL lo legge e lo comanda via API con una chiave. Funzione «alpha»: spenta di serie, accesa solo a Domarc. Risposte di Riccardo (13/12): si salvano SQL di DA-SEVEN, host Docker e Postgres delle .41/.42; server FallBCK nell'LXC 332 del DA-PXREPL; interfaccia «vedere e comandare»; agente Windows su DA-SEVEN lo installo io da remoto. La replica via PBS la sviluppa Riccardo in un'altra sessione: qui non si tocca. Piano (livello leggero), in attesa del via:
+- [ ] 1. Server FallBCK 1.2.1 nell'LXC 332 (snapshot prima), Postgres locale, porta per gli agenti in LAN, nessuna interfaccia propria: lo comanda il DA-PXREPL con una chiave API cifrata.
+- [ ] 2. PBS-DA: namespace `fallbck`, utente e token solo `DatastoreBackup`.
+- [ ] 3. DA-PXREPL 3.53.0: scheda «Backup applicazioni (alpha)» in Backup PBS (agenti, job, corse ed esiti, «Esegui ora», nuovo job SQL Server/Docker/Postgres, gettone per registrare un agente), avvisi sulle corse non riuscite; spenta di serie, accesa a Domarc. Rilascio da `main`.
+- [ ] 4. Agenti: DA-SEVEN (MSI 28 MB, backup `copy_only`, controllo dello spazio prima), host Docker di Domarc, .41; la .42 solo con conferma di Riccardo passo per passo.
+- [ ] 5. Prima corsa di ogni job e un ripristino di prova di un database su un'istanza di prova.
 
 ## 2026-12-13 — Prova di ripristino programmata e prova di FallBCK (Riccardo: «Anche la prova FallBCK»)
 
