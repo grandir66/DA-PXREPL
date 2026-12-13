@@ -96,7 +96,7 @@ export default {
 }
 
 export type TipoJobCruscotto =
-  | 'replica' | 'ripristino_pbs' | 'backup_pbs' | 'snapshot_vm' | 'nas' | 'file' | 'host' | 'migrazione'
+  | 'replica' | 'replica_pbs' | 'ripristino_pbs' | 'backup_pbs' | 'snapshot_vm' | 'nas' | 'file' | 'host' | 'migrazione'
 
 export interface JobCruscotto {
   tipo: TipoJobCruscotto

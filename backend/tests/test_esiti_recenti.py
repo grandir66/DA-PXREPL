@@ -11,7 +11,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from database import Base, BackupJob, JobLog, Node, RecoveryJob, SyncJob, get_db
+from database import Base, BackupJob, JobLog, Node, RecoveryJob, ReplicaPBSJob, SyncJob, get_db
 from routers import host_info as host_info_router
 from routers.auth import get_current_user
 from services.nas_sync import models as _nas_models  # noqa: F401  (tabelle nel metadata)
@@ -43,6 +43,9 @@ def _app(utente):
                 vm_id=102, vm_name="db", is_active=True),
         BackupJob(id=5, name="bk-web", source_node_id=1, pbs_node_id=3, vm_id=101, is_active=True),
         RecoveryJob(id=5, name="dr-db", source_node_id=2, pbs_node_id=3, dest_node_id=1, vm_id=102, is_active=True),
+        # stesso id 1 della replica ZFS: tipo diverso, non si confondono
+        ReplicaPBSJob(id=1, name="rp-web", source_node_id=1, vm_id=101, vm_name="web", pbs_node_id=3,
+                      dest_node_id=2, dest_vm_id=9101, dest_storage="local-lvm", is_active=True),
     ])
     db.add_all([
         JobLog(job_type="sync", job_id=1, status="success", started_at=ora - timedelta(days=1), duration=30),
@@ -53,6 +56,7 @@ def _app(utente):
         JobLog(job_type="backup", job_id=5, status="success", started_at=ora, dataset="vm/102"),  # fase del ripristino 5
         JobLog(job_type="recovery", job_id=5, status="success", started_at=ora),
         JobLog(job_type="sync", job_id=2, status="success", started_at=ora),
+        JobLog(job_type="replica_pbs", job_id=1, status="success", started_at=ora, dataset="vm/101"),
     ])
     db.commit()
     db.close()
@@ -90,6 +94,11 @@ def test_esiti_admin_vede_tutto_e_scarta_le_fasi_del_ripristino():
     backup5 = [e for e in es if e["tipo"] == "backup_pbs" and e["job_id"] == 5]
     assert len(backup5) == 1                                # la fase «vm/102» del ripristino no
     assert not [e for e in es if e["job_id"] == 99]         # job cancellato: fuori
+
+    rp = [j for j in corpo["job"] if j["tipo"] == "replica_pbs"]
+    assert len(rp) == 1 and (rp[0]["dest_nodo_id"], rp[0]["dest_vm_id"]) == (2, 9101)
+    assert len([e for e in es if e["tipo"] == "replica_pbs" and e["job_id"] == 1]) == 1
+    assert len(rep1) == 2                                   # la corsa della replica PBS 1 non va sulla ZFS 1
 
     web = [j for j in corpo["job"] if j["tipo"] == "replica" and j["id"] == 1][0]
     assert web["vm_ids"] == [101] and web["vm_nome"] == "web" and web["pianificazione"] == "0 2 * * *"

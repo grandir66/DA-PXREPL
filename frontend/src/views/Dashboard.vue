@@ -284,9 +284,10 @@ const { t, te, locale } = useI18n()
 const toast = useToast()
 
 const GIORNI = 14
-const ORDINE: TipoJobCruscotto[] = ['replica', 'ripristino_pbs', 'backup_pbs', 'snapshot_vm', 'nas', 'file', 'host', 'migrazione']
+const ORDINE: TipoJobCruscotto[] = ['replica', 'replica_pbs', 'ripristino_pbs', 'backup_pbs', 'snapshot_vm', 'nas', 'file', 'host', 'migrazione']
 const LINK: Record<TipoJobCruscotto, string | { name: string; query?: Record<string, string> }> = {
   replica: '/replication',
+  replica_pbs: '/replica-pbs',
   ripristino_pbs: '/replication',
   backup_pbs: { name: 'pbs-backup', query: { tab: 'jobs' } },
   snapshot_vm: '/vm-snapshots',
@@ -616,7 +617,7 @@ const indice = computed(() => {
   const per = { replica: new Map<string, JobCruscotto>(), backup: new Map<string, JobCruscotto>(), snapshot: new Map<string, JobCruscotto>(), copia: new Map<string, JobCruscotto>() }
   for (const j of esiti.value?.job || []) {
     if (!j.attivo) continue
-    const dove = j.tipo === 'replica' || j.tipo === 'ripristino_pbs' ? per.replica
+    const dove = j.tipo === 'replica' || j.tipo === 'replica_pbs' || j.tipo === 'ripristino_pbs' ? per.replica
       : j.tipo === 'backup_pbs' ? per.backup
       : j.tipo === 'snapshot_vm' ? per.snapshot : null
     if (!dove) continue

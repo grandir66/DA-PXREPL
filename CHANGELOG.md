@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.58.2] - 2026-12-13
+
+### Correzioni
+- Dashboard: la replica via PBS nuova (3.54.0) non c'era. I suoi job e le sue corse (`job_type="replica_pbs"`) non entravano nel riquadro dei 14 giorni, e nella tabella delle VM una VM coperta solo da lei risultava senza replica. Ora ha un gruppo suo, «Replica via PBS», con «Apri» verso la sua pagina, e conta come replica (`backend/services/esiti_recenti.py`, `frontend/src/views/Dashboard.vue`).
+
 ## [3.58.1] - 2026-12-13
 
 ### Modifiche

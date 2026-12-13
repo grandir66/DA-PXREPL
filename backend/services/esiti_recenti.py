@@ -19,6 +19,7 @@ from database import (
     JobLog,
     MigrationJob,
     RecoveryJob,
+    ReplicaPBSJob,
     SyncJob,
 )
 from services.nas_sync.models import NasSyncJob
@@ -31,6 +32,7 @@ TIPO_DA_LOG = {
     "sync_btrfs": "replica",
     "sync_pve_native": "replica",
     "recovery": "ripristino_pbs",
+    "replica_pbs": "replica_pbs",  # replica via PBS senza ZFS (3.54.0), id propri
     "backup": "backup_pbs",
     "vm_snapshot": "snapshot_vm",
     "nas_sync": "nas",
@@ -102,6 +104,11 @@ def elenco_job(db: Session, nodi_ammessi: Optional[Set[int]] = None) -> List[Dic
             fuori.append(_job("ripristino_pbs", j, vm_ids=[j.vm_id], vm_nome=j.vm_name, nodo_id=j.source_node_id,
                               ultima=j.last_run, esito=j.last_status,
                               dest=(j.dest_node_id, j.dest_vm_id or j.vm_id)))
+    for j in db.query(ReplicaPBSJob).all():
+        if ammesso(j.source_node_id):
+            fuori.append(_job("replica_pbs", j, vm_ids=[j.vm_id], vm_nome=j.vm_name, nodo_id=j.source_node_id,
+                              ultima=j.last_run, esito=j.last_status,
+                              dest=(j.dest_node_id, j.dest_vm_id)))
     for j in db.query(BackupJob).all():
         if ammesso(j.source_node_id):
             fuori.append(_job("backup_pbs", j, vm_ids=[j.vm_id], vm_nome=j.vm_name, nodo_id=j.source_node_id,

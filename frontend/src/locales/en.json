@@ -280,6 +280,7 @@
     },
     "tipo": {
       "replica": "Replication",
+      "replica_pbs": "Replication through PBS",
       "ripristino_pbs": "Full restore through PBS",
       "backup_pbs": "PBS backup",
       "snapshot_vm": "VM snapshots",

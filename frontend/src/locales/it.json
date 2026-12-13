@@ -280,6 +280,7 @@
     },
     "tipo": {
       "replica": "Repliche",
+      "replica_pbs": "Replica via PBS",
       "ripristino_pbs": "Ripristino completo via PBS",
       "backup_pbs": "Backup PBS",
       "snapshot_vm": "Snapshot delle VM",
