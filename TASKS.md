@@ -5,7 +5,7 @@
 - [x] «Sanoid / Syncoid» sotto «Sistema» (Riccardo: «è config, non job di replica/backup»). 3.58.1, a Domarc, visto a schermo.
 - [x] «Nuovo job» delle repliche: «Replica via PBS» apre la pagina nuova; il tipo vecchio diventa «Ripristino completo via PBS», scheda solo se ha job (a Domarc 0 job del tipo vecchio). Visto a schermo.
 - [x] Pagina Migrazioni a Domarc: si apre, la finestra «Nuova migrazione» carica nodi, VM col nome e storage di destinazione (rotte 200). Nessun job configurato; l'ultima corsa è la prova del 26/11, riuscita. Non rifatta una migrazione vera.
-- [ ] Dashboard: le corse della replica PBS nuova (`job_type="replica_pbs"`) e i suoi job (`replica_pbs_jobs`) non entrano nel riquadro dei 14 giorni (`backend/services/esiti_recenti.py` non li conosce). Trovato il 13/12.
+- [x] Dashboard: la replica PBS nuova (`job_type="replica_pbs"`, `replica_pbs_jobs`) ha un gruppo suo nei 14 giorni e conta come replica nelle VM (Riccardo: «Sì, aggiungila»). 3.58.2 a Domarc; `tests/test_esiti_recenti.py` verde; sul CT 332 il servizio restituisce 3 job `replica_pbs`. Non guardata a schermo.
 - [ ] Decidere se togliere del tutto il tipo vecchio `recovery_pbs` (ancora creabile dalla «Modalità» della finestra del job). DTS non guardata: dalla VPN non rispondeva.
 
 ## 2026-12-13 — DA-PXREPL nella UI di Proxmox (Riccardo: «Collegamento e poi VM»)
