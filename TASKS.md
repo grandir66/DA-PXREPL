@@ -695,4 +695,8 @@ Riccardo, 13/12: «puoi analizzare nel dettaglio questo progetto e vedere come i
   - [ ] **B. Preparazione dal prodotto** (zona rossa: scrive sul PBS e crea segreti): per ogni cliente o PC creare namespace, utente, gettone col solo DatastoreBackup e job di prune, e produrre `config.toml` e riga di installazione. Un gettone per PC (o namespace per cliente): con un gettone solo condiviso un PC leggerebbe i backup degli altri.
   - [ ] **C. Governo degli agenti** (non ora): richiede un fork dell'agente (AGPL: il fork va pubblicato) per farlo parlare con DA-PXREPL. Meglio chiedere all'autore un'uscita di stato o il registro eventi.
 - Da decidere con Riccardo: se lo adottiamo per i clienti così giovane; prova su un PC di laboratorio verso il PBS di Domarc prima di tutto.
+- Riccardo, 13/12: «Prima una prova in laboratorio». Dove: PBS-DA (192.168.16.123), datastore `Synology`, in un namespace a parte `prova-agente-windows` così i backup veri non si mescolano; utente `winbackup@pbs`, gettone `agente`, ruolo DatastoreBackup solo su `/datastore/Synology/prova-agente-windows`.
+  - [ ] Da Riccardo: quale PC Windows usare; scaricare e installare lui l'MSI (non firmato: un agente non scarica né esegue file di terzi); creare lui il gettone, perché il segreto compare una volta sola e non deve passare da un agente.
+  - [ ] Da provare: primo backup, secondo backup (deve caricare poco), un file aperto, ripristino di un file dall'app e dal «File Restore» del PBS, PC spento all'ora del backup, e che cosa vede DA-PXREPL in «Stato e ripristino».
+  - [ ] A fine prova: togliere namespace, gettone e utente dal PBS.
 
