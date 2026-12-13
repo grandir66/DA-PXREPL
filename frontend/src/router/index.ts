@@ -52,6 +52,11 @@ const router = createRouter({
                     redirect: { name: 'file-data-replication' }
                 },
                 {
+                    path: 'replica-pbs',
+                    name: 'replica-pbs',
+                    component: () => import('../views/ReplicaPBS.vue')
+                },
+                {
                     path: 'vm-snapshots',
                     name: 'vm-snapshots',
                     component: () => import('../views/VmSnapshots.vue')

@@ -43,6 +43,10 @@
             <Icon name="folder" :size="16" />
             <span>{{ t('menu.replicheFileDati') }}</span>
           </router-link>
+          <router-link :to="{ name: 'replica-pbs' }" class="nav-item" active-class="active">
+            <Icon name="copy" :size="16" />
+            <span>{{ t('menu.replicaPbs') }}</span>
+          </router-link>
           <router-link :to="{ name: 'vm-snapshots' }" class="nav-item" active-class="active">
             <Icon name="camera" :size="16" />
             <span>{{ t('menu.snapshotVm') }}</span>

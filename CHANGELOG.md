@@ -10,10 +10,10 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - Applicatore di prova: comando `verifica-disco`, che rilegge tutto il disco della replica e lo confronta con l'indice del backup; la prova in laboratorio (DA-PX-04 → PX-NAS) ha dato una replica identica allo snapshot nuovo (`scripts/prove/replica-pbs/PROVA.md`).
 - Prova della strada via PBS, fuori dal prodotto: applicatore che scrive sul disco della replica solo i blocchi cambiati fra due snapshot, a vuoto di serie, e procedura di laboratorio (`scripts/prove/replica-pbs/`).
 
+## [3.54.0] - 2026-12-13
 
-
-
-
+### Aggiunte
+- Replica via PBS, senza ZFS (menu «Repliche e backup» → «Replica via PBS»): wizard in quattro passi (origine con più VM, destinazione e PBS, mappatura di id, nome, storage per disco e bridge/VLAN per scheda, tempi e notifiche), un job per VM con lo stesso gruppo. Ogni giro fa un vzdump nel namespace `dapx-replica` del PBS (tiene le ultime 3 copie), opzionalmente un pull su un PBS vicino alla destinazione, e sulla destinazione scrive solo i blocchi cambiati confrontando gli indici `.fidx`; il primo giro ripristina la VM con `qmrestore`. Storage di destinazione: ZFS (snapshot prima del giro e rollback se fallisce), LVM, LVM-thin, directory, NFS, CIFS in formato raw; Ceph e LXC esclusi. Su storage non ZFS un giro interrotto lascia la replica bloccata (`lock: backup`) finché un giro non riesce. Esiti per la strada standard (`job_type="recovery"`: mail, riepilogo, riga syslog). Rotte `/api/replica-pbs`, tabella `replica_pbs_jobs`, `backend/services/replica_pbs/`, `frontend/src/views/ReplicaPBS.vue`, `frontend/src/components/replica-pbs/ReplicaPbsWizard.vue`.
 
 ## [3.53.1] - 2026-12-13
 

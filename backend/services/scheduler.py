@@ -210,6 +210,10 @@ class SchedulerService:
                 rj.current_status = "failed"
                 rj.last_status = "failed"
                 rj.last_error = stale_msg
+            from database import ReplicaPBSJob
+            for rpj in db.query(ReplicaPBSJob).filter(ReplicaPBSJob.current_status == "running").all():
+                rpj.current_status, rpj.fase = "idle", None
+                rpj.last_status, rpj.last_error = "failed", stale_msg
             for bj in db.query(BackupJob).filter(
                 BackupJob.current_status.in_(["running", "backing_up"])
             ).all():
@@ -1310,6 +1314,27 @@ class SchedulerService:
                 except Exception as e:
                     logger.error(f"Errore scheduling RecoveryJob {job.id}: {e}")
             
+            # === REPLICA VIA PBS (3.53.0) ===
+            from database import ReplicaPBSJob
+            for job in db.query(ReplicaPBSJob).filter(
+                ReplicaPBSJob.is_active == True,  # noqa: E712
+                ReplicaPBSJob.schedule.isnot(None),
+                ReplicaPBSJob.schedule != "",
+            ).all():
+                try:
+                    job_key = f"replica_pbs_{job.id}"
+                    if job_key not in self._jobs:
+                        self._jobs[job_key] = compute_initial_next_run(job.schedule, job.last_run, now)
+                    if now >= self._jobs[job_key]:
+                        if job.current_status == "running":
+                            logger.info(f"Replica PBS {job.id} in esecuzione, slot cron rinviato")
+                        elif self._try_lock(job_key):
+                            from services.replica_pbs.esecuzione import esegui_giro
+                            asyncio.create_task(self._guarded_execute(job_key, esegui_giro, job.id))
+                            self._jobs[job_key] = _next_run_after(job.schedule, now)
+                except Exception as e:
+                    logger.error(f"Errore scheduling replica PBS {job.id}: {e}")
+
             # === MIGRATION JOBS ===
             migration_jobs = db.query(MigrationJob).filter(
                 MigrationJob.is_active == True,
@@ -1661,6 +1686,17 @@ class SchedulerService:
 
     def remove_recovery_pbs_schedule(self, job_id: int) -> None:
         self._jobs.pop(f"recovery_pbs_{job_id}", None)
+
+    def update_replica_pbs_schedule(self, job_id: int, schedule: Optional[str],
+                                    last_run: Optional[datetime] = None) -> None:
+        key = f"replica_pbs_{job_id}"
+        if schedule:
+            self._jobs[key] = compute_initial_next_run(schedule, last_run, datetime.utcnow())
+        else:
+            self._jobs.pop(key, None)
+
+    def remove_replica_pbs_schedule(self, job_id: int) -> None:
+        self._jobs.pop(f"replica_pbs_{job_id}", None)
 
 
 # Singleton
