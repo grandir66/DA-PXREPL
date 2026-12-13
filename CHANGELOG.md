@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.58.3] - 2026-12-13
+
+### Correzioni
+- FallBCK (alpha): i job di database creati dalla scheda «Applicazioni» con host locale ricevono un gruppo PBS col nome della macchina (`db-<motore>-<agente>`). Prima FallBCK li chiamava `db-<motore>-localhost`, e due server diversi finivano nello stesso gruppo su PBS, con la conservazione contata insieme (successo a Domarc fra .41 e .42) (`backend/services/fallbck.py`, `gruppo_pbs`).
+
 ## [3.58.2] - 2026-12-13
 
 ### Correzioni

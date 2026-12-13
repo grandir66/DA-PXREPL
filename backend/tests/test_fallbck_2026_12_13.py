@@ -58,3 +58,12 @@ def test_indirizzo_validato():
         fallbck.imposta_url(Finto(), "ftp://x")
     with pytest.raises(ValueError):
         fallbck.imposta_url(Finto(), "http://a b")
+
+
+def test_gruppo_pbs_col_nome_della_macchina():
+    """13/12: .41 e .42 con host localhost finivano entrambe in db-postgres-localhost."""
+    base = {"nome": "x", "tipo": "database", "agente_id": "a", "target_id": "t", "motore": "postgres"}
+    assert fallbck.corpo_job(base, "da-sns-dev.domarc.it")["db_config"]["backup_id"] == "db-postgres-da-sns-dev"
+    assert fallbck.corpo_job(base, "DA-SEVEN")["db_config"]["backup_id"] == "db-postgres-da-seven"
+    remoto = dict(base, host="db1.lan")
+    assert "backup_id" not in fallbck.corpo_job(remoto, "da-sns")["db_config"]

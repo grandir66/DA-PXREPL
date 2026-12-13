@@ -10,6 +10,7 @@ ne vuole una, sta cifrata in `fallbck_api_key` e non torna mai indietro dalle ro
 """
 import json
 import logging
+import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -266,7 +267,21 @@ async def nuovo_gettone(db, nome: str) -> dict:
     return {"gettone": r["raw_token"], "scade": r.get("expires_at")}
 
 
-def corpo_job(dati: Dict[str, Any]) -> dict:
+_LOCALI = {"", "localhost", "127.0.0.1", "::1"}
+
+
+def gruppo_pbs(motore: str, host: str, nome_agente: Optional[str]) -> Optional[str]:
+    """Gruppo PBS di un job di database. FallBCK lo chiama db-<motore>-<host>: con host locale due
+    macchine diverse finirebbero nello stesso gruppo (13/12/2026, .41 e .42 in db-postgres-localhost,
+    conservazione contata insieme). Con host locale si usa il nome dell'agente."""
+    h = (host or "").strip().lower()
+    if h.startswith("/") or h in _LOCALI:
+        pulito = re.sub(r"[^a-z0-9._-]+", "-", (nome_agente or "").split(".")[0].lower()).strip(".-_")
+        return f"db-{motore}-{pulito}" if pulito else None
+    return None
+
+
+def corpo_job(dati: Dict[str, Any], nome_agente: Optional[str] = None) -> dict:
     """Dal modulo semplice del prodotto al corpo di POST /jobs. Solleva ValueError con una frase."""
     nome = str(dati.get("nome") or "").strip()
     tipo = dati.get("tipo")
@@ -297,6 +312,9 @@ def corpo_job(dati: Dict[str, Any]) -> dict:
                             "include_log": bool(dati.get("include_log", False))}
         elif motore == "postgres":
             cfg["postgres"] = {"mode": "dump"}
+        gruppo = gruppo_pbs(motore, cfg["host"], nome_agente)
+        if gruppo:
+            cfg["backup_id"] = gruppo
         corpo["db_config"] = cfg
     else:
         corpo["docker_config"] = {
@@ -307,7 +325,8 @@ def corpo_job(dati: Dict[str, Any]) -> dict:
 
 
 async def crea_job(db, dati: Dict[str, Any]) -> dict:
-    r = await chiama(db, "POST", "/jobs", corpo_job(dati)) or {}
+    nome_agente = next((a["nome"] for a in await agenti(db) if a.get("id") == dati.get("agente_id")), None)
+    r = await chiama(db, "POST", "/jobs", corpo_job(dati, nome_agente)) or {}
     return job_json(r)
 
 
