@@ -16,7 +16,14 @@
           <input v-model="f.nome" type="text" class="form-input" maxlength="120" :placeholder="t('replicaPbs.nomeEsempio')" />
         </div>
         <div class="field">
-          <label>{{ t('replicaPbs.nodoSorgente') }}</label>
+          <label>{{ t('replicaPbs.origine') }}</label>
+          <div class="rp-modo">
+            <label><input v-model="modo" type="radio" value="nodo" @change="leggiVm" /> {{ t('replicaPbs.modoNodo') }}</label>
+            <label><input v-model="modo" type="radio" value="cluster" @change="leggiVm" /> {{ t('replicaPbs.modoCluster') }}</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>{{ modo === 'cluster' ? t('replicaPbs.nodoDelCluster') : t('replicaPbs.nodoSorgente') }}</label>
           <select v-model.number="f.source_node_id" class="form-input" @change="leggiVm">
             <option :value="null">{{ t('comune.seleziona') }}</option>
             <option v-for="n in store.pveNodes" :key="n.id" :value="Number(n.id)">{{ n.name }}</option>
@@ -29,10 +36,13 @@
       </div>
       <div v-if="caricaVm" class="rp-vuoto">{{ t('comune.caricamento') }}</div>
       <div v-else-if="f.source_node_id" class="rp-elenco">
-        <label v-for="v in vmVisibili" :key="v.vmid" class="rp-vm" :class="{ scelta: scelte.has(Number(v.vmid)) }">
-          <input type="checkbox" :checked="scelte.has(Number(v.vmid))" @change="cambia(Number(v.vmid))" />
+        <label v-for="v in vmVisibili" :key="v.vmid" class="rp-vm" :class="{ scelta: scelte.has(Number(v.vmid)) }"
+               :title="modo === 'cluster' && !v.node_id ? t('replicaPbs.nodoNonRegistrato') : undefined">
+          <input type="checkbox" :checked="scelte.has(Number(v.vmid))" :disabled="modo === 'cluster' && !v.node_id"
+                 @change="cambia(Number(v.vmid))" />
           <span class="rp-mono">{{ v.vmid }}</span>
           <span class="rp-nome">{{ v.name }}</span>
+          <span v-if="modo === 'cluster'" class="rp-dove">{{ v.node }}<template v-if="!v.node_id"> · {{ t('replicaPbs.nonRegistrato') }}</template></span>
           <span class="rp-dove">{{ v.status }}</span>
         </label>
         <div v-if="!vmVisibili.length" class="rp-vuoto">{{ t('replicaPbs.nessunaVm') }}</div>
@@ -163,7 +173,7 @@
         </div>
       </div>
       <p class="rp-nota">{{ t('replicaPbs.notaEsiti') }}</p>
-      <p v-if="!job" class="rp-riepilogo">{{ t('replicaPbs.riepilogo', { n: mappe.length, origine: nomeNodo(f.source_node_id), dest: nomeNodo(f.dest_node_id), pbs: nomeNodo(f.pbs_node_id) }) }}</p>
+      <p v-if="!job" class="rp-riepilogo">{{ t('replicaPbs.riepilogo', { n: mappe.length, origine: modo === 'cluster' ? t('replicaPbs.clusterDi', { nodo: nomeNodo(f.source_node_id) }) : nomeNodo(f.source_node_id), dest: nomeNodo(f.dest_node_id), pbs: nomeNodo(f.pbs_node_id) }) }}</p>
     </section>
 
     <template #footer>
@@ -201,6 +211,7 @@ const passi = ['origine', 'destinazione', 'mappatura', 'tempi'] as const
 
 interface Mappa {
   vm_id: number
+  source_node_id: number
   vm_name: string
   dest_vm_id: number
   dest_vm_name: string
@@ -235,7 +246,9 @@ function vuoto() {
 
 const f = ref(vuoto())
 const passo = ref(0)
-const vm = ref<VM[]>([])
+type VmOrigine = Pick<VM, 'vmid' | 'name' | 'status' | 'type'> & { node?: string; node_id?: number | null }
+const modo = ref<'nodo' | 'cluster'>('nodo')
+const vm = ref<VmOrigine[]>([])
 const caricaVm = ref(false)
 const caricaConfig = ref(false)
 const filtro = ref('')
@@ -288,8 +301,12 @@ async function leggiVm() {
   if (!f.value.source_node_id) return
   caricaVm.value = true
   try {
-    const r = await vmsService.getNodeVMs(f.value.source_node_id)
-    vm.value = (r.data as VM[]).sort((a, b) => Number(a.vmid) - Number(b.vmid))
+    if (modo.value === 'cluster') {
+      vm.value = (await replicaPbs.vmCluster(f.value.source_node_id)).data.map(v => ({ ...v, type: 'qemu' }))
+    } else {
+      const r = await vmsService.getNodeVMs(f.value.source_node_id)
+      vm.value = (r.data as VM[]).sort((a, b) => Number(a.vmid) - Number(b.vmid))
+    }
   } catch (e) {
     toast.error(t('replicaPbs.erroreVm'), errorMessage(e))
   } finally {
@@ -316,7 +333,7 @@ function cambia(id: number) {
 
 const DISCO = /^(scsi|virtio|sata|ide|efidisk|tpmstate)\d+$/
 
-function daConfig(vmId: number, nome: string, cfg: Record<string, string>): Mappa {
+function daConfig(vmId: number, nome: string, cfg: Record<string, string>, nodo: number): Mappa {
   const dischi = Object.entries(cfg)
     .filter(([k, v]) => DISCO.test(k) && !String(v).includes('media=cdrom'))
     .map(([k, v]) => ({ chiave: k, origine: String(v).split(',')[0] || '' }))
@@ -327,7 +344,7 @@ function daConfig(vmId: number, nome: string, cfg: Record<string, string>): Mapp
   if (cfg.hookscript) avvisi.push(t('replicaPbs.haHookscript'))
   if (dischi.some(d => d.origine.startsWith('none'))) avvisi.push(t('replicaPbs.discoVuoto'))
   return {
-    vm_id: vmId, vm_name: nome, dest_vm_id: vmId + (sommaId.value || 0), dest_vm_name: `${nome}-replica`,
+    vm_id: vmId, source_node_id: nodo, vm_name: nome, dest_vm_id: vmId + (sommaId.value || 0), dest_vm_name: `${nome}-replica`,
     dischi, schede, avvisi,
     dischi_storage: Object.fromEntries(dischi.map(d => [d.chiave, ''])),
     reti: Object.fromEntries(schede.map(s => [s.chiave, { bridge: null, vlan: null }])),
@@ -340,8 +357,9 @@ async function preparaMappe() {
   const nuove: Mappa[] = []
   await Promise.all(scelteVm.map(async v => {
     try {
-      const r = await vmsService.getVMDetails(f.value.source_node_id as number, v.vmid)
-      nuove.push(daConfig(Number(v.vmid), v.name, (r.data?.config || {}) as Record<string, string>))
+      const nodo = (modo.value === 'cluster' ? v.node_id : f.value.source_node_id) as number
+      const r = await vmsService.getVMDetails(nodo, v.vmid)
+      nuove.push(daConfig(Number(v.vmid), v.name, (r.data?.config || {}) as Record<string, string>, nodo))
     } catch (e) {
       toast.error(t('replicaPbs.erroreConfig', { vm: v.vmid }), errorMessage(e))
     }
@@ -389,7 +407,7 @@ async function salva() {
         backup_mode: v.backup_mode, schedule: v.schedule, schedule_config: v.schedule_config, notify_mode: v.notify_mode,
         vms: mappe.value.map(m => {
           const { dischi, reti } = pulite(m)
-          return { vm_id: m.vm_id, vm_name: m.vm_name, dest_vm_id: m.dest_vm_id, dest_vm_name: m.dest_vm_name,
+          return { vm_id: m.vm_id, source_node_id: m.source_node_id, vm_name: m.vm_name, dest_vm_id: m.dest_vm_id, dest_vm_name: m.dest_vm_name,
                    dischi_storage: dischi, reti }
         }),
       })
@@ -413,7 +431,7 @@ async function apriModifica(j: ReplicaPbs) {
   caricaConfig.value = true
   try {
     const r = await vmsService.getVMDetails(j.source_node_id, j.vm_id)
-    const m = daConfig(j.vm_id, j.vm_name || String(j.vm_id), (r.data?.config || {}) as Record<string, string>)
+    const m = daConfig(j.vm_id, j.vm_name || String(j.vm_id), (r.data?.config || {}) as Record<string, string>, j.source_node_id)
     m.dest_vm_id = j.dest_vm_id
     m.dest_vm_name = j.dest_vm_name || m.dest_vm_name
     for (const [k, s] of Object.entries(j.dischi_storage || {})) m.dischi_storage[k] = s
@@ -441,6 +459,8 @@ watch(() => props.visible, v => {
 </script>
 
 <style scoped>
+.rp-modo { display: flex; gap: 14px; align-items: center; min-height: 32px; }
+.rp-modo label { display: flex; gap: 5px; align-items: center; font-weight: 400; }
 .rp-passi { display: flex; gap: 0.25rem; margin-bottom: var(--space-3); border-bottom: 1px solid var(--color-border); }
 .rp-passo { background: none; border: none; border-bottom: 3px solid transparent; padding: 6px 12px; cursor: pointer;
   color: var(--color-text-secondary); font-size: var(--t-base); }

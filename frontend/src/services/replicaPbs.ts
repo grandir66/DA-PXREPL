@@ -51,8 +51,11 @@ export interface ReplicaPbs {
   consecutive_failures: number
 }
 
+export interface VmCluster { vmid: number; name: string; status: string; node: string; node_id: number | null }
+
 export interface VmScelta {
   vm_id: number
+  source_node_id?: number | null
   vm_name?: string | null
   dest_vm_id: number
   dest_vm_name?: string | null
@@ -105,5 +108,6 @@ export default {
   prova: (id: number) => apiClient.post<{ controlli: Controllo[] }>(`/replica-pbs/${id}/prova`, {}, { timeout: 300000 }),
   rifai: (id: number) => apiClient.post<ReplicaPbs>(`/replica-pbs/${id}/rifai`),
   registro: (id: number) => apiClient.get<RigaRegistro[]>(`/replica-pbs/${id}/log`),
+  vmCluster: (nodeId: number) => apiClient.get<VmCluster[]>(`/replica-pbs/vm-cluster?node_id=${nodeId}`),
   remoti: (pbsNodeId: number) => apiClient.get<{ name: string; host: string }[]>(`/replica-pbs/remoti?pbs_node_id=${pbsNodeId}`),
 }

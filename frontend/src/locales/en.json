@@ -2426,7 +2426,14 @@
     "provaTitolo": "Dry run · {nome}",
     "provaInCorso": "Checking nodes, storage and, if possible, a dry run on the last backup…",
     "registroTitolo": "Log · {nome}",
-    "registroVuoto": "No runs yet."
+    "registroVuoto": "No runs yet.",
+    "origine": "Source",
+    "modoNodo": "One node",
+    "modoCluster": "Whole cluster",
+    "nodoDelCluster": "A node of the cluster",
+    "nodoNonRegistrato": "This VM's node is not registered in DA-PXREPL: register it to replicate the VM",
+    "nonRegistrato": "node not registered",
+    "clusterDi": "cluster of {nodo}"
   },
   "fallbck": {
     "titolo": "Application backups (FallBCK)",

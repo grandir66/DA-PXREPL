@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.60.0] - 2026-12-14
+
+### Aggiunte
+- Replica via PBS: come origine si può scegliere «Tutto il cluster» oltre a «Un nodo» (Riccardo, 14/12: «dovrebbe essere possibile selezionare anche il cluster, non solo l'host»). L'elenco mostra le VM di tutti i nodi del cluster con il nodo dove stanno, letto con una sola chiamata a `/cluster/resources`; ogni job tiene il nodo della sua VM. Una VM su un nodo non registrato in DA-PXREPL si vede ma non si sceglie (rotta `GET /api/replica-pbs/vm-cluster`, `VMScelta.source_node_id`, `ReplicaPbsWizard.vue`).
+
 ## [3.59.0] - 2026-12-14
 
 ### Modifiche

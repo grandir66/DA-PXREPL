@@ -32,6 +32,8 @@ class ReteMappa(BaseModel):
 
 class VMScelta(BaseModel):
     vm_id: int = Field(..., ge=100, le=999999999)
+    # Nodo dove sta la VM quando l'origine è un cluster (3.60.0); senza, vale quello comune.
+    source_node_id: Optional[int] = None
     vm_name: Optional[str] = None
     dest_vm_id: int = Field(..., ge=100, le=999999999)
     dest_vm_name: Optional[str] = None
@@ -148,6 +150,9 @@ async def elenco(user: User = Depends(get_current_user), db: Session = Depends(g
 async def crea(body: CreaReplica, request: Request, user: User = Depends(require_operator),
                db: Session = Depends(get_db)):
     _nodo(db, body.source_node_id, "nodo sorgente")
+    for v in body.vms:
+        if v.source_node_id:
+            _nodo(db, v.source_node_id, f"nodo sorgente della VM {v.vm_id}")
     _nodo(db, body.dest_node_id, "nodo di destinazione")
     _nodo(db, body.pbs_node_id, "PBS", pbs=True)
     if body.pbs_lettura_node_id:
@@ -169,7 +174,7 @@ async def crea(body: CreaReplica, request: Request, user: User = Depends(require
             id_storage(st)
         j = ReplicaPBSJob(
             name=f"{body.nome} · {v.vm_name or v.vm_id}" if len(body.vms) > 1 else body.nome,
-            gruppo=body.nome, source_node_id=body.source_node_id, vm_id=v.vm_id, vm_name=v.vm_name,
+            gruppo=body.nome, source_node_id=v.source_node_id or body.source_node_id, vm_id=v.vm_id, vm_name=v.vm_name,
             pbs_node_id=body.pbs_node_id, pbs_datastore=body.pbs_datastore,
             pbs_lettura_node_id=body.pbs_lettura_node_id, pbs_lettura_datastore=body.pbs_lettura_datastore,
             pbs_lettura_remote=body.pbs_lettura_remote, pbs_lettura_remote_store=body.pbs_lettura_remote_store,
@@ -192,6 +197,25 @@ async def crea(body: CreaReplica, request: Request, user: User = Depends(require
               request.client.host if request.client else None)
     nomi = _nomi(db)
     return [_vista(j, nomi) for j in creati]
+
+
+@router.get("/vm-cluster")
+async def vm_del_cluster(node_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Le VM di tutto il cluster di un nodo, per scegliere l'origine per cluster (Riccardo, 14/12:
+    «dovrebbe essere possibile selezionare anche il cluster, non solo l'host»). Una lettura sola
+    di /cluster/resources dal nodo indicato; ogni VM porta l'id del nodo registrato dove sta, o
+    None se quel nodo non è registrato in DA-PXREPL (non si può replicare da lì)."""
+    from services.proxmox_service import proxmox_service
+    n = _nodo(db, node_id, "nodo sorgente")
+    ok, risorse = await proxmox_service.get_cluster_resources_esito(
+        hostname=n.hostname, port=n.ssh_port, username=n.ssh_user, key_path=n.ssh_key_path)
+    if not ok:
+        raise HTTPException(502, f"il nodo {n.name} non ha risposto")
+    per_nome = {x.name: x.id for x in db.query(Node).all() if (x.node_type or "").lower() != "pbs"}
+    vm = [{"vmid": int(r["vmid"]), "name": r.get("name") or "", "status": r.get("status") or "",
+           "node": r.get("node") or "", "node_id": per_nome.get(r.get("node") or "")}
+          for r in risorse if r.get("type") == "qemu" and r.get("vmid") is not None]
+    return sorted(vm, key=lambda x: x["vmid"])
 
 
 @router.get("/remoti")

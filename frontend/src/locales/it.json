@@ -2426,7 +2426,14 @@
     "provaTitolo": "Prova a vuoto · {nome}",
     "provaInCorso": "Controllo nodi, storage e, se c'è, un giro a vuoto sull'ultimo backup…",
     "registroTitolo": "Registro · {nome}",
-    "registroVuoto": "Nessun giro ancora."
+    "registroVuoto": "Nessun giro ancora.",
+    "origine": "Origine",
+    "modoNodo": "Un nodo",
+    "modoCluster": "Tutto il cluster",
+    "nodoDelCluster": "Un nodo del cluster",
+    "nodoNonRegistrato": "Il nodo di questa VM non è registrato in DA-PXREPL: registralo per poterla replicare",
+    "nonRegistrato": "nodo non registrato",
+    "clusterDi": "cluster di {nodo}"
   },
   "fallbck": {
     "titolo": "Backup delle applicazioni (FallBCK)",
