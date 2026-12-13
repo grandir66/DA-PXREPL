@@ -217,7 +217,7 @@ def controlla_replica(vmid: int, job_id: int) -> dict:
     cfg = config_vm(vmid)
     tag = cfg.get("tags", "").replace(",", ";").split(";")
     descr = urllib.parse.unquote(cfg.get("description", ""))
-    if TAG not in tag or f"job={job_id}" not in descr:
+    if TAG not in tag or not re.search(rf"\bjob={int(job_id)}\b", descr):
         raise Errore(f"la VM {vmid} non è la replica del job {job_id} (manca il tag o la description): non scrivo")
     stato = esegui(["qm", "status", str(vmid)]).strip()
     if stato != "status: stopped":

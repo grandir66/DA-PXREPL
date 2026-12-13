@@ -194,3 +194,19 @@ def test_rotte_registrate_e_creazione(client, db, admin_token):
     assert {j["dest_vm_id"] for j in client.get("/api/replica-pbs", headers=h).json()} == {9101, 9102}
     # senza accesso: niente
     assert client.get("/api/replica-pbs").status_code in (401, 403)
+
+
+def test_replica_del_job_e_ripristino_interrotto():
+    """13/12, Domarc: un riavvio del servizio a metà di qmrestore ha lasciato la VM 20334 col solo `lock: create`,
+    e ogni giro dopo falliva con «esiste già e non è di questo job»."""
+    class J:
+        id, vm_id = 1, 334
+    buona = "tags: dapx-replica-pbs\ndescription: dapx-replica-pbs job=1 sorgente=vm/334 x\n"
+    assert rp.replica_del_job(buona, J)
+    assert not rp.replica_del_job(buona.replace("job=1 ", "job=12 "), J)
+    assert not rp.replica_del_job(buona.replace("vm/334", "vm/3340"), J)
+    assert not rp.replica_del_job("tags: altro\ndescription: dapx-replica-pbs job=1 sorgente=vm/334\n", J)
+    assert rp.ripristino_interrotto("lock: create\n", "20334\n", 20334)
+    assert not rp.ripristino_interrotto("lock: create\n", "", 20334)          # senza segno: non è nostra
+    assert not rp.ripristino_interrotto("lock: create\n", "20335", 20334)
+    assert not rp.ripristino_interrotto("name: altra\nlock: backup\n", "20334", 20334)

@@ -76,6 +76,21 @@ def descrizione(job: ReplicaPBSJob) -> str:
     return f"{TAG} job={job.id} sorgente=vm/{job.vm_id} — replica via PBS di DA-PXREPL, non modificare i dischi"
 
 
+def replica_del_job(config: str, job: ReplicaPBSJob) -> bool:
+    """La VM porta il segno di questo job: tag, `job=<id>` esatto e la stessa VM di origine."""
+    tag = re.search(r"^tags:\s*(.*)$", config, re.M)
+    return bool(tag and TAG in re.split(r"[;,\s]+", tag.group(1))
+                and re.search(rf"\bjob={int(job.id)}\b", config)
+                and re.search(rf"sorgente=vm/{int(job.vm_id)}\b", config))
+
+
+def ripristino_interrotto(config: str, segno: str, vmid: int) -> bool:
+    """Una VM con solo `lock: create` (qmrestore morto) che il segno sul nodo dice nostra."""
+    righe = [r for r in config.splitlines() if r.strip()]
+    return (segno or "").strip() == str(vmid) and any(r.strip() == "lock: create" for r in righe) and not any(
+        r.startswith("tags:") for r in righe)
+
+
 def comando_applicatore(azione: str, spec: dict) -> str:
     codice = base64.b64encode(_APPLICATORE.read_bytes()).decode()
     arg = base64.b64encode(json.dumps(spec).encode()).decode()
@@ -168,13 +183,21 @@ async def fase_pull(job: ReplicaPBSJob, pbs_l: Node, snap: str) -> None:
 
 async def fase_primo_giro(job: ReplicaPBSJob, dest: Node, storage: str, snap: str) -> dict:
     vmid = int(job.dest_vm_id)
+    segno = f"{CARTELLA_NODO}/job-{int(job.id)}/ripristino"
     stato = await _ssh(dest, f"qm config {vmid} 2>/dev/null", 60)
     if stato.success and stato.stdout.strip():
-        if TAG in stato.stdout and f"job={job.id}" in stato.stdout:
+        if replica_del_job(stato.stdout, job):
             await _ssh_ok(dest, f"qm stop {vmid} >/dev/null 2>&1; qm unlock {vmid} >/dev/null 2>&1; "
                                 f"qm destroy {vmid} --purge 2>&1", "rimozione della replica da rifare", 900)
+        elif ripristino_interrotto(stato.stdout, (await _ssh(dest, f"cat {segno} 2>/dev/null", 30)).stdout, vmid):
+            # un nostro qmrestore morto a metà (es. servizio riavviato): resta solo `lock: create`
+            logger.warning(f"[replica PBS {job.id}] ripristino interrotto della VM {vmid}: la tolgo e lo rifaccio")
+            await _ssh_ok(dest, f"qm unlock {vmid} 2>&1; qm destroy {vmid} --purge 2>&1",
+                          "rimozione del ripristino interrotto", 900)
         else:
             raise ErroreGiro(f"sul cluster di destinazione la VM {vmid} esiste già e non è di questo job")
+    await _ssh_ok(dest, f"mkdir -p {CARTELLA_NODO}/job-{int(job.id)} && echo {vmid} > {segno}",
+                  "segno del ripristino", 30)
     await _ssh_ok(dest, f"qmrestore {storage}:backup/{snap} {vmid} --storage {id_storage(job.dest_storage)} "
                         f"--unique 1 2>&1", "ripristino completo", 24 * 3600)
     cfg = _config(await _ssh_ok(dest, f"qm config {vmid}", "lettura della replica", 60))
@@ -202,6 +225,7 @@ async def fase_primo_giro(job: ReplicaPBSJob, dest: Node, storage: str, snap: st
     if da_togliere:
         parti.append(f"--delete {','.join(da_togliere)}")
     await _ssh_ok(dest, " ".join(parti) + " 2>&1", "mappatura della replica", 120)
+    await _ssh(dest, f"rm -f {segno}", 30)
 
     spec = {"storage": storage, "snapshot": snap, "vmid": vmid, "job_id": job.id,
             "stato_dir": f"{CARTELLA_NODO}/job-{job.id}"}
@@ -382,9 +406,13 @@ async def prova(job: ReplicaPBSJob, db) -> list[dict]:
         voce(f"storage {st} per {chiave}", r.success and "active" in r.stdout, r.stdout.strip()[:200])
     r = await _ssh(dest, f"qm config {int(job.dest_vm_id)} 2>/dev/null", 60)
     if r.success and r.stdout.strip():
-        nostra = TAG in r.stdout and f"job={job.id}" in r.stdout
-        voce(f"VM {job.dest_vm_id} sulla destinazione", nostra,
-             "è la replica di questo job" if nostra else "esiste già e NON è di questo job")
+        nostra = replica_del_job(r.stdout, job)
+        rotta = not nostra and ripristino_interrotto(
+            r.stdout, (await _ssh(dest, f"cat {CARTELLA_NODO}/job-{int(job.id)}/ripristino 2>/dev/null", 30)).stdout,
+            int(job.dest_vm_id))
+        voce(f"VM {job.dest_vm_id} sulla destinazione", nostra or rotta,
+             "è la replica di questo job" if nostra else
+             "ripristino interrotto di questo job: il prossimo giro lo rifà" if rotta else "esiste già e NON è di questo job")
     else:
         voce(f"id {job.dest_vm_id} libero sulla destinazione", not job.primo_giro_fatto,
              "" if not job.primo_giro_fatto else "la replica non c'è più: rifare il primo giro")

@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.58.4] - 2026-12-13
+
+### Correzioni
+- Replica via PBS: se il servizio si riavviava a metà del primo giro (a Domarc il 13/12, durante gli aggiornamenti), sulla destinazione restava una VM col solo `lock: create` e da lì ogni giro falliva con «la VM esiste già e non è di questo job». Ora prima del ripristino il prodotto lascia un segno sul nodo (`/var/lib/dapx-replica-pbs/job-<id>/ripristino`) e un suo ripristino interrotto si toglie e si rifà; la «Prova a vuoto» lo dice. Il riconoscimento della replica è più severo: `job=<id>` esatto (prima `job=1` valeva anche per `job=12`) e stessa VM di origine (`backend/services/replica_pbs/`).
+
 ## [3.58.3] - 2026-12-13
 
 ### Correzioni
