@@ -1,6 +1,13 @@
 # TASKS — DA-PXREPL
 
 
+## 2026-12-13 — Prova di ripristino programmata e prova di FallBCK (Riccardo: «Anche la prova FallBCK»)
+
+Dal confronto con Asternodis (asternodis.com, commerciale, DR per Proxmox da 99 $/anno) e FallBCK (github.com/OSShield/fallbck, AGPL: si usa, non si copia).
+
+- [ ] **Prova di ripristino programmata**: a intervalli la replica si accende su una rete isolata, si verifica che parta, si spegne; per ogni VM il cruscotto mostra età della copia e «ultima prova riuscita il…». Idea di Asternodis.
+- [ ] **Prova in laboratorio di FallBCK** (backup consapevoli dell'applicazione verso PBS: SQL Server, PostgreSQL, MariaDB con ripristino a un momento, Docker, configurazione host Proxmox, Microsoft 365). Dove: sonda 533 o una VM su PX-NAS, con un datastore PBS di prova e token solo `DatastoreBackup`. Da misurare: un backup e un ripristino di un SQL Server e di una casella M365 di prova. Progetto giovane (agosto 2026, 3-4 autori): niente clienti prima della prova.
+
 ## 2026-12-11 — Registro degli accessi (poi blocco automatico)
 
 Riccardo, 11/12, dopo la riverifica di sicurezza (rimedi fuori dal repo, vedi sezione del 25/11): «per ora mi basta registrare in un archivio locale indirizzi IP, nome utente e MAC address della macchina vista, accessi falliti ed eseguiti. Dopodiché costruiremo un sistema di blocco automatico di chi prova ad accedere e un qualche sistema di collegamento».
