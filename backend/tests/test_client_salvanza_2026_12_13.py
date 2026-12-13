@@ -32,8 +32,8 @@ def test_codice_cliente_rifiuta_ciò_che_non_è_previsto(cattivo):
 def test_codice_cliente_minuscolo_e_nomi_derivati():
     c = nomi.codice_cliente(" Acme-01 ")
     assert c == "acme-01"
-    assert nomi.namespace(c) == "clienti/acme-01"
-    assert nomi.gettone(c, "PC-01") == "cl-acme-01@pbs!PC-01"
+    assert nomi.namespace(c) == "acme-01"
+    assert nomi.gettone(c, "PC-01") == "acme-01@pbs!PC-01"
 
 
 @pytest.mark.parametrize("cattivo", ["pc;id", "pc 1", "-pc", "pc$x", ""])
@@ -45,23 +45,23 @@ def test_nome_pc_rifiuta(cattivo):
 def test_comando_cliente_ha_i_passi_e_il_permesso_su_utente():
     cmd = pbs_cs.comando_cliente("Synology", "acme", "Acme Srl")
     assert "set -e" in cmd
-    assert "--parent clienti --name acme" in cmd
-    assert "acl update /datastore/Synology/clienti/acme DatastoreBackup --auth-id cl-acme@pbs" in cmd
+    assert "namespace --name acme" in cmd and "--parent" not in cmd
+    assert "acl update /datastore/Synology/acme DatastoreBackup --auth-id acme@pbs" in cmd
     assert "key create \"$T/chiave.json\" --kdf none" in cmd
     # il namespace si rilegge dopo la creazione, perché l'esito di api create non vale
-    assert cmd.count("namespace --output-format json") >= 4
+    assert cmd.count("namespace --output-format json") >= 2
 
 
 def test_comando_pc_dà_il_permesso_al_gettone_e_lo_toglie_se_fallisce():
     cmd = pbs_cs.comando_pc("Synology", "acme", "PC-01")
-    assert "generate-token cl-acme@pbs PC-01" in cmd
-    assert "--auth-id 'cl-acme@pbs!PC-01'" in cmd
-    assert "delete-token cl-acme@pbs PC-01" in cmd
+    assert "generate-token acme@pbs PC-01" in cmd
+    assert "--auth-id 'acme@pbs!PC-01'" in cmd
+    assert "delete-token acme@pbs PC-01" in cmd
 
 
 def test_comando_revoca_toglie_permesso_e_gettone_e_ricontrolla():
     cmd = pbs_cs.comando_revoca("Synology", "acme", "PC-01")
-    assert "--delete" in cmd and "delete-token cl-acme@pbs PC-01" in cmd
+    assert "--delete" in cmd and "delete-token acme@pbs PC-01" in cmd
     assert "gettone ancora presente" in cmd
 
 
@@ -81,19 +81,19 @@ def test_errore_del_pbs_non_mostra_righe_strane():
 
 def _imp():
     return pacchetto.impostazioni(codice="acme", nome_cliente="Acme Srl", host_pbs="192.168.16.123",
-                                  impronta_cert="77:e4", tokenid="cl-acme@pbs!PC-01", segreto=SEGRETO,
+                                  impronta_cert="77:e4", tokenid="acme@pbs!PC-01", segreto=SEGRETO,
                                   datastore="Synology")
 
 
 def test_impostazioni_nel_formato_di_salvanza():
     imp = _imp()
-    s = imp["config"]["pbs_servers"]["domarc-acme"]
-    assert imp["bundleVersion"] == 1 and imp["config"]["default_pbs_id"] == "domarc-acme"
+    s = imp["config"]["pbs_servers"]["domarc"]
+    assert imp["bundleVersion"] == 1 and imp["config"]["default_pbs_id"] == "domarc"
     assert s["baseurl"] == "https://192.168.16.123:8007"
-    assert s["namespace"] == "clienti/acme" and s["authid"] == "cl-acme@pbs!PC-01"
+    assert s["namespace"] == "acme" and s["authid"] == "acme@pbs!PC-01"
     assert s["encryption_key_file"] == r"C:\ProgramData\Salvanza\chiavi\chiave-acme.json"
     job = imp["scheduledJobs"][0]
-    assert job["backupId"] == "" and job["pbsServerId"] == "domarc-acme"
+    assert job["backupId"] == "" and job["pbsServerId"] == "domarc"
     assert job["backupDirs"] == ["C:\\Users"] and "*\\Downloads" in job["excludeList"]
 
 
@@ -176,11 +176,11 @@ def test_nuovo_pc_segreto_mai_in_db_né_nei_log(client, db, admin_token, pbs_nod
         assert r.status_code == 200, r.text
         cid = r.json()["id"]
         caplog.set_level(logging.DEBUG)
-        with patch.object(pbs_cs, "crea_pc", AsyncMock(return_value=("cl-acme@pbs!PC-01", SEGRETO, "77:e4"))):
+        with patch.object(pbs_cs, "crea_pc", AsyncMock(return_value=("acme@pbs!PC-01", SEGRETO, "77:e4"))):
             r = client.post(f"/api/client-salvanza/clienti/{cid}/pc", headers=_h(admin_token), json={"nome": "PC-01"})
     assert r.status_code == 200, r.text
     z = zipfile.ZipFile(io.BytesIO(r.content))
-    assert json.loads(z.read("impostazioni.json"))["config"]["pbs_servers"]["domarc-acme"]["secret"] == SEGRETO
+    assert json.loads(z.read("impostazioni.json"))["config"]["pbs_servers"]["domarc"]["secret"] == SEGRETO
     # nel database niente segreto e niente chiave in chiaro
     for riga in db.query(SalvanzaPC).all() + db.query(SalvanzaCliente).all() + db.query(AuditLog).all():
         testo = json.dumps({k: str(v) for k, v in vars(riga).items() if not k.startswith("_")})
@@ -193,8 +193,19 @@ def test_nuovo_pc_segreto_mai_in_db_né_nei_log(client, db, admin_token, pbs_nod
 def test_chiave_che_non_si_decifra_blocca_il_pacchetto(client, db, admin_token, pbs_node):
     from database import SalvanzaCliente
     c = SalvanzaCliente(node_id=pbs_node.id, datastore="Synology", codice="acme", nome="Acme",
-                        namespace="clienti/acme", utente_pbs="cl-acme@pbs", chiave_cifrata="enc:v1:rotto")
+                        namespace="acme", utente_pbs="acme@pbs", chiave_cifrata="enc:v1:rotto")
     db.add(c)
     db.commit()
     r = client.get(f"/api/client-salvanza/clienti/{c.id}/chiave", headers=_h(admin_token))
     assert r.status_code == 500
+
+
+def test_una_sola_configurazione_per_installazione(client, db, admin_token, pbs_node):
+    """Riccardo, 13/12/2026: un'installazione è di un cliente solo, con un PBS."""
+    with patch.object(pbs_cs, "crea_cliente", AsyncMock(return_value=(CHIAVE, "77:e4"))):
+        r1 = client.post("/api/client-salvanza/clienti", headers=_h(admin_token),
+                         json={"node_id": pbs_node.id, "datastore": "Synology", "codice": "pc"})
+        r2 = client.post("/api/client-salvanza/clienti", headers=_h(admin_token),
+                         json={"node_id": pbs_node.id, "datastore": "Synology", "codice": "altro"})
+    assert r1.status_code == 200 and r1.json()["namespace"] == "pc" and r1.json()["utente_pbs"] == "pc@pbs"
+    assert r2.status_code == 409

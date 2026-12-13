@@ -54,7 +54,7 @@ def comando_cliente(ds: str, codice: str, nome: str) -> str:
     ds, codice = nomi.datastore(ds), nomi.codice_cliente(codice)
     ns = nomi.namespace(codice)
     utente = nomi.utente_pbs(codice)
-    commento = f"Client Salvanza del cliente {codice}, creato da DA-PXREPL"
+    commento = "Client Salvanza dei PC, creato da DA-PXREPL"
     percorso = f"/datastore/{ds}/{ns}"
     py_utente = ("import sys,json; d=json.load(sys.stdin); "
                  f"sys.exit(0 if any(x.get('userid')=={utente!r} for x in d) else 1)")
@@ -66,10 +66,8 @@ def comando_cliente(ds: str, codice: str, nome: str) -> str:
     righe = [
         "set -e",
         "T=$(mktemp -d); trap 'rm -rf \"$T\"' EXIT",
-        f"{_controllo_ns(ds, 'clienti')} || {{ proxmox-backup-debug api create /admin/datastore/{_q(ds)}/namespace --name clienti >/dev/null 2>&1 || true; }}",
-        f"{_controllo_ns(ds, 'clienti')} || {{ echo 'namespace clienti non creato' >&2; exit 2; }}",
-        f"{_controllo_ns(ds, ns)} || {{ proxmox-backup-debug api create /admin/datastore/{_q(ds)}/namespace --parent clienti --name {_q(codice)} >/dev/null 2>&1 || true; }}",
-        f"{_controllo_ns(ds, ns)} || {{ echo 'namespace del cliente non creato' >&2; exit 3; }}",
+        f"{_controllo_ns(ds, ns)} || {{ proxmox-backup-debug api create /admin/datastore/{_q(ds)}/namespace --name {_q(codice)} >/dev/null 2>&1 || true; }}",
+        f"{_controllo_ns(ds, ns)} || {{ echo 'namespace non creato' >&2; exit 3; }}",
         f"proxmox-backup-manager user list --output-format json | python3 -c {_q(py_utente)}"
         f" || proxmox-backup-manager user create {_q(utente)} --comment {_q(commento)} >/dev/null",
         f"proxmox-backup-manager acl update {_q(percorso)} {RUOLO} --auth-id {_q(utente)}",

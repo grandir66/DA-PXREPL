@@ -16,10 +16,14 @@ _VERSIONE = re.compile(r"^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$")
 
 
 def codice_cliente(valore) -> str:
-    """Codice del cliente (quello del CRM), minuscolo: diventa namespace e utente PBS."""
+    """Nome del namespace dei PC (di serie `pc`), minuscolo: diventa anche l'utente PBS.
+
+    Un'installazione di DA-PXREPL è di un cliente solo, con un PBS (Riccardo, 13/12/2026):
+    il nome si chiama ancora «codice» nel codice, ma è il namespace dell'installazione.
+    """
     v = (valore or "").strip().lower() if isinstance(valore, str) else ""
     if not _CODICE.match(v):
-        raise HTTPException(status_code=400, detail="Codice cliente non valido: lettere minuscole, cifre e trattino, al massimo 31")
+        raise HTTPException(status_code=400, detail="Namespace non valido: lettere minuscole, cifre e trattino, al massimo 31")
     return v
 
 
@@ -45,11 +49,11 @@ def versione(valore) -> str:
 
 
 def namespace(codice: str) -> str:
-    return f"clienti/{codice}"
+    return codice
 
 
 def utente_pbs(codice: str) -> str:
-    return f"cl-{codice}@pbs"
+    return f"{codice}@pbs"
 
 
 def gettone(codice: str, pc: str) -> str:

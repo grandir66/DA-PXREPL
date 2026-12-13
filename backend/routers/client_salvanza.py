@@ -51,13 +51,13 @@ def _chiave(c: SalvanzaCliente) -> Dict[str, Any]:
     import json  # noqa: PLC0415
     testo = decrypt_secret(c.chiave_cifrata)
     if not testo or is_encrypted(testo):
-        raise HTTPException(status_code=500, detail="La chiave del cliente non si decifra: pacchetto non preparato")
+        raise HTTPException(status_code=500, detail="La chiave di cifratura non si decifra: pacchetto non preparato")
     try:
         chiave = json.loads(testo)
     except ValueError as e:
-        raise HTTPException(status_code=500, detail="La chiave del cliente non si decifra: pacchetto non preparato") from e
+        raise HTTPException(status_code=500, detail="La chiave di cifratura non si decifra: pacchetto non preparato") from e
     if not isinstance(chiave, dict) or not chiave.get("data"):
-        raise HTTPException(status_code=500, detail="La chiave del cliente non si decifra: pacchetto non preparato")
+        raise HTTPException(status_code=500, detail="La chiave di cifratura non si decifra: pacchetto non preparato")
     return chiave
 
 
@@ -167,7 +167,7 @@ class ClienteIn(BaseModel):
     node_id: int
     datastore: str
     codice: str
-    nome: str
+    nome: Optional[str] = None
     cartelle: Optional[List[str]] = None
     orario: Optional[str] = None
     esclusioni: Optional[List[str]] = None
@@ -198,13 +198,11 @@ async def crea_cliente(body: ClienteIn, request: Request, user: User = Depends(r
     nodo = _nodo(db, body.node_id)
     ds = nomi.datastore(body.datastore)
     codice = nomi.codice_cliente(body.codice)
-    nome = (body.nome or "").strip()[:200]
-    if not nome:
-        raise HTTPException(status_code=400, detail="Serve il nome del cliente")
+    nome = (body.nome or "").strip()[:200] or "Backup Domarc"
     cartelle, esclusioni, orario = _elenco_testi(body.cartelle), _elenco_testi(body.esclusioni), _orario(body.orario)
-    if db.query(SalvanzaCliente).filter(SalvanzaCliente.node_id == nodo.id, SalvanzaCliente.datastore == ds,
-                                        SalvanzaCliente.codice == codice).first():
-        raise HTTPException(status_code=409, detail="Questo cliente c'è già su questo datastore")
+    # Un'installazione è di un cliente solo, con un PBS (Riccardo, 13/12/2026): una configurazione.
+    if db.query(SalvanzaCliente).first():
+        raise HTTPException(status_code=409, detail="La configurazione dei client c'è già: un'installazione ne ha una sola")
     try:
         chiave, impronta_cert = await pbs_cs.crea_cliente(nodo, ds, codice, nome)
     except pbs_cs.ErrorePBS as e:

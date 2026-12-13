@@ -36,16 +36,16 @@ def impostazioni(*, codice: str, nome_cliente: str, host_pbs: str, impronta_cert
                  tokenid: str, segreto: str, datastore: str, cartelle: Optional[List[str]] = None,
                  orario: Optional[str] = None, esclusioni: Optional[List[str]] = None) -> Dict[str, Any]:
     codice = nomi.codice_cliente(codice)
-    id_server = f"domarc-{codice}"
+    id_server = "domarc"
     return {
-        "_readme": f"Preparato da DA-PXREPL per il cliente {codice}. Contiene il gettone in chiaro: "
+        "_readme": "Preparato da DA-PXREPL. Contiene il gettone in chiaro: "
                    "installa.cmd lo cancella dopo l'installazione.",
         "bundleVersion": 1,
         "config": {
             "pbs_servers": {
                 id_server: {
                     "id": id_server,
-                    "name": f"Backup Domarc - {nome_cliente}"[:80],
+                    "name": (nome_cliente or "Backup Domarc")[:80],
                     "baseurl": f"https://{host_pbs}:8007",
                     "certfingerprint": impronta_cert,
                     "authid": tokenid,
@@ -58,7 +58,7 @@ def impostazioni(*, codice: str, nome_cliente: str, host_pbs: str, impronta_cert
             "default_pbs_id": id_server,
         },
         "scheduledJobs": [{
-            "id": f"domarc-{codice}-file",
+            "id": "domarc-file",
             "name": "Backup Domarc",
             "backupDirs": list(cartelle or CARTELLE_PREDEFINITE),
             "driveLetters": [],
@@ -119,7 +119,7 @@ def installa_cmd(codice: str, msi: str) -> str:
 
 def leggimi(codice: str, pc: str, versione: str) -> str:
     return "\r\n".join([
-        f"Pacchetto Salvanza {versione} per il PC {pc} del cliente {codice}, preparato da DA-PXREPL.",
+        f"Pacchetto Salvanza {versione} per il PC {pc}, preparato da DA-PXREPL.",
         "",
         "1. Estrai tutto lo zip in una cartella del PC.",
         "2. Tasto destro su installa.cmd, poi Esegui come amministratore.",

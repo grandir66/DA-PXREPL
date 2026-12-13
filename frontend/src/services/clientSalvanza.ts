@@ -47,7 +47,7 @@ export interface NuovoCliente {
   node_id: number
   datastore: string
   codice: string
-  nome: string
+  nome?: string
   cartelle?: string[]
   orario?: string
   esclusioni?: string[]

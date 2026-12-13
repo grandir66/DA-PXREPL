@@ -39,13 +39,13 @@
           <h3>{{ t('clientSalvanza.clienti') }}</h3>
           <span class="cs-muted">{{ t('clientSalvanza.clientiNota') }}</span>
           <span class="cs-spazio" />
-          <button class="btn btn-primary btn-sm" @click="apriNuovoCliente"><Icon name="plus" :size="14" /> {{ t('clientSalvanza.nuovoCliente') }}</button>
+          <button v-if="!carico && !clienti.length" class="btn btn-primary btn-sm" @click="apriNuovoCliente"><Icon name="settings" :size="14" /> {{ t('clientSalvanza.nuovoCliente') }}</button>
         </header>
         <div v-if="!carico && !clienti.length" class="empty-state-cell">{{ t('clientSalvanza.nessunCliente') }}</div>
         <article v-for="c in clienti" :key="c.id" class="cs-cliente">
           <div class="cs-riga">
-            <strong>{{ c.nome }}</strong>
-            <span class="cs-muted">{{ c.codice }} · {{ c.node_name }} / {{ c.datastore }} · {{ c.namespace }}</span>
+            <strong>{{ c.node_name }} / {{ c.datastore }}</strong>
+            <span class="cs-muted">{{ t('clientSalvanza.namespaceUtente', { ns: c.namespace, utente: c.utente_pbs }) }}</span>
             <span class="cs-spazio" />
             <button class="btn btn-secondary btn-sm" @click="scaricaChiave(c)"><Icon name="key" :size="14" /> {{ t('clientSalvanza.scaricaChiave') }}</button>
             <button class="btn btn-primary btn-sm" :disabled="!inst?.pronta || !!occupato" @click="apriNuovoPC(c)"><Icon name="plus" :size="14" /> {{ t('clientSalvanza.nuovoPC') }}</button>
@@ -65,7 +65,7 @@
                 <td>{{ p.ultimo_pacchetto ? dataOra(p.ultimo_pacchetto) : '—' }}</td>
                 <td class="cs-azioni">
                   <button class="btn btn-secondary btn-sm" :disabled="!inst?.pronta || !!occupato" @click="rifai(c, p)">{{ t('clientSalvanza.rifai') }}</button>
-                  <button v-if="p.stato === 'attivo'" class="btn btn-danger btn-sm" :disabled="!!occupato" @click="revoca(c, p)">{{ t('clientSalvanza.revoca') }}</button>
+                  <button v-if="p.stato === 'attivo'" class="btn btn-danger btn-sm" :disabled="!!occupato" @click="revoca(p)">{{ t('clientSalvanza.revoca') }}</button>
                 </td>
               </tr>
               <tr v-if="!c.pc.length"><td colspan="5" class="empty-state-cell">{{ t('clientSalvanza.nessunPC') }}</td></tr>
@@ -92,12 +92,8 @@
       </div>
       <div class="form-group">
         <label>{{ t('clientSalvanza.codice') }}</label>
-        <input v-model="nc.codice" class="form-input" placeholder="acme" />
+        <input v-model="nc.codice" class="form-input cs-stretto" placeholder="pc" />
         <small class="cs-muted">{{ t('clientSalvanza.codiceNota') }}</small>
-      </div>
-      <div class="form-group">
-        <label>{{ t('comune.nome') }}</label>
-        <input v-model="nc.nome" class="form-input" />
       </div>
       <div class="form-group">
         <label>{{ t('clientSalvanza.cartelle') }}</label>
@@ -113,14 +109,14 @@
       </div>
       <template #footer>
         <button class="btn btn-secondary" @click="clienteVisibile = false">{{ t('comune.annulla') }}</button>
-        <button class="btn btn-primary" :disabled="!!occupato || !nc.node_id || !nc.datastore || !nc.codice || !nc.nome" @click="creaCliente">
+        <button class="btn btn-primary" :disabled="!!occupato || !nc.node_id || !nc.datastore || !nc.codice" @click="creaCliente">
           {{ occupato === 'cliente' ? t('clientSalvanza.creoInCorso') : t('clientSalvanza.crea') }}
         </button>
       </template>
     </ModalDialog>
 
     <!-- Nuovo PC -->
-    <ModalDialog v-model:visible="pcVisibile" :title="t('clientSalvanza.nuovoPCdi', { cliente: clientePC?.nome || '' })" width="520px">
+    <ModalDialog v-model:visible="pcVisibile" :title="t('clientSalvanza.nuovoPC')" width="520px">
       <p class="cs-muted">{{ t('clientSalvanza.nuovoPCNota') }}</p>
       <div class="form-group">
         <label>{{ t('clientSalvanza.nomePC') }}</label>
@@ -181,7 +177,7 @@ const versioneNuova = ref('')
 const versioneScelta = ref('')
 
 const clienteVisibile = ref(false)
-const nc = reactive({ node_id: 0, datastore: '', codice: '', nome: '', cartelle: 'C:\\Users', esclusioni: '*\\Downloads, *\\AppData\\Local\\Temp, *.iso', orario: '12:30' })
+const nc = reactive({ node_id: 0, datastore: '', codice: 'pc', nome: '', cartelle: 'C:\\Users', esclusioni: '*\\Downloads, *\\AppData\\Local\\Temp, *.iso', orario: '12:30' })
 const datastoreDelNodo = computed(() => nodi.value.find(n => n.id === nc.node_id)?.datastores || [])
 
 const pcVisibile = ref(false)
@@ -252,11 +248,10 @@ function apriNuovoCliente() {
 async function creaCliente() {
   occupato.value = 'cliente'
   try {
-    await cs.creaCliente({ node_id: nc.node_id, datastore: nc.datastore, codice: nc.codice.trim(), nome: nc.nome.trim(),
+    await cs.creaCliente({ node_id: nc.node_id, datastore: nc.datastore, codice: nc.codice.trim(),
       cartelle: elenco(nc.cartelle), esclusioni: elenco(nc.esclusioni), orario: nc.orario.trim() || undefined })
     toast.success(t('clientSalvanza.clienteCreato'))
     clienteVisibile.value = false
-    nc.codice = ''; nc.nome = ''
     await carica()
   } catch (e) { toast.error(errorMessage(e)) } finally { occupato.value = '' }
 }
@@ -299,8 +294,8 @@ async function rifai(c: ClienteSalvanza, p: PCSalvanza) {
   void c
 }
 
-async function revoca(c: ClienteSalvanza, p: PCSalvanza) {
-  if (!await confirmDangerous(t('clientSalvanza.revocaTitolo', { pc: p.nome, cliente: c.nome }), t('clientSalvanza.revocaMessaggio'))) return
+async function revoca(p: PCSalvanza) {
+  if (!await confirmDangerous(t('clientSalvanza.revocaTitolo', { pc: p.nome }), t('clientSalvanza.revocaMessaggio'))) return
   occupato.value = 'altro'
   try {
     await cs.revoca(p.id)

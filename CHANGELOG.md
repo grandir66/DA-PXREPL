@@ -11,6 +11,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - Prova della strada via PBS, fuori dal prodotto: applicatore che scrive sul disco della replica solo i blocchi cambiati fra due snapshot, a vuoto di serie, e procedura di laboratorio (`scripts/prove/replica-pbs/`).
 
 
+
+## [3.52.0] - 2026-12-13
+
+### Modifiche
+- Client Salvanza: un'installazione di DA-PXREPL è di un cliente solo, con un PBS (Riccardo, 13/12), quindi la scheda «Client» ha una sola configurazione invece di un elenco di clienti: nodo PBS, datastore, namespace (di serie `pc`, senza prefisso `clienti/`), utente `<namespace>@pbs` e una chiave di cifratura; una seconda configurazione è rifiutata. I PC restano come prima: gettone per PC, pacchetto, revoca (`backend/services/client_salvanza/`, `backend/routers/client_salvanza.py`, `frontend/src/components/pbs/PBSClientSalvanza.vue`).
+
 ## [3.51.1] - 2026-12-13
 
 ### Correzioni
