@@ -11,6 +11,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - Prova della strada via PBS, fuori dal prodotto: applicatore che scrive sul disco della replica solo i blocchi cambiati fra due snapshot, a vuoto di serie, e procedura di laboratorio (`scripts/prove/replica-pbs/`).
 
 
+## [3.55.1] - 2026-12-13
+
+### Correzioni
+- Replica via PBS, trovato nella prima prova vera a Domarc: il namespace sul PBS non si creava perché `proxmox-backup-debug` va in panico stampando la tabella (ora chiede l'uscita JSON, anche nella potatura); il secondo giro non trovava il disco montato perché `proxmox-backup-client map` scrive «mapped on /dev/loopN» su stderr, e lo lasciava montato (ora legge le due uscite e smonta sempre); dopo un rollback ZFS si toglie anche lo snapshot (`backend/services/replica_pbs/`).
+
 ## [3.55.0] - 2026-12-13
 
 ### Modifiche

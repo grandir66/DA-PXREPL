@@ -340,6 +340,7 @@ def comando_giro(spec: dict) -> dict:
             r = subprocess.run(["zfs", "rollback", "-r", f"{ds}@{SNAP_ZFS}"], capture_output=True, timeout=300)
             if r.returncode == 0:
                 tornati.append(ds)
+                subprocess.run(["zfs", "destroy", f"{ds}@{SNAP_ZFS}"], capture_output=True, timeout=120)
         if not scritto_non_zfs and len(tornati) == len(zfs_presi):
             subprocess.run(["qm", "unlock", str(vmid)], capture_output=True, timeout=60)
             raise
@@ -365,10 +366,14 @@ def scrivi_blocchi(pbs: PBS, snapshot: str, p: dict, sd: str) -> None:
     cmd = ["proxmox-backup-client", "map", snapshot, archivio]
     if pbs.ns:
         cmd += ["--ns", pbs.ns]
-    out = esegui(cmd, env=env, timeout=300)
+    # «mapped on /dev/loopN» arriva su stderr: si cerca in tutte e due le uscite
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=env)
+    out = (r.stdout or "") + (r.stderr or "")
     m = re.search(r"(/dev/loop\d+)", out)
-    if not m:
-        raise Errore(f"map di {archivio}: dispositivo non trovato nell'output")
+    if r.returncode != 0 or not m:
+        if m:
+            subprocess.run(["proxmox-backup-client", "unmap", m.group(1)], capture_output=True, timeout=120, env=env)
+        raise Errore(f"map di {archivio} uscito {r.returncode}: {out.strip()[:300]}")
     loop = m.group(1)
     nuovo = p["nuovo"]
     try:

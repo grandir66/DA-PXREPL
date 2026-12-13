@@ -107,7 +107,7 @@ async def _ssh_ok(node: Node, cmd: str, cosa: str, timeout: int = 600) -> str:
 
 async def assicura_namespace(pbs: Node, datastore: str) -> None:
     ds = id_storage(datastore)
-    r = await _ssh(pbs, f"proxmox-backup-debug api create /admin/datastore/{ds}/namespace --name {NAMESPACE} 2>&1", 120)
+    r = await _ssh(pbs, f"proxmox-backup-debug api create /admin/datastore/{ds}/namespace --name {NAMESPACE} --output-format json 2>&1", 120)
     if not r.success and "already exists" not in (r.stdout + r.stderr):
         raise ErroreGiro(f"namespace {NAMESPACE} su {pbs.name}: {(r.stdout or r.stderr).strip()[-300:]}")
 
@@ -139,7 +139,7 @@ async def ultimo_snapshot(pve: Node, storage: str, vmid: int) -> Optional[str]:
 async def pota(pbs: Node, datastore: str, vmid: int) -> None:
     ds = id_storage(datastore)
     await _ssh(pbs, f"proxmox-backup-debug api create /admin/datastore/{ds}/prune --backup-type vm "
-                    f"--backup-id {int(vmid)} --ns {NAMESPACE} --keep-last {TIENI} >/dev/null 2>&1", 300)
+                    f"--backup-id {int(vmid)} --ns {NAMESPACE} --keep-last {TIENI} --output-format json >/dev/null 2>&1", 300)
 
 
 # ------------------------------------------------------------------ fasi

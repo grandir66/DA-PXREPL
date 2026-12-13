@@ -87,14 +87,16 @@ def test_scrivi_blocchi_su_file(tmp_path, monkeypatch):
 
     chiamate = []
 
-    def finto_esegui(cmd, env=None, timeout=600):
-        chiamate.append(cmd)
-        return f"Image 'x' mapped on {sorgente}\n".replace(str(sorgente), "/dev/loop7")
+    class R:  # come proxmox-backup-client vero: il dispositivo arriva su stderr
+        returncode, stdout, stderr = 0, "", "Image 'x' mapped on /dev/loop7\n"
 
-    monkeypatch.setattr(ap, "esegui", finto_esegui)
+    def finto_run(cmd, **k):
+        chiamate.append(cmd)
+        return R()
+
     real_open = os.open
     monkeypatch.setattr(ap.os, "open", lambda path, *a: real_open(str(sorgente) if path == "/dev/loop7" else path, *a))
-    monkeypatch.setattr(ap.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(ap.subprocess, "run", finto_run)
     pbs = ap.PBS({"server": "x", "datastore": "d", "username": "u@pbs", "password": "p", "namespace": "dapx-replica"})
     ap.scrivi_blocchi(pbs, "vm/1/2026-12-13T00:00:00Z", p, str(tmp_path))
     assert replica.read_bytes() == bytes(nuovo)
@@ -110,10 +112,12 @@ def test_scrivi_blocchi_ferma_se_impronta_non_torna(tmp_path, monkeypatch):
     replica.write_bytes(dati)
     idx = ap.Indice(_indice(dati))
     p = {"nome": "drive-scsi0.img.fidx", "chiave": "scsi0", "percorso": str(replica), "nuovo": idx, "blocchi": [0]}
-    monkeypatch.setattr(ap, "esegui", lambda *a, **k: "mapped on /dev/loop3")
+    class R:
+        returncode, stdout, stderr = 0, "", "mapped on /dev/loop3"
+
     real_open = os.open
     monkeypatch.setattr(ap.os, "open", lambda path, *a: real_open(str(sorgente) if path == "/dev/loop3" else path, *a))
-    monkeypatch.setattr(ap.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(ap.subprocess, "run", lambda *a, **k: R())
     pbs = ap.PBS({"server": "x", "datastore": "d", "username": "u@pbs", "password": "p"})
     with pytest.raises(ap.Errore, match="impronta"):
         ap.scrivi_blocchi(pbs, "vm/1/2026-12-13T00:00:00Z", p, str(tmp_path))
