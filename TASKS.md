@@ -753,3 +753,8 @@ Riccardo, 13/12: «puoi analizzare nel dettaglio questo progetto e vedere come i
     - [ ] Altri sistemi (Riccardo 13/12, «valuta»): il rilascio 2.1.0 ha Windows 10/11 x64 e Windows 7 x64/x86 (MSI), Linux con interfaccia (deb amd64/arm64, rpm Fedora, Arch), Linux e macOS servizio senza interfaccia (x64/arm64), solo riga di comando per FreeBSD, NetBSD, OpenBSD, Solaris; anche ISO di ripristino completo (BMR). Da verificare prima di proporre: come si applicano le impostazioni sul servizio Linux/macOS.
   - [ ] Prossimi: ripristino di un file in un'altra cartella, «Manage» che prova a togliere lo snapshot (deve essere rifiutato), VM spenta all'ora del backup. Non verificato: che la VM raggiunga 192.168.16.123 sulla porta 8007.
 
+## 2026-12-13 — UUID SMBIOS duplicati a Domarc
+
+- [x] Avviso «2 coppie di VM» (Riccardo: «vanno risolti»). Nessuna delle due era una replica dei job (le repliche 20003 e 20699 hanno già l'uuid derivato): **PX-NAS VM 106 «DA-SNS-rp-veeam»** (creata il 13/12, probabilmente ripristino Veeam di DA-SNS, spenta, **onboot 1**) e **PX-NAS VM 20005 «Stormshield-SS-EVA2-replica»** (vecchia replica della 699, spenta). Snapshot `pre-uuid-20261213` su entrambe, uuid nuovo casuale, il vecchio scritto nella descrizione. DA-SNS (VM 423) non toccata. Verifica: `grep -m1 smbios1` su DA-PX-01 e PX-NAS, 79 VM, nessun doppione.
+- [ ] Da Riccardo: la 106 ha l'avvio automatico acceso — se PX-NAS si riavvia parte una seconda DA-SNS; e la 20005 è un avanzo da togliere? Decide lui.
+
