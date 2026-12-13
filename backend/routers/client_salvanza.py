@@ -4,7 +4,9 @@ Tutto riservato agli amministratori: crea utenti e gettoni sul PBS e consegna se
 Ogni azione lascia una riga nel registro di audit, senza segreti.
 Spec: docs/superpowers/specs/2026-12-13-client-salvanza-design.md.
 """
-from datetime import datetime
+import hashlib
+import secrets
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -12,7 +14,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from database import get_db, Node, User, SalvanzaCliente, SalvanzaPC, PBSDatastoreStato
+from database import get_db, Node, User, SalvanzaCliente, SalvanzaPC, SalvanzaLink, PBSDatastoreStato
 from routers.auth import require_admin, log_audit
 from services.client_salvanza import installer, nomi, pacchetto
 from services.client_salvanza import pbs as pbs_cs
@@ -266,26 +268,43 @@ async def _pacchetto(db: Session, c: SalvanzaCliente, pc_nome: str) -> Response:
         "Cache-Control": "no-store"})
 
 
+DURATA_LINK = timedelta(hours=24)
+
+
+def _impronta_link(codice: str) -> str:
+    return hashlib.sha256(codice.encode()).hexdigest()
+
+
+def _nuovo_link(db: Session, request: Request, p: SalvanzaPC) -> Dict[str, Any]:
+    """Toglie i link vecchi del PC e ne crea uno: vale una volta, per 24 ore."""
+    db.query(SalvanzaLink).filter(SalvanzaLink.pc_id == p.id).delete()
+    codice = secrets.token_urlsafe(12)
+    scade = datetime.utcnow() + DURATA_LINK
+    db.add(SalvanzaLink(pc_id=p.id, impronta=_impronta_link(codice), scade=scade))
+    db.commit()
+    base = str(request.base_url).rstrip("/")
+    return {"link": f"{base}/api/client-salvanza/i/{codice}", "scade": scade.isoformat()}
+
+
 @router.post("/clienti/{cid}/pc")
 async def nuovo_pc(cid: int, body: PCIn, request: Request, user: User = Depends(require_admin),
                    db: Session = Depends(get_db)):
+    """Registra il PC e dà il link di installazione. Il gettone nasce al download."""
     c = _cliente(db, cid)
     nome = nomi.nome_pc(body.nome)
     if body.sistema != "windows":
         raise HTTPException(status_code=400, detail="Per ora si preparano solo PC Windows")
     if db.query(SalvanzaPC).filter(SalvanzaPC.cliente_id == c.id, SalvanzaPC.nome == nome).first():
         raise HTTPException(status_code=409, detail="Questo PC c'è già: usa Rifai pacchetto")
-    try:
-        risposta = await _pacchetto(db, c, nome)
-    except pbs_cs.ErrorePBS as e:
-        _audit(db, request, user, "client_salvanza_pc", "salvanza", c.id, f"PC {nome} del cliente {c.codice}: {e}", "failed")
-        raise HTTPException(status_code=502, detail=str(e)) from e
+    if not installer.msi_pronto(installer.versione_scelta(db) or ""):
+        raise HTTPException(status_code=400, detail="Manca l'installer di Salvanza: scaricalo prima nel riquadro Installer")
     p = SalvanzaPC(cliente_id=c.id, nome=nome, sistema="windows", token_id=nomi.gettone(c.codice, nome),
-                   stato="attivo", creato_da=user.username, ultimo_pacchetto=datetime.utcnow())
+                   stato="in_attesa", creato_da=user.username)
     db.add(p)
     db.commit()
-    _audit(db, request, user, "client_salvanza_pc", "salvanza", c.id, f"PC {nome} del cliente {c.codice}: gettone e pacchetto")
-    return risposta
+    db.refresh(p)
+    _audit(db, request, user, "client_salvanza_pc", "salvanza", c.id, f"PC {nome}: link di installazione creato")
+    return {"pc_id": p.id, **_nuovo_link(db, request, p)}
 
 
 def _pc(db: Session, pid: int) -> SalvanzaPC:
@@ -297,20 +316,57 @@ def _pc(db: Session, pid: int) -> SalvanzaPC:
 
 @router.post("/pc/{pid}/rifai")
 async def rifai_pacchetto(pid: int, request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    """Gettone nuovo e pacchetto nuovo (per un pacchetto perso): il gettone vecchio si toglie."""
+    """Link nuovo (pacchetto perso o link scaduto): il gettone vecchio si toglie subito."""
     p = _pc(db, pid)
     c = _cliente(db, p.cliente_id)
-    nodo = _nodo(db, c.node_id)
+    if p.stato == "attivo":
+        try:
+            await pbs_cs.revoca_pc(_nodo(db, c.node_id), c.datastore, c.codice, p.nome)
+        except pbs_cs.ErrorePBS as e:
+            _audit(db, request, user, "client_salvanza_pc", "salvanza", c.id, f"rifai PC {p.nome}: {e}", "failed")
+            raise HTTPException(status_code=502, detail=str(e)) from e
+    p.stato = "in_attesa"
+    db.commit()
+    _audit(db, request, user, "client_salvanza_pc", "salvanza", c.id, f"PC {p.nome}: gettone tolto, link nuovo")
+    return _nuovo_link(db, request, p)
+
+
+@router.get("/i/{codice}")
+async def scarica_da_link(codice: str, request: Request, db: Session = Depends(get_db)):
+    """Rotta PUBBLICA, senza accesso: il PC scarica il suo pacchetto col link monouso.
+
+    Vale una volta e per 24 ore; un link sbagliato, scaduto o già usato dà 404, sempre uguale.
+    Il link si segna usato prima di creare il gettone, e torna valido se il pacchetto non si fa.
+    """
+    ip = request.client.host if request.client else None
+    rifiuto = HTTPException(status_code=404, detail="Link non valido, scaduto o già usato: chiedine uno nuovo")
+    if not (8 <= len(codice) <= 40):
+        raise rifiuto
+    lk = db.query(SalvanzaLink).filter(SalvanzaLink.impronta == _impronta_link(codice)).first()
+    if not lk or lk.usato or lk.scade < datetime.utcnow():
+        log_audit(db, None, "client_salvanza_link", "salvanza", None, "link rifiutato", ip_address=ip, status="failed")
+        raise rifiuto
+    p = db.query(SalvanzaPC).filter(SalvanzaPC.id == lk.pc_id).first()
+    if not p or p.stato != "in_attesa":
+        raise rifiuto
+    lk.usato = datetime.utcnow()
+    db.commit()
+    c = _cliente(db, p.cliente_id)
     try:
-        await pbs_cs.revoca_pc(nodo, c.datastore, c.codice, p.nome)
         risposta = await _pacchetto(db, c, p.nome)
-    except pbs_cs.ErrorePBS as e:
-        _audit(db, request, user, "client_salvanza_pc", "salvanza", c.id, f"rifai PC {p.nome} del cliente {c.codice}: {e}", "failed")
-        raise HTTPException(status_code=502, detail=str(e)) from e
+    except Exception as e:
+        lk.usato = None
+        db.commit()
+        log_audit(db, None, "client_salvanza_link", "salvanza", c.id, f"PC {p.nome}: pacchetto non fatto",
+                  ip_address=ip, status="failed")
+        if isinstance(e, pbs_cs.ErrorePBS):
+            raise HTTPException(status_code=502, detail=str(e)) from e
+        raise
     p.stato = "attivo"
     p.ultimo_pacchetto = datetime.utcnow()
     db.commit()
-    _audit(db, request, user, "client_salvanza_pc", "salvanza", c.id, f"PC {p.nome} del cliente {c.codice}: gettone rifatto")
+    log_audit(db, None, "client_salvanza_link", "salvanza", c.id, f"PC {p.nome}: pacchetto scaricato dal link",
+              ip_address=ip, status="success")
     return risposta
 
 
@@ -325,6 +381,7 @@ async def revoca(pid: int, request: Request, user: User = Depends(require_admin)
         _audit(db, request, user, "client_salvanza_revoca", "salvanza", c.id, f"PC {p.nome} del cliente {c.codice}: {e}", "failed")
         raise HTTPException(status_code=502, detail=str(e)) from e
     p.stato = "revocato"
+    db.query(SalvanzaLink).filter(SalvanzaLink.pc_id == p.id).delete()
     db.commit()
     _audit(db, request, user, "client_salvanza_revoca", "salvanza", c.id, f"PC {p.nome} del cliente {c.codice}: gettone revocato")
     return {"ok": True}

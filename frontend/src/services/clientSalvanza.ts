@@ -19,7 +19,7 @@ export interface PCSalvanza {
   nome: string
   sistema: string
   token_id: string
-  stato: 'attivo' | 'revocato'
+  stato: 'attivo' | 'revocato' | 'in_attesa'
   creato: string | null
   creato_da: string | null
   ultimo_pacchetto: string | null
@@ -53,6 +53,8 @@ export interface NuovoCliente {
   esclusioni?: string[]
 }
 
+export interface LinkInstallazione { link: string; scade: string }
+
 /** Salva un file arrivato dal backend col nome che il backend propone. */
 export function salvaFile(dati: Blob, intestazione: string | undefined, ripiego: string) {
   const m = /filename="([^"]+)"/.exec(intestazione || '')
@@ -84,7 +86,7 @@ export default {
   creaCliente: (c: NuovoCliente) => apiClient.post<ClienteSalvanza>(`${B}/clienti`, c, { timeout: 180000 }),
   chiave: (id: number) => apiClient.get(`${B}/clienti/${id}/chiave`, { responseType: 'blob' }),
   nuovoPC: (clienteId: number, nome: string) =>
-    apiClient.post(`${B}/clienti/${clienteId}/pc`, { nome, sistema: 'windows' }, { responseType: 'blob', timeout: 300000 }),
-  rifai: (pcId: number) => apiClient.post(`${B}/pc/${pcId}/rifai`, {}, { responseType: 'blob', timeout: 300000 }),
+    apiClient.post<LinkInstallazione>(`${B}/clienti/${clienteId}/pc`, { nome, sistema: 'windows' }),
+  rifai: (pcId: number) => apiClient.post<LinkInstallazione>(`${B}/pc/${pcId}/rifai`, {}, { timeout: 180000 }),
   revoca: (pcId: number) => apiClient.post(`${B}/pc/${pcId}/revoca`, {}, { timeout: 180000 }),
 }

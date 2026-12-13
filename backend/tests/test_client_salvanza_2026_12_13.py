@@ -176,8 +176,16 @@ def test_nuovo_pc_segreto_mai_in_db_né_nei_log(client, db, admin_token, pbs_nod
         assert r.status_code == 200, r.text
         cid = r.json()["id"]
         caplog.set_level(logging.DEBUG)
-        with patch.object(pbs_cs, "crea_pc", AsyncMock(return_value=("acme@pbs!PC-01", SEGRETO, "77:e4"))):
+        crea = AsyncMock(return_value=("acme@pbs!PC-01", SEGRETO, "77:e4"))
+        with patch.object(pbs_cs, "crea_pc", crea):
             r = client.post(f"/api/client-salvanza/clienti/{cid}/pc", headers=_h(admin_token), json={"nome": "PC-01"})
+            assert r.status_code == 200, r.text
+            assert not crea.called  # il gettone nasce al download, non alla creazione del link
+            via = r.json()["link"].split("://", 1)[1].split("/", 1)[1]
+            r = client.get("/" + via)  # senza accesso
+            assert crea.call_count == 1
+            # monouso: la seconda volta niente, e niente gettone nuovo
+            assert client.get("/" + via).status_code == 404 and crea.call_count == 1
     assert r.status_code == 200, r.text
     z = zipfile.ZipFile(io.BytesIO(r.content))
     assert json.loads(z.read("impostazioni.json"))["config"]["pbs_servers"]["domarc"]["secret"] == SEGRETO
@@ -209,3 +217,23 @@ def test_una_sola_configurazione_per_installazione(client, db, admin_token, pbs_
                          json={"node_id": pbs_node.id, "datastore": "Synology", "codice": "altro"})
     assert r1.status_code == 200 and r1.json()["namespace"] == "pc" and r1.json()["utente_pbs"] == "pc@pbs"
     assert r2.status_code == 409
+
+
+def test_link_sbagliato_o_scaduto_rifiutato(client, db, admin_token, pbs_node):
+    """Rotta pubblica: link inventati o scaduti danno 404 e non toccano il PBS."""
+    from database import SalvanzaCliente, SalvanzaPC, SalvanzaLink
+    from routers import client_salvanza as rcs
+    from datetime import datetime, timedelta
+    c = SalvanzaCliente(node_id=pbs_node.id, datastore="Synology", codice="pc", nome="x",
+                        namespace="pc", utente_pbs="pc@pbs", chiave_cifrata="enc:v1:x")
+    db.add(c); db.commit()
+    p = SalvanzaPC(cliente_id=c.id, nome="PC-02", token_id="pc@pbs!PC-02", stato="in_attesa")
+    db.add(p); db.commit()
+    db.add(SalvanzaLink(pc_id=p.id, impronta=rcs._impronta_link("vecchio-codice-123"),
+                        scade=datetime.utcnow() - timedelta(minutes=1)))
+    db.commit()
+    crea = AsyncMock()
+    with patch.object(pbs_cs, "crea_pc", crea):
+        assert client.get("/api/client-salvanza/i/vecchio-codice-123").status_code == 404
+        assert client.get("/api/client-salvanza/i/inventato-a-caso-99").status_code == 404
+    assert not crea.called

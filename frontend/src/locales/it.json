@@ -2288,15 +2288,21 @@
     "creoInCorso": "Creo sul PBS…",
     "clienteCreato": "Configurazione fatta. Scarica la chiave e mettine la copia in domarc.kdbx.",
     "chiaveScaricata": "Chiave scaricata: mettila in domarc.kdbx e cancella il file.",
-    "nuovoPCNota": "Viene creato sul PBS il gettone di questo PC e scaricato uno zip con installer, impostazioni, chiave e installa.cmd. Il gettone non resta in DA-REPL: se lo zip va perso, usa Rifai pacchetto.",
+    "nuovoPCNota": "DA-REPL ti dà un link da aprire sul PC: scarica il pacchetto con installer, impostazioni, chiave e installa.cmd. Il gettone sul PBS nasce solo quando il link viene usato.",
     "nomePC": "Nome del PC",
-    "preparaPacchetto": "Prepara e scarica",
+    "preparaPacchetto": "Crea link",
     "preparoInCorso": "Preparo il pacchetto…",
     "pacchettoPronto": "Pacchetto scaricato: sul PC estrailo e lancia installa.cmd come amministratore.",
     "rifaiTitolo": "Rifare il pacchetto di {pc}?",
-    "rifaiMessaggio": "Il gettone attuale viene tolto dal PBS: il PC smette di fare backup finché non installi il pacchetto nuovo.",
+    "rifaiMessaggio": "Il gettone attuale viene tolto dal PBS e ricevi un link nuovo: il PC smette di fare backup finché non installi il pacchetto nuovo.",
     "revocaTitolo": "Revocare {pc}?",
     "revocaMessaggio": "Il gettone viene tolto dal PBS e questo PC non potrà più fare backup. I backup già fatti restano.",
-    "namespaceUtente": "namespace {ns} · utente {utente}"
+    "namespaceUtente": "namespace {ns} · utente {utente}",
+    "inAttesa": "In attesa di installazione",
+    "linkTitolo": "Link di installazione per {pc}",
+    "linkNota": "Apri questo link dal browser del PC (o inquadra il QR): scarica il pacchetto pronto. Poi estrai lo zip e lancia installa.cmd come amministratore.",
+    "copia": "Copia",
+    "copiato": "Link copiato",
+    "linkScade": "Vale una volta sola, fino a {quando}. Se scade o si perde, usa Rifai pacchetto."
   }
 }

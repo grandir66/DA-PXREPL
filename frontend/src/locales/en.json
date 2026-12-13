@@ -2288,15 +2288,21 @@
     "creoInCorso": "Creating on the PBS…",
     "clienteCreato": "Configuration done. Download the key and keep a copy in domarc.kdbx.",
     "chiaveScaricata": "Key downloaded: put it in domarc.kdbx and delete the file.",
-    "nuovoPCNota": "The token of this PC is created on the PBS and a zip with installer, settings, key and installa.cmd is downloaded. The token is not kept in DA-REPL: if the zip is lost, use Remake package.",
+    "nuovoPCNota": "DA-REPL gives you a link to open on the PC: it downloads the package with installer, settings, key and installa.cmd. The PBS token is created only when the link is used.",
     "nomePC": "PC name",
-    "preparaPacchetto": "Prepare and download",
+    "preparaPacchetto": "Create link",
     "preparoInCorso": "Preparing the package…",
     "pacchettoPronto": "Package downloaded: on the PC extract it and run installa.cmd as administrator.",
     "rifaiTitolo": "Remake the package for {pc}?",
-    "rifaiMessaggio": "The current token is removed from the PBS: the PC stops backing up until you install the new package.",
+    "rifaiMessaggio": "The current token is removed from the PBS and you get a new link: the PC stops backing up until you install the new package.",
     "revocaTitolo": "Revoke {pc}?",
     "revocaMessaggio": "The token is removed from the PBS and this PC can no longer back up. Existing backups stay.",
-    "namespaceUtente": "namespace {ns} · user {utente}"
+    "namespaceUtente": "namespace {ns} · user {utente}",
+    "inAttesa": "Waiting for installation",
+    "linkTitolo": "Installation link for {pc}",
+    "linkNota": "Open this link in the PC's browser (or scan the QR): it downloads the ready package. Then extract the zip and run installa.cmd as administrator.",
+    "copia": "Copy",
+    "copiato": "Link copied",
+    "linkScade": "Valid once, until {quando}. If it expires or is lost, use Remake package."
   }
 }

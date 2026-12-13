@@ -59,13 +59,14 @@
             <tbody>
               <tr v-for="p in c.pc" :key="p.id">
                 <td><strong>{{ p.nome }}</strong></td>
-                <td><StatusPill :label="p.stato === 'attivo' ? t('clientSalvanza.attivo') : t('clientSalvanza.revocato')"
-                                :tone="p.stato === 'attivo' ? 'success' : 'neutral'" :icon="p.stato === 'attivo' ? 'check' : 'x'" :dot="false" /></td>
+                <td><StatusPill :label="p.stato === 'attivo' ? t('clientSalvanza.attivo') : p.stato === 'in_attesa' ? t('clientSalvanza.inAttesa') : t('clientSalvanza.revocato')"
+                                :tone="p.stato === 'attivo' ? 'success' : p.stato === 'in_attesa' ? 'warning' : 'neutral'"
+                                :icon="p.stato === 'attivo' ? 'check' : p.stato === 'in_attesa' ? 'alert-triangle' : 'x'" :dot="false" /></td>
                 <td class="cs-mono">{{ p.token_id }}</td>
                 <td>{{ p.ultimo_pacchetto ? dataOra(p.ultimo_pacchetto) : '—' }}</td>
                 <td class="cs-azioni">
                   <button class="btn btn-secondary btn-sm" :disabled="!inst?.pronta || !!occupato" @click="rifai(c, p)">{{ t('clientSalvanza.rifai') }}</button>
-                  <button v-if="p.stato === 'attivo'" class="btn btn-danger btn-sm" :disabled="!!occupato" @click="revoca(p)">{{ t('clientSalvanza.revoca') }}</button>
+                  <button v-if="p.stato !== 'revocato'" class="btn btn-danger btn-sm" :disabled="!!occupato" @click="revoca(p)">{{ t('clientSalvanza.revoca') }}</button>
                 </td>
               </tr>
               <tr v-if="!c.pc.length"><td colspan="5" class="empty-state-cell">{{ t('clientSalvanza.nessunPC') }}</td></tr>
@@ -130,6 +131,20 @@
       </template>
     </ModalDialog>
 
+    <!-- Link di installazione -->
+    <ModalDialog v-model:visible="linkVisibile" :title="t('clientSalvanza.linkTitolo', { pc: linkPC })" width="560px">
+      <p>{{ t('clientSalvanza.linkNota') }}</p>
+      <div class="cs-link">
+        <input class="form-input" readonly :value="linkUrl" @focus="($event.target as HTMLInputElement).select()" />
+        <button class="btn btn-primary btn-sm" @click="copiaLink">{{ t('clientSalvanza.copia') }}</button>
+      </div>
+      <img v-if="linkQr" :src="linkQr" alt="QR" class="cs-qr" />
+      <p class="cs-muted">{{ t('clientSalvanza.linkScade', { quando: dataOra(linkScade) }) }}</p>
+      <template #footer>
+        <button class="btn btn-secondary" @click="linkVisibile = false">{{ t('comune.chiudi') }}</button>
+      </template>
+    </ModalDialog>
+
     <!-- Caricamento a mano -->
     <ModalDialog v-model:visible="manoVisibile" :title="t('clientSalvanza.caricaAMano')" width="520px">
       <p class="cs-muted">{{ t('clientSalvanza.caricaAManoNota') }}</p>
@@ -160,6 +175,7 @@ import Icon from '../ui/Icon.vue'
 import StatusPill from '../ui/StatusPill.vue'
 import AdminGate from '../ui/AdminGate.vue'
 import ModalDialog from '../ModalDialog.vue'
+import QRCode from 'qrcode'
 import cs, { salvaFile, type ClienteSalvanza, type InstallerStato, type NodoPBS, type PCSalvanza } from '../../services/clientSalvanza'
 import { confirmDangerous } from '../../stores/confirm'
 import { useToast, errorMessage } from '../../stores/toast'
@@ -270,14 +286,31 @@ function apriNuovoPC(c: ClienteSalvanza) {
   pcVisibile.value = true
 }
 
+const linkVisibile = ref(false)
+const linkPC = ref('')
+const linkUrl = ref('')
+const linkScade = ref('')
+const linkQr = ref('')
+
+async function mostraLink(pc: string, l: { link: string; scade: string }) {
+  linkPC.value = pc
+  linkUrl.value = l.link
+  linkScade.value = l.scade
+  linkQr.value = await QRCode.toDataURL(l.link, { margin: 1, width: 200 }).catch(() => '')
+  linkVisibile.value = true
+}
+
+async function copiaLink() {
+  try { await navigator.clipboard.writeText(linkUrl.value); toast.success(t('clientSalvanza.copiato')) } catch { /* il campo resta selezionabile */ }
+}
+
 async function creaPC() {
   if (!clientePC.value) return
   occupato.value = 'pc'
   try {
     const r = await cs.nuovoPC(clientePC.value.id, nomePC.value.trim())
-    salvaFile(r.data, r.headers['content-disposition'], 'salvanza.zip')
-    toast.success(t('clientSalvanza.pacchettoPronto'))
     pcVisibile.value = false
+    await mostraLink(nomePC.value.trim(), r.data)
     await carica()
   } catch (e) { toast.error(await errore(e)) } finally { occupato.value = '' }
 }
@@ -287,8 +320,7 @@ async function rifai(c: ClienteSalvanza, p: PCSalvanza) {
   occupato.value = 'altro'
   try {
     const r = await cs.rifai(p.id)
-    salvaFile(r.data, r.headers['content-disposition'], 'salvanza.zip')
-    toast.success(t('clientSalvanza.pacchettoPronto'))
+    await mostraLink(p.nome, r.data)
     await carica()
   } catch (e) { toast.error(await errore(e)) } finally { occupato.value = '' }
   void c
@@ -321,4 +353,7 @@ onMounted(carica)
 .cs-cliente { border-top: 1px solid var(--color-border); padding-top: var(--space-3); margin-top: var(--space-3); }
 .cs-azioni { white-space: nowrap; text-align: right; }
 .cs-azioni .btn + .btn { margin-left: var(--space-2); }
+.cs-link { display: flex; gap: 8px; margin: 12px 0; }
+.cs-link input { flex: 1; font-family: monospace; }
+.cs-qr { display: block; margin: 8px auto; width: 200px; height: 200px; }
 </style>

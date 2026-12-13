@@ -13,6 +13,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 
 
+
+## [3.53.0] - 2026-12-13
+
+### Aggiunte
+- Client Salvanza: «Nuovo PC» e «Rifai pacchetto» danno un link di installazione (con QR) da aprire nel browser del PC, senza accesso, invece di uno zip da portare a mano (Riccardo, 13/12: «così non devo copiare, incollare… impazzire»). Il link vale una volta e per 24 ore, si salva solo la sua impronta (tabella `salvanza_link`), e il gettone sul PBS nasce solo al download; link sbagliati, scaduti o già usati danno 404 e finiscono nel registro. La gestione resta solo per gli amministratori (`backend/routers/client_salvanza.py`, rotta pubblica `GET /api/client-salvanza/i/{codice}`).
+
 ## [3.52.1] - 2026-12-13
 
 ### Aggiunte

@@ -1146,6 +1146,68 @@ class ReplicaLotto(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class ReplicaPBSJob(Base):
+    """Replica di una VM via PBS, senza ZFS (3.53.0, Riccardo 13/12/2026).
+
+    A ogni giro: backup della VM sorgente nel namespace `dapx-replica` del PBS,
+    poi sulla destinazione si scrivono solo i blocchi da 4 MiB cambiati rispetto
+    al giro prima (confronto degli indici `.fidx`). Il primo giro è un ripristino
+    completo con la mappatura. Una riga per VM: il wizard ne crea una per ogni VM
+    scelta. Disegno: `docs/replica-senza-zfs.md`.
+    """
+    __tablename__ = "replica_pbs_jobs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(200), nullable=False)
+    gruppo = Column(String(120), nullable=True)  # nome comune delle VM create insieme
+    source_node_id = Column(Integer, ForeignKey("nodes.id"), nullable=False)
+    vm_id = Column(Integer, nullable=False)
+    vm_name = Column(String(100), nullable=True)
+    # PBS dove va il backup (namespace fisso NAMESPACE_REPLICA_PBS)
+    pbs_node_id = Column(Integer, ForeignKey("nodes.id"), nullable=False)
+    pbs_datastore = Column(String(100), nullable=True)
+    # Lettura dal PBS di destinazione (facoltativa): pull dal remote configurato là
+    pbs_lettura_node_id = Column(Integer, ForeignKey("nodes.id"), nullable=True)
+    pbs_lettura_datastore = Column(String(100), nullable=True)
+    pbs_lettura_remote = Column(String(100), nullable=True)
+    pbs_lettura_remote_store = Column(String(100), nullable=True)
+    # Destinazione e mappatura
+    dest_node_id = Column(Integer, ForeignKey("nodes.id"), nullable=False)
+    dest_vm_id = Column(Integer, nullable=False)
+    dest_vm_name = Column(String(100), nullable=True)
+    dest_storage = Column(String(100), nullable=False)
+    dischi_storage = Column(JSON, nullable=True)   # {"scsi1": "altro-storage"}
+    reti = Column(JSON, nullable=True)             # {"net0": {"bridge": "vmbr0", "vlan": 20}}
+    rete_staccata = Column(Boolean, default=True)
+    togli_cicustom = Column(Boolean, default=True)
+    togli_hookscript = Column(Boolean, default=True)
+    backup_mode = Column(String(20), default="snapshot")
+    # Pianificazione e notifiche
+    schedule = Column(String(100), nullable=True)
+    schedule_config = Column(JSON, nullable=True)
+    is_active = Column(Boolean, default=True)
+    notify_mode = Column(String(20), default="daily")
+    # Stato
+    current_status = Column(String(20), default="idle")  # idle, running
+    fase = Column(String(60), nullable=True)
+    primo_giro_fatto = Column(Boolean, default=False)
+    replica_coerente = Column(Boolean, default=True)
+    ultimo_snapshot = Column(String(40), nullable=True)   # backup-time dell'ultimo applicato
+    ultimo_backup_at = Column(DateTime, nullable=True)
+    last_run = Column(DateTime, nullable=True)
+    last_status = Column(String(20), nullable=True)
+    last_error = Column(Text, nullable=True)
+    last_duration = Column(Integer, nullable=True)
+    last_blocchi = Column(Integer, nullable=True)
+    last_byte = Column(BigInteger, nullable=True)
+    run_count = Column(Integer, default=0)
+    error_count = Column(Integer, default=0)
+    consecutive_failures = Column(Integer, default=0)
+    created_by = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 # ============== API KEY MODELS ==============
 
 class PBSTask(Base):
@@ -1259,6 +1321,21 @@ class SalvanzaPC(Base):
     creato = Column(DateTime, default=datetime.utcnow)
     creato_da = Column(String(100), nullable=True)
     ultimo_pacchetto = Column(DateTime, nullable=True)
+
+
+class SalvanzaLink(Base):
+    """Link monouso per scaricare il pacchetto di un PC senza accesso (Riccardo, 13/12/2026).
+
+    Si salva solo l'impronta del codice; il gettone sul PBS nasce al momento del download.
+    """
+    __tablename__ = "salvanza_link"
+
+    id = Column(Integer, primary_key=True, index=True)
+    pc_id = Column(Integer, ForeignKey("salvanza_pc.id", ondelete="CASCADE"), nullable=False, index=True)
+    impronta = Column(String(64), nullable=False, unique=True, index=True)
+    scade = Column(DateTime, nullable=False)
+    usato = Column(DateTime, nullable=True)
+    creato = Column(DateTime, default=datetime.utcnow)
 
 
 class APIKey(Base):
