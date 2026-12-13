@@ -49,6 +49,7 @@ FallBCK resta un programma esterno (AGPL, non si copia nel prodotto): un server 
   - [!] DA-SEVEN (VM 404, SQL Server 2017 Standard): l'agente gira come LocalSystem e LocalSystem in SQL **non** è sysadmin, non vede neanche le dimensioni. Serve un permesso dato da un sysadmin di SQL: in attesa di Riccardo. Spazio: E:\ 31 GB liberi, dati veri ~11 GB (DOMARC, DATIA, DOMARC_SHARED; i backup notturni delle 21:00 esistono e restano la catena buona con `copy_only`).
     - 13/12 sera, Riccardo: «Lo do a SYSTEM» (permesso di backup a NT AUTHORITY\SYSTEM invece di un login dedicato). Nel vault non c'è un sysadmin del SQL di produzione (le righe su DA-SEVEN in `da-infra-accessi.md` sono del clone DA-SEVEN-DEV): il GRANT lo deve lanciare un sysadmin.
     - Agente non installato: l'MSI 1.2.1 (impronta GitHub sha256:44594f41…, il file dei checksum non lo elenca) esce con 1603, causa non letta. Il tentativo di leggere il registro dell'MSI è stato bloccato da Defender: `Trojan:Win32/Commando.B!ml` sulla MIA riga PowerShell `-EncodedCommand` (scarica + msiexec), alle 20:40, azione riuscita. È un falso positivo sul mio comando, nessun file estraneo. Prossimo passo: installarlo da console (o con lo zip, senza MSI) e leggere `msiexec /l*v`.
+    - 13/12, Riccardo: «Lo faccio io in console» → lui dà `db_backupoperator` a SYSTEM su DOMARC, DATIA, DOMARC_SHARED e lancia l'MSI; poi io registro l'agente da remoto e creo il job copy_only.
   - [ ] .42: solo con conferma di Riccardo passo per passo.
 - [ ] 5. Ripristino di prova di un database su un'istanza di prova.
 
