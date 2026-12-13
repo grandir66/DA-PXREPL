@@ -271,9 +271,6 @@ def cleanup_old_logs(days_jobs: int = 30, days_audit: int = 90) -> dict:
     return counts
 
 
-if __name__ == "__main__":
-    update_schema()
-
 
 # Colonne che contengono un segreto e che prima del 11/12/2026 si salvavano in
 # chiaro (valutazione di sicurezza: password PBS, token e password dei cluster,
@@ -321,3 +318,7 @@ def cifra_segreti_in_chiaro(conn) -> int:
     if fatti:
         logger.info(f"Cifrati {fatti} segreti che erano in chiaro nel database")
     return fatti
+
+
+if __name__ == "__main__":
+    update_schema()

@@ -5,6 +5,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Correzioni
+- `update_db_schema.py` lanciato da `update.sh` falliva con `NameError: cifra_segreti_in_chiaro` e annullava la migrazione (la rifaceva poi `main.py` all'avvio): il blocco `if __name__` stava prima della funzione, ora è in fondo. Visto aggiornando DTS alla 3.58.0 (`backend/update_db_schema.py`).
+
 ## [3.58.0] - 2026-12-13
 
 ### Aggiunte
