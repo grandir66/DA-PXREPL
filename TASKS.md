@@ -7,6 +7,9 @@ Dal confronto con Asternodis (asternodis.com, commerciale, DR per Proxmox da 99 
 
 - [ ] **Prova di ripristino programmata**: a intervalli la replica si accende su una rete isolata, si verifica che parta, si spegne; per ogni VM il cruscotto mostra età della copia e «ultima prova riuscita il…». Idea di Asternodis.
 - [ ] **Prova in laboratorio di FallBCK** (backup consapevoli dell'applicazione verso PBS: SQL Server, PostgreSQL, MariaDB con ripristino a un momento, Docker, configurazione host Proxmox, Microsoft 365). Dove: sonda 533 o una VM su PX-NAS, con un datastore PBS di prova e token solo `DatastoreBackup`. Da misurare: un backup e un ripristino di un SQL Server e di una casella M365 di prova. Progetto giovane (agosto 2026, 3-4 autori): niente clienti prima della prova.
+- [x] **Disegno della replica senza ZFS** (Riccardo, 13/12: «potresti immaginare come gestire la replica di vm in proxmox senza zfs come fa Asternodis» → «Sì, salva e prepara»): due strade in `docs/replica-senza-zfs.md` (1: via PBS confrontando gli indici `.fidx`; 2: motore proprio sulle dirty bitmap di QEMU).
+- [x] Preparata la prova della strada 1: `scripts/prove/replica-pbs/applica_delta.py` (a vuoto di serie, scrive solo con `--applica` e VM di replica ferma) e la procedura `scripts/prove/replica-pbs/PROVA.md`. Provato solo su dischi finti sul Mac.
+- [ ] Eseguire la prova in laboratorio: scegliere nodo DR non ZFS, VM di prova e PBS con datastore di prova (passi in `PROVA.md`); primo controllo il formato vero del `.fidx`.
 
 ## 2026-12-11 — Registro degli accessi (poi blocco automatico)
 
