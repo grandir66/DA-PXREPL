@@ -11,6 +11,14 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - Prova della strada via PBS, fuori dal prodotto: applicatore che scrive sul disco della replica solo i blocchi cambiati fra due snapshot, a vuoto di serie, e procedura di laboratorio (`scripts/prove/replica-pbs/`).
 
 
+## [3.56.0] - 2026-12-13
+
+### Aggiunte
+- FallBCK, backup delle applicazioni verso PBS (**alpha**, spenta di serie): scheda «Applicazioni (alpha)» in Backup PBS con agenti, job, corse ed esiti, «Esegui ora», nuovo job (SQL Server, PostgreSQL, MySQL, host Docker), gettone d'uso singolo per registrare un agente e dettaglio della corsa con i comandi di ripristino. FallBCK resta un programma esterno (AGPL) comandato dalla sua API: il prodotto non ne copia codice (`backend/services/fallbck.py`, `backend/routers/fallbck.py`, `frontend/src/components/pbs/PBSFallbck.vue`).
+- Job SQL Server creati dal prodotto sempre `copy_only`, così i piani di manutenzione già presenti sul server restano la catena di backup buona.
+- Avvisi sulle corse di FallBCK non riuscite, una volta per corsa, sui canali di notifica del prodotto; all'accensione lo storico si segna senza avvisare (`services/scheduler.py`, `_check_fallbck`).
+- Impostazioni: indirizzo dell'API, indirizzo per gli agenti (proxy TLS), chiave API cifrata nel database e mai restituita, certificato della CA del proxy scaricabile per gli agenti (`GET /api/fallbck/ca`).
+
 ## [3.55.1] - 2026-12-13
 
 ### Correzioni
