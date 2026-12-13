@@ -8,7 +8,8 @@ Trappole viste sul PBS-DA il 13/12/2026:
 - `proxmox-backup-debug api create …/namespace` crea il namespace e poi esce con 101 nel
   mostrare la risposta: l'esito non vale, si rilegge sempre l'elenco dei namespace;
 - su PBS un gettone ha permessi suoi: il ruolo va dato al gettone oltre che all'utente;
-- `proxmox-backup-manager` non ha comandi per i namespace.
+- `proxmox-backup-manager` non ha comandi per i namespace;
+- `user generate-token` non accetta `--output-format` e stampa «Result: {…}» su più righe.
 
 Lo stdout di questi comandi può contenere il segreto di un gettone o la chiave di un cliente:
 non si scrive mai nei log.
@@ -89,7 +90,7 @@ def comando_pc(ds: str, codice: str, pc: str) -> str:
     gettone = nomi.gettone(codice, pc)
     percorso = f"/datastore/{ds}/{nomi.namespace(codice)}"
     py_fine = (
-        "import sys,json,re; g=json.load(open(sys.argv[1])); "
+        "import sys,json,re; t=open(sys.argv[1]).read(); g=json.loads(t[t.index('{'):]); "
         "c=open(sys.argv[2]).read(); m=re.search(r'Fingerprint \\(sha256\\):\\s*(\\S+)', c); "
         f"print({_FINE!r}+json.dumps({{'tokenid':g.get('tokenid'),'value':g.get('value'),"
         "'impronta_cert':m.group(1) if m else None}))"
@@ -97,7 +98,7 @@ def comando_pc(ds: str, codice: str, pc: str) -> str:
     righe = [
         "set -e",
         "T=$(mktemp -d); trap 'rm -rf \"$T\"' EXIT",
-        f"proxmox-backup-manager user generate-token {_q(utente)} {_q(pc)} --output-format json > \"$T/g.json\"",
+        f"proxmox-backup-manager user generate-token {_q(utente)} {_q(pc)} > \"$T/g.json\"",
         f"proxmox-backup-manager acl update {_q(percorso)} {RUOLO} --auth-id {_q(gettone)}"
         f" || {{ proxmox-backup-manager user delete-token {_q(utente)} {_q(pc)} >/dev/null 2>&1; echo 'permesso del gettone non dato' >&2; exit 4; }}",
         "proxmox-backup-manager cert info > \"$T/cert.txt\"",

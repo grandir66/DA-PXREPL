@@ -10,6 +10,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - Applicatore di prova: comando `verifica-disco`, che rilegge tutto il disco della replica e lo confronta con l'indice del backup; la prova in laboratorio (DA-PX-04 → PX-NAS) ha dato una replica identica allo snapshot nuovo (`scripts/prove/replica-pbs/PROVA.md`).
 - Prova della strada via PBS, fuori dal prodotto: applicatore che scrive sul disco della replica solo i blocchi cambiati fra due snapshot, a vuoto di serie, e procedura di laboratorio (`scripts/prove/replica-pbs/`).
 
+
+## [3.51.1] - 2026-12-13
+
+### Correzioni
+- «Nuovo PC» dei client Salvanza non creava il gettone: sul PBS `proxmox-backup-manager user generate-token` non accetta `--output-format` e stampa «Result: {…}» su più righe; ora si legge così (`backend/services/client_salvanza/pbs.py`). Visto alla prima prova a Domarc, provato sul PBS-DA con un PC di sonda: gettone, permesso e revoca.
+
 ## [3.51.0] - 2026-12-13
 
 ### Aggiunte
