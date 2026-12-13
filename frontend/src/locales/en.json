@@ -1449,8 +1449,7 @@
     "avviato": "Backup started",
     "erroreAvvio": "Could not start",
     "vsNota": "Here you manage backups to PBS (retention, schedule, alerts). To replicate VMs to another node when there is no ZFS, use {link}.",
-    "nFalliti": "{n} jobs whose last run failed",
-    "tClient": "Clients"
+    "nFalliti": "{n} jobs whose last run failed"
   },
   "pbsInv": {
     "titolo": "PBS inventory",
@@ -2304,7 +2303,8 @@
     "linkNota": "Open this link in the PC's browser (or scan the QR): it downloads the ready package. Then extract the zip and run installa.cmd as administrator.",
     "copia": "Copy",
     "copiato": "Link copied",
-    "linkScade": "Valid once, until {quando}. If it expires or is lost, use Remake package."
+    "linkScade": "Valid once, until {quando}. If it expires or is lost, use Remake package.",
+    "sottotitolo": "Salvanza clients: installer, tokens and installation links for PCs"
   },
   "replicaPbs": {
     "sottotitolo": "Copy VMs to another node through PBS, without ZFS: each run writes only the changed blocks",

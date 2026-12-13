@@ -1449,8 +1449,7 @@
     "avviato": "Backup avviato",
     "erroreAvvio": "Errore nell'avvio",
     "vsNota": "Qui gestisci i backup su PBS (conservazione, pianificazione, avvisi). Per replicare le VM verso un altro nodo quando non c'è ZFS usa {link}.",
-    "nFalliti": "{n} job con l'ultima esecuzione fallita",
-    "tClient": "Client"
+    "nFalliti": "{n} job con l'ultima esecuzione fallita"
   },
   "pbsInv": {
     "titolo": "Inventario PBS",
@@ -2304,7 +2303,8 @@
     "linkNota": "Apri questo link dal browser del PC (o inquadra il QR): scarica il pacchetto pronto. Poi estrai lo zip e lancia installa.cmd come amministratore.",
     "copia": "Copia",
     "copiato": "Link copiato",
-    "linkScade": "Vale una volta sola, fino a {quando}. Se scade o si perde, usa Rifai pacchetto."
+    "linkScade": "Vale una volta sola, fino a {quando}. Se scade o si perde, usa Rifai pacchetto.",
+    "sottotitolo": "Client Salvanza: installer, gettoni e link di installazione dei PC"
   },
   "replicaPbs": {
     "sottotitolo": "Copia di VM su un altro nodo passando dal PBS, senza ZFS: ogni giro scrive solo i blocchi cambiati",

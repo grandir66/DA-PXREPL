@@ -10,6 +10,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - Applicatore di prova: comando `verifica-disco`, che rilegge tutto il disco della replica e lo confronta con l'indice del backup; la prova in laboratorio (DA-PX-04 → PX-NAS) ha dato una replica identica allo snapshot nuovo (`scripts/prove/replica-pbs/PROVA.md`).
 - Prova della strada via PBS, fuori dal prodotto: applicatore che scrive sul disco della replica solo i blocchi cambiati fra due snapshot, a vuoto di serie, e procedura di laboratorio (`scripts/prove/replica-pbs/`).
 
+
+## [3.55.0] - 2026-12-13
+
+### Modifiche
+- «Backup dei PC» è una pagina a sé (`/backup-pc`, `frontend/src/views/BackupPC.vue`) e non più una scheda di Backup PBS (Riccardo, 13/12: «senza riferimenti al resto di PBS»).
+
 ## [3.54.0] - 2026-12-13
 
 ### Aggiunte

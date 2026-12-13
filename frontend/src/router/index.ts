@@ -76,6 +76,11 @@ const router = createRouter({
                 { path: 'backup-jobs', redirect: { name: 'pbs-backup', query: { tab: 'jobs' } } },
                 { path: 'recovery-jobs', redirect: { name: 'replication' } },
                 {
+                    path: 'backup-pc',
+                    name: 'backup-pc',
+                    component: () => import('../views/BackupPC.vue')
+                },
+                {
                     path: 'pbs-backup',
                     name: 'pbs-backup',
                     component: () => import('../views/PBSBackup.vue')
