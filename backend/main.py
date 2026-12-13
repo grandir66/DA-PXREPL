@@ -24,6 +24,7 @@ from routers import replica_lotti
 from routers import replica_pbs
 from routers import pbs_stato
 from routers import client_salvanza
+from routers import fallbck as fallbck_router
 from routers import vm_snapshot_jobs
 from routers import schedule as schedule_router
 from services.scheduler import scheduler_service
@@ -217,6 +218,7 @@ if dapx_mode == "full":
     app.include_router(recovery_jobs.router, prefix="/api/recovery-jobs", tags=["Recovery Jobs (PBS)"])
     app.include_router(pbs_stato.router, prefix="/api/pbs", tags=["Stato PBS"])
     app.include_router(client_salvanza.router, prefix="/api/client-salvanza", tags=["Client Salvanza"])
+    app.include_router(fallbck_router.router, prefix="/api/fallbck", tags=["FallBCK (alpha)"])
     app.include_router(vms.router, prefix="/api/vms", tags=["VMs"])
     app.include_router(host_backup.router, prefix="/api/host-backup", tags=["Host Config Backup"])
     app.include_router(migration_jobs.router, prefix="/api/migration-jobs", tags=["Migration Jobs"])

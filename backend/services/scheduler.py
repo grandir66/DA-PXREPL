@@ -351,6 +351,7 @@ class SchedulerService:
         ("host_info", "_check_host_info_updates", 600),
         ("cache_vm", "_refresh_vm_cache", 600),
         ("pbs_raccolta", "_check_pbs_raccolta", 600),
+        ("fallbck", "_check_fallbck", 120),
         ("pulizia_log", "_daily_log_cleanup", 300),
         ("job_bloccati", "_reconcile_stuck_sync_jobs", 300),
     )
@@ -854,6 +855,25 @@ class SchedulerService:
             await pbs_raccolta.raccogli_tutti(db)
         except Exception as e:
             logger.error(f"Errore nella raccolta dai PBS: {e}")
+        finally:
+            db.close()
+
+    async def _check_fallbck(self):
+        """Avvisi sulle corse di FallBCK non riuscite, un giro ogni quarto d'ora (alpha, 3.56.0)."""
+        from services import fallbck  # noqa: PLC0415
+
+        now = datetime.utcnow()
+        ultimo = getattr(self, "_last_fallbck", None)
+        if ultimo and (now - ultimo).total_seconds() < fallbck.INTERVALLO_S:
+            return
+        db = SessionLocal()
+        try:
+            if not fallbck.accesa(db):
+                return
+            self._last_fallbck = now
+            await fallbck.controlla_e_avvisa(db, now)
+        except Exception as e:
+            logger.error(f"Errore nel controllo delle corse di FallBCK: {e}")
         finally:
             db.close()
 

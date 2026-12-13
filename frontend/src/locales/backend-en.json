@@ -231,5 +231,13 @@
   "Verifica scaduta: rifai il login": "Verification expired: sign in again",
   "Versione non valida: serve la forma 2.1.0": "Invalid version: use the form 2.1.0",
   "Webhook non abilitato": "Webhook not enabled",
-  "attesa_avvio_s deve stare tra 30 e 1800 secondi": "attesa_avvio_s must be between 30 and 1800 seconds"
+  "attesa_avvio_s deve stare tra 30 e 1800 secondi": "attesa_avvio_s must be between 30 and 1800 seconds",
+  "Certificato della CA non trovato sul server": "CA certificate not found on the server",
+  "Dai un nome all'agente": "Give the agent a name",
+  "FallBCK è spenta: la accende un amministratore": "FallBCK is off: an administrator turns it on",
+  "Identificativo non valido": "Invalid identifier",
+  "Manca il nome del job": "The job name is missing",
+  "Tipo di job non previsto": "Unsupported job type",
+  "Scegli agente e destinazione PBS": "Choose an agent and a PBS destination",
+  "Motore di database non previsto": "Unsupported database engine"
 }
