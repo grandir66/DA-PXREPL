@@ -104,3 +104,29 @@ Dischi finti nello scratchpad, indici costruiti con lo stesso formato supposto, 
 replica; con `--applica` senza `qm` rifiuta; con un `qm` finto che dice «stopped» scrive e la replica
 diventa uguale allo snapshot nuovo (`cmp`); un indice tronco viene rifiutato. **Non provato con un
 `.fidx` vero**: è il passo 4 di sopra.
+
+## Prova in laboratorio (13/12/2026, Riccardo: «puoi provare una qualunque vm del cluster domarc 40.1,2,3,4 vs il nodo 99.1»)
+
+- **Sorgente**: VM 113 DA-COLLECTOR-PX04 (DA-PX-04), due backup giornalieri già presenti su PBS-BACK
+  (192.168.16.123, datastore Synology, non cifrati): 07/12 18:02 e 08/12 18:02. Nessun backup nuovo, la VM
+  vera non è stata toccata.
+- **Destinazione**: PX-NAS (192.168.99.1), che raggiunge PBS-BACK sulla 8007. Storage di prova `prova-replica`
+  di tipo **directory** con dischi raw (su un dataset ZFS-LARGE, ma per Proxmox è una directory: è il caso
+  NFS/directory, non LVM-thin). Storage PBS di prova `PBS-PROVA` verso lo stesso PBS-BACK. Il PBS di
+  destinazione (VM 201 RG-PBS4) **non è stato usato**: niente sync job.
+- **Esiti**:
+  - formato del `.fidx` confermato: 69.632 byte = 4096 + 2048 impronte, 2048 blocchi da 4 MiB per 8 GiB;
+  - `qmrestore` del backup vecchio: 39 s (230 MB/s); `verifica-disco` contro l'indice vecchio: 0 blocchi
+    diversi su 2048 (11,2 s). Quindi l'impronta è proprio lo SHA-256 del blocco in chiaro;
+  - un giorno di modifiche = **23 blocchi, 92 MiB**. A vuoto con verifica 1,3 s (lettura dallo snapshot
+    montato con `map`, 68 MiB/s); scrittura vera 0,2 s;
+  - `verifica-disco` contro l'indice nuovo: **0 blocchi diversi**: la replica è identica allo snapshot nuovo;
+  - accesa con la scheda scollegata (`link_down=1`): il guest agent risponde dopo 80 s, filesystem `/` montato.
+- **Trovato**: la prima accensione è fallita perché la configurazione ripristinata richiama cose che esistono
+  solo nel sito d'origine: lo snippet `cicustom` e lo `hookscript` in `local:snippets/`, e il bridge
+  `vmbr_int`. Serve un passo di **mappatura** (bridge, VLAN, snippet, hookscript) prima del primo avvio: è la
+  «mappatura delle reti» del disegno, e va fatta per ogni VM.
+- **Non provato**: sync verso il PBS di destinazione; RPO con backup ogni 10-15 minuti; LVM-thin come
+  destinazione (sul PX-NAS `local-lvm` ha 11 GB liberi, troppo pochi); dischi cifrati; LXC; VM con più dischi.
+- **Pulizia fatta**: VM 9113, storage `PBS-PROVA` e `prova-replica`, dataset `ZFS-LARGE/prova-replica`,
+  cartella `/root/prova-replica` e copia della password del PBS (con `shred`) tolti dal PX-NAS.

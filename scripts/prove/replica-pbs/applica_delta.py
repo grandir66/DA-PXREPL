@@ -10,6 +10,9 @@ cambiati, leggendoli dallo snapshot nuovo montato con `proxmox-backup-client map
         di serie A VUOTO: elenca cosa scriverebbe. Scrive solo con --applica, e solo se `qm status`
         dice che la VM di replica è ferma. --verifica controlla che lo SHA-256 di ogni blocco letto
         sia l'impronta dell'indice (vale per i backup NON cifrati) e si ferma al primo che non torna.
+    verifica-disco NUOVO.fidx --disco /dev/... 
+        rilegge TUTTO il disco della replica e confronta lo SHA-256 di ogni blocco con l'indice: se torna,
+        la replica è identica allo snapshot (backup non cifrati). Sola lettura.
 
 Formato del .fidx (dalla documentazione del sorgente di PBS, da confermare col primo file vero):
 intestazione di 4096 byte (magic 8, uuid 16, ctime 8, csum 32, size u64 LE, chunk_size u64 LE, riservati),
@@ -76,6 +79,26 @@ def dimensione(fd: int) -> int:
     return os.lseek(fd, 0, os.SEEK_END)
 
 
+def verifica_disco(indice: Indice, disco: str) -> int:
+    fd = os.open(disco, os.O_RDONLY)
+    try:
+        if dimensione(fd) < indice.size:
+            print(f"disco più piccolo dell'indice ({dimensione(fd)} < {indice.size})", file=sys.stderr)
+            return 2
+        inizio, diversi = time.monotonic(), []
+        for i in range(indice.n):
+            off = i * indice.chunk
+            blocco = os.pread(fd, min(indice.chunk, indice.size - off), off)
+            if hashlib.sha256(blocco).digest() != indice.impronte[i]:
+                diversi.append(i)
+        durata = time.monotonic() - inizio
+    finally:
+        os.close(fd)
+    print(f"verifica del disco: {indice.n} blocchi letti in {durata:.1f} s, diversi dall'indice: {len(diversi)}"
+          + (f" (primi: {diversi[:10]})" if diversi else ""))
+    return 0 if not diversi else 3
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -90,7 +113,13 @@ def main() -> int:
     a.add_argument("--vmid", required=True, help="VM di replica: deve essere ferma")
     a.add_argument("--applica", action="store_true", help="scrive davvero (senza: a vuoto)")
     a.add_argument("--verifica", action="store_true", help="SHA-256 del blocco = impronta (backup non cifrati)")
+    v = sub.add_parser("verifica-disco")
+    v.add_argument("nuovo")
+    v.add_argument("--disco", required=True)
     arg = p.parse_args()
+
+    if arg.cmd == "verifica-disco":
+        return verifica_disco(Indice(arg.nuovo), arg.disco)
 
     vecchio, nuovo = Indice(arg.vecchio), Indice(arg.nuovo)
     elenco = cambiati(vecchio, nuovo)

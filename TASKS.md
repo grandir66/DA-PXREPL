@@ -9,7 +9,10 @@ Dal confronto con Asternodis (asternodis.com, commerciale, DR per Proxmox da 99 
 - [ ] **Prova in laboratorio di FallBCK** (backup consapevoli dell'applicazione verso PBS: SQL Server, PostgreSQL, MariaDB con ripristino a un momento, Docker, configurazione host Proxmox, Microsoft 365). Dove: sonda 533 o una VM su PX-NAS, con un datastore PBS di prova e token solo `DatastoreBackup`. Da misurare: un backup e un ripristino di un SQL Server e di una casella M365 di prova. Progetto giovane (agosto 2026, 3-4 autori): niente clienti prima della prova.
 - [x] **Disegno della replica senza ZFS** (Riccardo, 13/12: «potresti immaginare come gestire la replica di vm in proxmox senza zfs come fa Asternodis» → «Sì, salva e prepara»): due strade in `docs/replica-senza-zfs.md` (1: via PBS confrontando gli indici `.fidx`; 2: motore proprio sulle dirty bitmap di QEMU).
 - [x] Preparata la prova della strada 1: `scripts/prove/replica-pbs/applica_delta.py` (a vuoto di serie, scrive solo con `--applica` e VM di replica ferma) e la procedura `scripts/prove/replica-pbs/PROVA.md`. Provato solo su dischi finti sul Mac.
-- [ ] Eseguire la prova in laboratorio: scegliere nodo DR non ZFS, VM di prova e PBS con datastore di prova (passi in `PROVA.md`); primo controllo il formato vero del `.fidx`.
+- [x] Prova in laboratorio (Riccardo, 13/12: «puoi provare una qualunque vm del cluster domarc 40.1,2,3,4 vs il nodo 99.1»): VM 113 DA-COLLECTOR-PX04, backup del 07/12 e 08/12 da PBS-BACK, replica su PX-NAS in uno storage directory. 23 blocchi (92 MiB) applicati, `verifica-disco` 0 diversi su 2048, accesa senza rete. Pulizia fatta. Esiti in `scripts/prove/replica-pbs/PROVA.md`.
+- [ ] Mappatura prima del primo avvio (bridge, VLAN, snippet `cicustom`, `hookscript`): senza, la replica di 113 non partiva.
+- [ ] Non provato: sync verso il PBS di destinazione (VM 201 RG-PBS4 sul PX-NAS), RPO con backup ogni 10-15 minuti, LVM-thin come destinazione, backup cifrati, LXC, VM con più dischi.
+- [ ] Decidere con Riccardo se portarla nel prodotto come nuova tipologia di job.
 
 ## 2026-12-11 — Registro degli accessi (poi blocco automatico)
 

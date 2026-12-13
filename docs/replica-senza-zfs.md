@@ -1,8 +1,9 @@
 # Replica di VM senza ZFS — disegno
 
 > 13/12/2026, Riccardo: «potresti immaginare come gestire la replica di vm in proxmox senza zfs come fa
-> Asternodis» → «Sì, salva e prepara». **Stato: disegno, nulla provato.** La prova della strada 1 è
-> preparata in [`scripts/prove/replica-pbs/`](../scripts/prove/replica-pbs/PROVA.md).
+> Asternodis» → «Sì, salva e prepara». **Stato (13/12): il cuore della strada 1 è provato in laboratorio**
+> (DA-PX-04 → PX-NAS, replica identica allo snapshot nuovo, accesa senza rete); dettaglio ed elenco di cosa
+> non è provato in [`scripts/prove/replica-pbs/PROVA.md`](../scripts/prove/replica-pbs/PROVA.md).
 
 ## Perché
 
@@ -29,6 +30,9 @@ usa la stessa informazione di QEMU).
 4. **Punti nel tempo**: gli snapshot di PBS, con la sua rotazione. Tornare indietro = applicare lo
    snapshot vecchio (stesso confronto, in senso inverso).
 5. **Prova di ripristino**: clone della replica acceso su rete isolata (voce già in `TASKS.md`).
+
+6. **Mappatura prima del primo avvio** (trovato nella prova): la configurazione ripristinata richiama bridge,
+   VLAN, snippet `cicustom` e `hookscript` del sito d'origine, e la VM non parte finché non si rimappano.
 
 Pro: DA-PXREPL legge già PBS (3.30.0); dedup, cifratura e verifica le fa PBS; il nostro codice è
 l'applicatore più il cruscotto.
