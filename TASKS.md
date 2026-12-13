@@ -3,12 +3,16 @@
 
 ## 2026-12-13 — FallBCK nel DA-PXREPL (Riccardo: «abilitiamo la funzione e la usiamo per domarc, per il da-repl di domarc; la mettiamo come versione alpha per gli altri»)
 
-FallBCK resta un programma esterno (AGPL, non si copia nel prodotto): un server FallBCK a Domarc, il DA-PXREPL lo legge e lo comanda via API con una chiave. Funzione «alpha»: spenta di serie, accesa solo a Domarc. Risposte di Riccardo (13/12): si salvano SQL di DA-SEVEN, host Docker e Postgres delle .41/.42; server FallBCK nell'LXC 332 del DA-PXREPL; interfaccia «vedere e comandare»; agente Windows su DA-SEVEN lo installo io da remoto. La replica via PBS la sviluppa Riccardo in un'altra sessione: qui non si tocca. Piano (livello leggero), in attesa del via:
-- [ ] 1. Server FallBCK 1.2.1 nell'LXC 332 (snapshot prima), Postgres locale, porta per gli agenti in LAN, nessuna interfaccia propria: lo comanda il DA-PXREPL con una chiave API cifrata.
-- [ ] 2. PBS-DA: namespace `fallbck`, utente e token solo `DatastoreBackup`.
-- [ ] 3. DA-PXREPL 3.53.0: scheda «Backup applicazioni (alpha)» in Backup PBS (agenti, job, corse ed esiti, «Esegui ora», nuovo job SQL Server/Docker/Postgres, gettone per registrare un agente), avvisi sulle corse non riuscite; spenta di serie, accesa a Domarc. Rilascio da `main`.
-- [ ] 4. Agenti: DA-SEVEN (MSI 28 MB, backup `copy_only`, controllo dello spazio prima), host Docker di Domarc, .41; la .42 solo con conferma di Riccardo passo per passo.
-- [ ] 5. Prima corsa di ogni job e un ripristino di prova di un database su un'istanza di prova.
+FallBCK resta un programma esterno (AGPL, non si copia nel prodotto): un server FallBCK a Domarc, il DA-PXREPL lo legge e lo comanda via API con una chiave. Funzione «alpha»: spenta di serie, accesa solo a Domarc. Risposte di Riccardo (13/12): si salvano SQL di DA-SEVEN, host Docker e Postgres delle .41/.42; server FallBCK nell'LXC 332 del DA-PXREPL; interfaccia «vedere e comandare»; agente Windows su DA-SEVEN lo installo io da remoto. La replica via PBS la sviluppa Riccardo in un'altra sessione: qui non si tocca. Piano (livello leggero), via di Riccardo il 13/12 («Sì, parti»):
+- [x] 1. Server FallBCK 1.2.1 nell'LXC 332 (snapshot `pre-fallbck-20261213`). Ascolta solo su 127.0.0.1:8080 in modalità `--dev` (in produzione FallBCK pretende OIDC; Riccardo: «Solo locale + agenti»): l'amministrazione la fa solo il DA-PXREPL dalla stessa macchina. Caddy su `https://192.168.4.199:8443` (CA interna) apre agli agenti solo le loro rotte; provato: amministrazione → 403, rotte agente → 401 senza credenziali, gRPC non arriva all'amministrazione. **Da rivedere prima di darlo ad altri**: OIDC vero o chiave API obbligatoria.
+- [x] 2. PBS-DA (192.168.16.123): namespace `fallbck` sul datastore Synology, `fallbck@pbs!domarc` solo `DatastoreBackup` su `/datastore/Synology/fallbck`; controllo del token dal server FallBCK «ok».
+- [x] 3. DA-PXREPL **3.56.0** (rilasciata 13/12, tag e GitHub Release): scheda «Applicazioni (alpha)» in Backup PBS. LXC 332 aggiornato (snapshot `pre-pxrepl-3560-20261213`), FallBCK acceso e raggiungibile da lì. Prove: 9 test backend, lint e build verdi.
+- [~] 4. Agenti:
+  - [x] .41 (`da-sns-dev`, VM 422, snapshot `pre-fallbck-agente-20261213`): disco portato da 50 a 60 GB (il backup chiedeva 6 GB liberi, ce n'erano 1,8). Job «Postgres .41» ogni notte alle 1:30; prima corsa ok, 4,6 GB in 97 s (tutti i database + ruoli).
+  - [x] DA-WAZUH (VM 444, snapshot `pre-fallbck-agente-20261213`): unico host Docker di Domarc trovato coi container accesi (cercati su DA-PX-01..04 via guest agent). Job «Docker DA-WAZUH» ogni notte alle 2:00; prima corsa ok.
+  - [!] DA-SEVEN (VM 404, SQL Server 2017 Standard): l'agente gira come LocalSystem e LocalSystem in SQL **non** è sysadmin, non vede neanche le dimensioni. Serve un permesso dato da un sysadmin di SQL: in attesa di Riccardo. Spazio: E:\ 31 GB liberi, dati veri ~11 GB (DOMARC, DATIA, DOMARC_SHARED; i backup notturni delle 21:00 esistono e restano la catena buona con `copy_only`).
+  - [ ] .42: solo con conferma di Riccardo passo per passo.
+- [ ] 5. Ripristino di prova di un database su un'istanza di prova.
 
 ## 2026-12-13 — Prova di ripristino programmata e prova di FallBCK (Riccardo: «Anche la prova FallBCK»)
 
