@@ -683,3 +683,16 @@ Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli 
 - [ ] Sul Synology-DTS2 il permesso di lettura all'utente della copia resta da dare (Riccardo): finché manca, quelle cartelle non sono nella copia.
 - [ ] Snapshot dell'LXC 124 da togliere quando Riccardo lo dice: cinque, dal `pre-pxrepl-3395-20261210` al `pre-pxrepl-3491-20261211`. Sull'LXC 332 c'è `pre-pxrepl-3491-20261211`.
 
+## 2026-12-13 — Agente Windows per PBS (voltpods/Windows-Agent-for-PBS)
+
+Riccardo, 13/12: «puoi analizzare nel dettaglio questo progetto e vedere come integrare il software o la sua logica». Analisi fatta leggendo README, struttura e i sorgenti di configurazione, stato, canale di comando e client PBS; **non compilato, non installato, MSI non scaricato, codice del protocollo non revisionato riga per riga**.
+
+- Cos'è: client di backup per Windows 10/11 verso PBS, in Rust, AGPL-3.0, non ufficiale. Servizio `PBSAgent` (LocalSystem) più icona nella barra. Copia cartelle (a file, con VSS), incrementale a pezzi, ripristino dall'app o dal «File Restore» del PBS. Sul PBS i backup sono `host/<nome computer>`, un archivio `.pxar` per cartella. Gettone col solo ruolo DatastoreBackup; l'agente non cancella mai, la conservazione la fa il prune del PBS.
+- Maturità: nato il 27/11/2026, 0.1.5 dell'11/12, un solo autore, 32 commit, MSI non firmato. Mancano: cifratura lato client, immagine del disco, gestione centrale, notifiche, registro eventi di Windows. Il comando passa solo da una pipe locale (`\\.\pipe\pbs-agent`): da fuori non si governa.
+- Configurabile senza interfaccia: `C:\ProgramData\PBSAgent\config.toml` più `pbs-agent-service set-secret`, installazione silenziosa con `msiexec /qn`. Lo stato delle corse sta in `state.json` sul PC.
+- Come integrarlo, in ordine di costo:
+  - [ ] **A. Vista «PC e server Windows» in Backup PBS** (verde, consigliata): DA-PXREPL legge già task e datastore; riconoscere i gruppi `host/…`, mostrare per computer ultimo backup, età, dimensione, esito, e avvisare se un PC non fa backup da N giorni. Da correggere insieme: `pbs_service.py` tratta come VM tutto ciò che non è `ct` (righe 150-177), quindi un `host/` oggi verrebbe mostrato come VM con un percorso di ripristino sbagliato.
+  - [ ] **B. Preparazione dal prodotto** (zona rossa: scrive sul PBS e crea segreti): per ogni cliente o PC creare namespace, utente, gettone col solo DatastoreBackup e job di prune, e produrre `config.toml` e riga di installazione. Un gettone per PC (o namespace per cliente): con un gettone solo condiviso un PC leggerebbe i backup degli altri.
+  - [ ] **C. Governo degli agenti** (non ora): richiede un fork dell'agente (AGPL: il fork va pubblicato) per farlo parlare con DA-PXREPL. Meglio chiedere all'autore un'uscita di stato o il registro eventi.
+- Da decidere con Riccardo: se lo adottiamo per i clienti così giovane; prova su un PC di laboratorio verso il PBS di Domarc prima di tutto.
+
