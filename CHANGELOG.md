@@ -5,6 +5,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.58.1] - 2026-12-13
+
+### Modifiche
+- Menu laterale: «Sanoid / Syncoid» passa da «Repliche & Backup» a «Sistema», sotto «Impostazioni», perché è la configurazione dei nodi e non un tipo di job (Riccardo, 13/12); icona propria, prima era la stessa di «Aggiornamenti» (`frontend/src/layouts/MainLayout.vue`).
+- Repliche, menu «Nuovo job»: «Replica via PBS» creava ancora il tipo vecchio (backup e ripristino completo a ogni giro) con lo stesso nome della replica PBS nuova, che dalla 3.54.0 ha una pagina sua. Ora la voce porta a quella pagina, sotto «In altre pagine» insieme a «Backup verso PBS»; il tipo vecchio si chiama «Ripristino completo via PBS» ovunque (scheda, finestra del job, dashboard) e la sua scheda compare solo se ci sono job di quel tipo (`frontend/src/views/Replication.vue`, `frontend/src/components/jobs/JobModal.vue`, locali).
+
 ### Correzioni
 - `update_db_schema.py` lanciato da `update.sh` falliva con `NameError: cifra_segreti_in_chiaro` e annullava la migrazione (la rifaceva poi `main.py` all'avvio): il blocco `if __name__` stava prima della funzione, ora è in fondo. Visto aggiornando DTS alla 3.58.0 (`backend/update_db_schema.py`).
 

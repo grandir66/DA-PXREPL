@@ -59,10 +59,6 @@
             <Icon name="download" :size="16" />
             <span>{{ t('menu.backupPc') }}</span>
           </router-link>
-          <router-link :to="{ name: 'sanoid-syncoid' }" class="nav-item" active-class="active">
-            <Icon name="package" :size="16" />
-            <span>{{ t('menu.sanoid') }}</span>
-          </router-link>
           <router-link :to="{ name: 'migration-jobs' }" class="nav-item" active-class="active">
             <Icon name="arrow-right-left" :size="16" />
             <span>{{ t('menu.migrazioni') }}</span>
@@ -86,6 +82,10 @@
           <router-link :to="{ name: 'settings' }" class="nav-item" active-class="active">
             <Icon name="settings" :size="16" />
             <span>{{ t('menu.impostazioni') }}</span>
+          </router-link>
+          <router-link :to="{ name: 'sanoid-syncoid' }" class="nav-item" active-class="active">
+            <Icon name="wrench" :size="16" />
+            <span>{{ t('menu.sanoid') }}</span>
           </router-link>
           <router-link v-if="authStore.isAdmin" :to="{ name: 'updates' }" class="nav-item" active-class="active">
             <Icon name="package" :size="16" />

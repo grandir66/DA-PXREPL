@@ -57,7 +57,7 @@
                 <Icon name="alert-triangle" :size="14" />
                 <i18n-t keypath="jobModale.notaPveNative" tag="span">
                   <template #completa><strong>{{ t('jobModale.completaOgniVolta') }}</strong></template>
-                  <template #viaPbs><em>{{ t('jobModale.tipoBreve.recovery_pbs') }}</em></template>
+                  <template #viaPbs><em>{{ t('menu.replicaPbs') }}</em></template>
                 </i18n-t>
               </small>
             </div>

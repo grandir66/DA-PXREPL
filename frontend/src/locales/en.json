@@ -280,7 +280,7 @@
     },
     "tipo": {
       "replica": "Replication",
-      "ripristino_pbs": "Replication via PBS",
+      "ripristino_pbs": "Full restore through PBS",
       "backup_pbs": "PBS backup",
       "snapshot_vm": "VM snapshots",
       "nas": "NAS / S3 sync",
@@ -338,14 +338,16 @@
   },
   "repliche": {
     "titolo": "Replication & backup",
-    "sottotitolo": "ZFS replication (Syncoid), native PVE replication, and replication through PBS when the storage is not ZFS. Protection backups to PBS are under {link}.",
+    "sottotitolo": "ZFS replication (Syncoid) and native PVE replication. Replication without ZFS is under {replica}, protection backups to PBS under {link}.",
     "nuovoJob": "New job",
     "zfs": "ZFS replication (Syncoid)",
     "zfsSotto": "ZFS send/receive between two PVE nodes",
     "pveNativa": "Native Proxmox replication",
     "pveNativaSotto": "vzdump + scp + qmrestore: any storage (full copy on every run)",
     "viaPbs": "Replication through PBS",
-    "viaPbsSotto": "backup + restore on the destination node: best without ZFS (LVM, local, NFS…)",
+    "viaPbsSotto": "without ZFS, each run copies only the changed blocks → open Replication through PBS",
+    "altrePagine": "On other pages",
+    "ripristinoCompleto": "Full restore through PBS",
     "backupPbs": "Backup to PBS",
     "backupPbsSotto": "protection and retention on PBS → open PBS backup",
     "jobTotali": "Total jobs",
@@ -355,7 +357,7 @@
       "all": "All",
       "syncoid": "ZFS replication",
       "pve_native": "Native PVE replication",
-      "recovery_pbs": "Replication through PBS",
+      "recovery_pbs": "Full restore through PBS",
       "pve": "Proxmox replication (pvesr)"
     },
     "avvisoPbs": "Backup → restore → VM registration on the destination node. Use it when source and destination do {non} share ZFS datasets (LVM-thin, local, NFS, Ceph…). With ZFS, prefer the {scheda} tab.",
@@ -473,11 +475,11 @@
       "syncoid": "ZFS replication",
       "pve_native": "native Proxmox replication",
       "backup_pbs": "PBS backup",
-      "recovery_pbs": "replication through PBS"
+      "recovery_pbs": "full restore through PBS"
     },
     "tipoBreve": {
       "syncoid": "Syncoid ZFS",
-      "recovery_pbs": "Replication through PBS",
+      "recovery_pbs": "Full restore through PBS",
       "pve_native": "Native PVE replication",
       "backup_pbs": "PBS backup"
     },
@@ -489,7 +491,7 @@
     "optSyncoid": "ZFS replication (Syncoid)",
     "optPveNative": "Native Proxmox replication (any storage)",
     "optBackupPbs": "Backup to PBS",
-    "optRecoveryPbs": "Replication through PBS (backup + restore)",
+    "optRecoveryPbs": "Full restore through PBS (backup + restore)",
     "notaPveNative": "{completa} mode (no bandwidth saving). For incremental replication between clusters use {viaPbs}.",
     "completaOgniVolta": "Full copy on every run",
     "nodoOrigine": "Source node (PVE)",

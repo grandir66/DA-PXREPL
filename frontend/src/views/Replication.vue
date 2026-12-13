@@ -1,6 +1,6 @@
 <template>
   <div class="repl-view">
-    <PageHeader :title="t('repliche.titolo')" :subtitle="t('repliche.sottotitolo', { link: t('menu.pbsBackup') })">
+    <PageHeader :title="t('repliche.titolo')" :subtitle="t('repliche.sottotitolo', { link: t('menu.pbsBackup'), replica: t('menu.replicaPbs') })">
       <template #summary>
         <SummaryStrip :items="riepilogo" />
       </template>
@@ -33,7 +33,8 @@
                 <small>{{ t('repliche.pveNativaSotto') }}</small>
               </div>
             </li>
-            <li @click="openCreate('recovery_pbs')">
+            <li class="repl-new-menu-sep" aria-hidden="true">{{ t('repliche.altrePagine') }}</li>
+            <li class="repl-new-menu-link" @click="goReplicaPbs">
               <span class="kind-sigla pbs">PBS</span>
               <div>
                 <strong>{{ t('repliche.viaPbs') }}</strong>
@@ -70,7 +71,7 @@
     <div v-if="activeTab === 'recovery_pbs'" class="info-banner mb-4">
       <div class="icon"><Icon name="refresh" :size="20" /></div>
       <div class="content">
-        <strong>{{ t('repliche.viaPbs') }}</strong>
+        <strong>{{ t('repliche.ripristinoCompleto') }}</strong>
         <i18n-t keypath="repliche.avvisoPbs" tag="p">
           <template #non><em>{{ t('repliche.non') }}</em></template>
           <template #scheda><strong>{{ t('repliche.scheda.syncoid') }}</strong></template>
@@ -163,13 +164,15 @@ const presetPvesr = ref<PVEReplicationJob | null>(null)
 
 const replicationJobs = computed(() => store.jobs.filter(j => j.kind !== 'backup_pbs'))
 
-const tabs = computed<{ id: 'all' | 'syncoid' | 'pve_native' | 'recovery_pbs' | 'pve'; count: number | null }[]>(() => [
+type SchedaRepliche = { id: 'all' | 'syncoid' | 'pve_native' | 'recovery_pbs' | 'pve'; count: number | null }
+const tabs = computed<SchedaRepliche[]>(() => ([
   { id: 'all', count: replicationJobs.value.length },
   { id: 'syncoid', count: replicationJobs.value.filter(j => j.kind === 'syncoid').length },
   { id: 'pve_native', count: replicationJobs.value.filter(j => j.kind === 'pve_native').length },
   { id: 'recovery_pbs', count: replicationJobs.value.filter(j => j.kind === 'recovery_pbs').length },
   { id: 'pve', count: pvesrSummary.value?.total ?? null },
-])
+// Il ripristino completo via PBS è il tipo vecchio: la scheda resta solo per chi ne ha ancora
+] as SchedaRepliche[]).filter(tab => tab.id !== 'recovery_pbs' || (tab.count ?? 0) > 0 || activeTab.value === 'recovery_pbs'))
 
 const filteredJobs = computed(() => {
   if (activeTab.value === 'all') return replicationJobs.value
@@ -232,6 +235,11 @@ watch(activeTab, tab => {
 onUnmounted(() => {
   if (pollHandle) window.clearInterval(pollHandle)
 })
+
+function goReplicaPbs() {
+  newMenuOpen.value = false
+  router.push({ name: 'replica-pbs' })
+}
 
 function goPbsBackup() {
   newMenuOpen.value = false
@@ -465,6 +473,18 @@ const vClickOutside = {
 }
 .repl-new-menu li:hover {
   background: var(--color-bg-hover);
+}
+.repl-new-menu li.repl-new-menu-sep {
+  cursor: default;
+  margin-top: 4px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  font-size: var(--t-small);
+  color: var(--color-text-secondary);
+}
+.repl-new-menu li.repl-new-menu-sep:hover {
+  background: none;
 }
 .repl-new-menu strong {
   display: block;
