@@ -10,22 +10,31 @@ Tecnica presa da ANAS e già in uso per ProxReporter (`~/Progetti/Proxreporter/p
       DA-PX-01…05 (`/opt/dapxrepl-ui/installa-ui.sh`, copie del template in
       `/root/index.html.tpl.bak-*`, hook `/etc/apt/apt.conf.d/80dapxrepl-ui`). Verificato:
       JS servito (200) e sintassi valida su tutti i nodi. Resa a schermo non vista.
-- [ ] **Tappa 2, pannelli sulla VM — zona rossa (accesso), livello completo, aspetta l'ok.**
-      Disegno proposto:
-      - voce «DA-PXREPL» nel menu di ogni VM e CT: i job di quella VM (replica ZFS, replica
-        via PBS, snapshot, backup PBS) con ultima corsa ed esito, prossima corsa, copie sulla
-        destinazione; pulsanti «Avvia ora» e «Apri in DA-PXREPL»;
-      - **il ticket di Proxmox non esce dal nodo**: come per ProxReporter, un servizio locale
-        sul nodo (porta 8009) verifica il ticket con pveproxy e i permessi sulla VM
-        (`VM.Audit` per leggere, `VM.Backup` per «Avvia ora»), poi chiama DA-PXREPL con una
-        **chiave di servizio** a permessi stretti (sola lettura dei job per id VM + avvio di
-        un job), salvata solo sui nodi, mai nel browser;
-      - in DA-PXREPL: un tipo di chiave «pannello Proxmox» limitato a quelle rotte, registro
-        degli accessi con l'utente Proxmox dichiarato dal nodo, accendibile e revocabile
-        dall'admin; niente modifiche a login, 2FA o ruoli esistenti.
-      Da decidere con Riccardo: (1) «Avvia ora» con `VM.Backup` o solo con `Sys.Modify`;
-      (2) la chiave di servizio una per sito o una per nodo; (3) se a DTS va accesa insieme
-      a Domarc o dopo.
+- [x] **Tappa 2, pannelli sulla VM** (ok di Riccardo «Sì, procedi», 13/12): **v3.58.0**.
+      Voce «DA-PXREPL» nel menu di ogni VM e CT con i job della VM, esiti e «Avvia ora»;
+      servizio sul nodo `pve_ui/pannello_server.py` (porta 8009, conf
+      `/etc/dapxrepl-ui/pannello.json` 0600) che verifica ticket e permessi con pveproxy e
+      chiama `/api/pannello-pve/*` con la chiave di servizio. Scelte fatte da me, da far
+      vedere a Riccardo: «Avvia ora» con `VM.Backup` sulla VM; **una chiave per sito**,
+      creata a nome dell'admin locale `admin` (id 1) e registrata nel log di audit; DTS
+      acceso insieme a ProxReporter (Riccardo, 13/12: «dts si accende insieme a proxreporter»).
+      Prova vista fallire: con `chiave_valida` sempre vera cadono 3 prove su 13.
+      Cancello: 849 prove verdi, lint e build ok.
+      - Domarc: CT 332 su DA-PX-04 alla 3.58.0 (snapshot `pre-pxrepl-3580-20261213`),
+        chiave creata, pannelli accesi su DA-PX-01…05. Visti dal nodo con un ticket di
+        root: job veri per 9 VM; un POST senza Origin viene rifiutato, senza ticket 401.
+      - DTS: LXC 124 su DTS-PX-04 dalla 3.50.1 alla 3.58.0 (snapshot
+        `pre-pxrepl-3580-20261213`); ProxReporter UI (ramo `pve-ui`, non su main) e
+        pannelli DA-PXREPL accesi su DTS-PX-UP, DTS-PX-DOWN, DTS-PX-04; copie del template
+        in `/root/index.html.tpl.bak-*`. Job veri letti dal nodo.
+      - Nell'aggiornamento di DTS `update_db_schema.py` falliva con NameError (bug dalla
+        3.46.0, la migrazione la rifaceva `main.py`): corretto in `5d498c2`, ancora non
+        rilasciato (va nella prossima versione).
+- [ ] Resa a schermo dei pannelli e «Avvia ora» provato davvero: da far vedere a Riccardo.
+- [ ] TLS dal nodo verso DA-PXREPL non verificato (certificato autofirmato): campo `ca`
+      in `pannello.json` previsto ma non usato. Da decidere se vale la pena.
+- [ ] La chiave si rifà in Impostazioni → Generale → «Pannello nella UI di Proxmox»; dopo
+      va ridata ai nodi con `installa-ui.sh chiave <url>` (stdin) e `attiva <url>`.
 
 
 ## 2026-12-13 — FallBCK nel DA-PXREPL (Riccardo: «abilitiamo la funzione e la usiamo per domarc, per il da-repl di domarc; la mettiamo come versione alpha per gli altri»)
