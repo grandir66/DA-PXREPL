@@ -1,5 +1,14 @@
 # TASKS — DA-PXREPL
 
+## 2026-12-14 — Applicazioni fuori da PBS, gruppi di replica PBS, icona per tipo di job (Riccardo, 14/12)
+
+Riccardo: «la pagina dei backup degli applicativi non deve essere dentro ai backup pbs standard»; «i job di replica pbs con lo stesso gruppo dovrebbe essere possibile modificarli anche insieme»; «una iconcina specifica per indicare ogni tipo di JOB … perché potremmo avere alla fine un unico elenco o interfaccia per gestire tutto con un menù che ci permette di selezionare cosa fare».
+
+- [ ] FallBCK come pagina a sé `/backup-applicazioni` con voce di menu sotto «Repliche & Backup» (come «Backup dei PC»), tolta la scheda da Backup PBS; il vecchio indirizzo della scheda porta alla pagina nuova.
+- [ ] Replica via PBS: «Modifica gruppo» che cambia insieme i job dello stesso gruppo (campi da confermare con Riccardo); mappatura per VM resta per job.
+- [ ] Un'icona per tipo di job, in un solo componente condiviso (repliche ZFS, replica via PBS, backup PBS, snapshot, dati NAS/S3, backup PC, applicazioni, host, migrazioni), usata in menu, dashboard ed elenchi.
+- [ ] (dopo) Elenco unico di tutti i job con filtro per tipo e «Nuovo job» con la scelta del tipo: direzione indicata da Riccardo, da disegnare quando le icone ci sono.
+
 ## 2026-12-13 — Menu: Sanoid sotto Sistema, «Replica via PBS» non doppia (Riccardo: «questo menù nelle repliche ora forse è fuorviante»)
 
 - [x] «Sanoid / Syncoid» sotto «Sistema» (Riccardo: «è config, non job di replica/backup»). 3.58.1, a Domarc, visto a schermo.
