@@ -10,6 +10,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - Applicatore di prova: comando `verifica-disco`, che rilegge tutto il disco della replica e lo confronta con l'indice del backup; la prova in laboratorio (DA-PX-04 → PX-NAS) ha dato una replica identica allo snapshot nuovo (`scripts/prove/replica-pbs/PROVA.md`).
 - Prova della strada via PBS, fuori dal prodotto: applicatore che scrive sul disco della replica solo i blocchi cambiati fra due snapshot, a vuoto di serie, e procedura di laboratorio (`scripts/prove/replica-pbs/`).
 
+## [3.51.0] - 2026-12-13
+
+### Aggiunte
+- Client Salvanza per PBS preparati da DA-PXREPL: nuova scheda «Client» in Backup PBS. Un amministratore sceglie la versione di Salvanza, che DA-PXREPL scarica dal rilascio di GitHub (o riceve a mano) e confronta con `SHA256SUMS.txt`; per ogni cliente crea sul PBS il namespace `clienti/<codice>`, l'utente e il permesso di solo backup, e una chiave di cifratura tenuta cifrata (da copiare in domarc.kdbx); per ogni PC crea un gettone suo e consegna uno zip con installer, impostazioni, chiave e `installa.cmd`, così l'installazione sul PC è un doppio clic. Revoca e «Rifai pacchetto» tolgono il gettone dal PBS. Serve a semplificare l'installazione dei client Windows (Riccardo, 13/12) ([spec](docs/superpowers/specs/2026-12-13-client-salvanza-design.md); `backend/services/client_salvanza/`, `backend/routers/client_salvanza.py`, `frontend/src/components/pbs/PBSClientSalvanza.vue`).
+- Tabelle `salvanza_clienti` e `salvanza_pc`, create all'avvio. Il segreto del gettone non si salva mai: vive il tempo di comporre lo zip.
+
 ## [3.50.1] - 2026-12-12
 
 ### Sicurezza

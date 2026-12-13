@@ -72,6 +72,7 @@
       </div>
 
       <PBSStatoPanel v-else-if="activeTab === 'pbs'" />
+      <PBSClientSalvanza v-else-if="activeTab === 'client'" />
 
       <div v-else-if="activeTab === 'logs'">
         <p class="muted mb-4">{{ t('pbsBackup.logNota') }}</p>
@@ -120,6 +121,7 @@ import JobModal from '../components/jobs/JobModal.vue'
 import PBSJobHost from '../components/pbs/PBSJobHost.vue'
 import PBSPanoramica from '../components/pbs/PBSPanoramica.vue'
 import PBSStatoPanel from '../components/pbs/PBSStatoPanel.vue'
+import PBSClientSalvanza from '../components/pbs/PBSClientSalvanza.vue'
 import pbsStato, { type PBSJobHostRisposta, type PBSStato } from '../services/pbsStato'
 import { numero, dataOra } from '../utils/formato'
 import backupJobsService, { type BackupJob } from '../services/backupJobs'
@@ -136,7 +138,7 @@ const router = useRouter()
 const toast = useToast()
 const store = useReplicationStore()
 
-type TabId = 'overview' | 'jobs' | 'pbs' | 'logs'
+type TabId = 'overview' | 'jobs' | 'pbs' | 'client' | 'logs'
 const activeTab = ref<TabId>('overview')
 const stats = ref({ total: 0, active: 0, running: 0, failed: 0, scheduled: 0 })
 const backupJobsRaw = ref<BackupJob[]>([])
@@ -200,6 +202,7 @@ const tabs = computed(() => [
   { id: 'overview' as TabId, label: t('pbsBackup.tPanoramica'), count: null },
   { id: 'jobs' as TabId, label: t('pbsBackup.jobBackup'), count: stats.value.total },
   { id: 'pbs' as TabId, label: t('pbsStato.scheda'), count: null },
+  { id: 'client' as TabId, label: t('pbsBackup.tClient'), count: null },
   { id: 'logs' as TabId, label: t('pbsBackup.tLog'), count: null },
 ])
 
@@ -234,7 +237,7 @@ function applyRouteQuery() {
   const tab = route.query.tab as string
   if (tab === 'inventory' || tab === 'stato') {
     activeTab.value = 'pbs'   // le due schede di prima sono una sola
-  } else if (tab === 'jobs' || tab === 'pbs' || tab === 'logs' || tab === 'overview') {
+  } else if (tab === 'jobs' || tab === 'pbs' || tab === 'client' || tab === 'logs' || tab === 'overview') {
     activeTab.value = tab
   }
   if (route.query.action === 'create') {

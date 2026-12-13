@@ -1,0 +1,90 @@
+import apiClient from './api'
+
+export interface InstallerStato {
+  versione_scelta: string | null
+  pronta: boolean
+  versioni: { versione: string; impronta: string }[]
+  fonte: string
+}
+
+export interface NodoPBS {
+  id: number
+  name: string
+  hostname: string
+  datastores: string[]
+}
+
+export interface PCSalvanza {
+  id: number
+  nome: string
+  sistema: string
+  token_id: string
+  stato: 'attivo' | 'revocato'
+  creato: string | null
+  creato_da: string | null
+  ultimo_pacchetto: string | null
+}
+
+export interface ClienteSalvanza {
+  id: number
+  codice: string
+  nome: string
+  node_id: number
+  node_name: string | null
+  datastore: string
+  namespace: string
+  utente_pbs: string
+  chiave_impronta: string | null
+  cartelle: string[]
+  orario: string
+  esclusioni: string[]
+  creato: string | null
+  creato_da: string | null
+  pc: PCSalvanza[]
+}
+
+export interface NuovoCliente {
+  node_id: number
+  datastore: string
+  codice: string
+  nome: string
+  cartelle?: string[]
+  orario?: string
+  esclusioni?: string[]
+}
+
+/** Salva un file arrivato dal backend col nome che il backend propone. */
+export function salvaFile(dati: Blob, intestazione: string | undefined, ripiego: string) {
+  const m = /filename="([^"]+)"/.exec(intestazione || '')
+  const url = URL.createObjectURL(dati)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = m?.[1] || ripiego
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+const B = '/client-salvanza'
+
+export default {
+  installer: () => apiClient.get<InstallerStato>(`${B}/installer`),
+  scaricaInstaller: (versione: string) => apiClient.post(`${B}/installer/scarica`, { versione }, { timeout: 600000 }),
+  caricaInstaller: (versione: string, msi: File, sums: File) => {
+    const f = new FormData()
+    f.append('versione', versione)
+    f.append('msi', msi)
+    f.append('sums', sums)
+    return apiClient.post(`${B}/installer/carica`, f, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 600000 })
+  },
+  scegliVersione: (versione: string) => apiClient.put(`${B}/installer/versione`, { versione }),
+  nodi: () => apiClient.get<NodoPBS[]>(`${B}/nodi`),
+  clienti: () => apiClient.get<ClienteSalvanza[]>(`${B}/clienti`),
+  creaCliente: (c: NuovoCliente) => apiClient.post<ClienteSalvanza>(`${B}/clienti`, c, { timeout: 180000 }),
+  chiave: (id: number) => apiClient.get(`${B}/clienti/${id}/chiave`, { responseType: 'blob' }),
+  nuovoPC: (clienteId: number, nome: string) =>
+    apiClient.post(`${B}/clienti/${clienteId}/pc`, { nome, sistema: 'windows' }, { responseType: 'blob', timeout: 300000 }),
+  rifai: (pcId: number) => apiClient.post(`${B}/pc/${pcId}/rifai`, {}, { responseType: 'blob', timeout: 300000 }),
+  revoca: (pcId: number) => apiClient.post(`${B}/pc/${pcId}/revoca`, {}, { timeout: 180000 }),
+}

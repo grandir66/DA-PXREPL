@@ -1,0 +1,200 @@
+"""Client Salvanza preparati da DA-PXREPL (3.51.0).
+
+Riccardo, 13/12/2026: «semplificare l'install e la config dei client». Il segreto del gettone
+non deve mai entrare nel database né nei log; una chiave che non si decifra non deve finire in
+un pacchetto (backup illeggibili); i nomi che entrano nei comandi sul PBS sono controllati.
+"""
+import io
+import json
+import logging
+import zipfile
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from fastapi import HTTPException
+
+from services.client_salvanza import installer, nomi, pacchetto
+from services.client_salvanza import pbs as pbs_cs
+
+SEGRETO = "segreto-di-prova-1234567890"
+CHIAVE = {"kdf": None, "created": "2026-12-13T00:00:00+01:00", "modified": "2026-12-13T00:00:00+01:00",
+          "data": "QUJD", "fingerprint": "aa:bb:cc"}
+
+
+# ------------------------------------------------------------- nomi e comandi
+
+@pytest.mark.parametrize("cattivo", ["a;rm -rf /", "ACME$(x)", "", "-x", "a b", "a/b", "x" * 40])
+def test_codice_cliente_rifiuta_ciò_che_non_è_previsto(cattivo):
+    with pytest.raises(HTTPException):
+        nomi.codice_cliente(cattivo)
+
+
+def test_codice_cliente_minuscolo_e_nomi_derivati():
+    c = nomi.codice_cliente(" Acme-01 ")
+    assert c == "acme-01"
+    assert nomi.namespace(c) == "clienti/acme-01"
+    assert nomi.gettone(c, "PC-01") == "cl-acme-01@pbs!PC-01"
+
+
+@pytest.mark.parametrize("cattivo", ["pc;id", "pc 1", "-pc", "pc$x", ""])
+def test_nome_pc_rifiuta(cattivo):
+    with pytest.raises(HTTPException):
+        nomi.nome_pc(cattivo)
+
+
+def test_comando_cliente_ha_i_passi_e_il_permesso_su_utente():
+    cmd = pbs_cs.comando_cliente("Synology", "acme", "Acme Srl")
+    assert "set -e" in cmd
+    assert "--parent clienti --name acme" in cmd
+    assert "acl update /datastore/Synology/clienti/acme DatastoreBackup --auth-id cl-acme@pbs" in cmd
+    assert "key create \"$T/chiave.json\" --kdf none" in cmd
+    # il namespace si rilegge dopo la creazione, perché l'esito di api create non vale
+    assert cmd.count("namespace --output-format json") >= 4
+
+
+def test_comando_pc_dà_il_permesso_al_gettone_e_lo_toglie_se_fallisce():
+    cmd = pbs_cs.comando_pc("Synology", "acme", "PC-01")
+    assert "generate-token cl-acme@pbs PC-01" in cmd
+    assert "--auth-id 'cl-acme@pbs!PC-01'" in cmd
+    assert "delete-token cl-acme@pbs PC-01" in cmd
+
+
+def test_comando_revoca_toglie_permesso_e_gettone_e_ricontrolla():
+    cmd = pbs_cs.comando_revoca("Synology", "acme", "PC-01")
+    assert "--delete" in cmd and "delete-token cl-acme@pbs PC-01" in cmd
+    assert "gettone ancora presente" in cmd
+
+
+def test_leggi_esito_prende_l_ultima_riga():
+    out = "rumore\nDAPX-ESITO:{\"tokenid\": \"x\", \"value\": \"y\"}\n"
+    assert pbs_cs.leggi_esito(out) == {"tokenid": "x", "value": "y"}
+    with pytest.raises(pbs_cs.ErrorePBS):
+        pbs_cs.leggi_esito("niente")
+
+
+def test_errore_del_pbs_non_mostra_righe_strane():
+    assert pbs_cs._errore_leggibile("a\nnamespace del cliente non creato") == "namespace del cliente non creato"
+    assert pbs_cs._errore_leggibile('{"value": "segreto"}') == "errore sul PBS"
+
+
+# ------------------------------------------------------------- pacchetto
+
+def _imp():
+    return pacchetto.impostazioni(codice="acme", nome_cliente="Acme Srl", host_pbs="192.168.16.123",
+                                  impronta_cert="77:e4", tokenid="cl-acme@pbs!PC-01", segreto=SEGRETO,
+                                  datastore="Synology")
+
+
+def test_impostazioni_nel_formato_di_salvanza():
+    imp = _imp()
+    s = imp["config"]["pbs_servers"]["domarc-acme"]
+    assert imp["bundleVersion"] == 1 and imp["config"]["default_pbs_id"] == "domarc-acme"
+    assert s["baseurl"] == "https://192.168.16.123:8007"
+    assert s["namespace"] == "clienti/acme" and s["authid"] == "cl-acme@pbs!PC-01"
+    assert s["encryption_key_file"] == r"C:\ProgramData\Salvanza\chiavi\chiave-acme.json"
+    job = imp["scheduledJobs"][0]
+    assert job["backupId"] == "" and job["pbsServerId"] == "domarc-acme"
+    assert job["backupDirs"] == ["C:\\Users"] and "*\\Downloads" in job["excludeList"]
+
+
+def test_installa_cmd_copia_la_chiave_installa_e_cancella_le_impostazioni():
+    cmd = pacchetto.installa_cmd("acme", "Salvanza-2.1.0-windows-x64.msi")
+    assert "\r\n" in cmd
+    i_copia = cmd.index("copy /y")
+    i_msi = cmd.index("msiexec /i")
+    i_del = cmd.index('del /f /q "%DIR%impostazioni.json"')
+    assert i_copia < i_msi < i_del
+    assert 'CONFIGFILE="%DIR%impostazioni.json"' in cmd
+    assert "net session" in cmd
+
+
+def test_zip_contiene_i_cinque_file(tmp_path):
+    msi = tmp_path / "Salvanza-2.1.0-windows-x64.msi"
+    msi.write_bytes(b"MSI")
+    dati = pacchetto.componi_zip(codice="acme", pc="PC-01", versione="2.1.0", percorso_msi=str(msi),
+                                 imp=_imp(), chiave=CHIAVE)
+    z = zipfile.ZipFile(io.BytesIO(dati))
+    assert sorted(z.namelist()) == sorted(["Salvanza-2.1.0-windows-x64.msi", "impostazioni.json",
+                                           "chiave-acme.json", "installa.cmd", "LEGGIMI.txt"])
+    assert json.loads(z.read("chiave-acme.json")) == CHIAVE
+
+
+# ------------------------------------------------------------- installer
+
+def test_impronta_attesa_da_sha256sums():
+    sums = "abc  altro\n" + "a" * 64 + "  Salvanza-2.1.0-windows-x64.msi\n"
+    assert installer.impronta_attesa(sums, "Salvanza-2.1.0-windows-x64.msi") == "a" * 64
+    with pytest.raises(installer.ErroreInstaller):
+        installer.impronta_attesa(sums, "Salvanza-9.9.9-windows-x64.msi")
+
+
+def test_carica_a_mano_scarta_un_file_con_impronta_sbagliata(tmp_path):
+    import hashlib
+    with patch.object(installer, "cartella_base", return_value=str(tmp_path)):
+        sums_bad = "0" * 64 + "  Salvanza-2.1.0-windows-x64.msi\n"
+        with pytest.raises(installer.ErroreInstaller):
+            installer.carica("2.1.0", b"contenuto", sums_bad)
+        assert installer.msi_pronto("2.1.0") is None
+        assert not [f for f in tmp_path.rglob("*") if f.is_file()]
+        buono = hashlib.sha256(b"contenuto").hexdigest() + "  Salvanza-2.1.0-windows-x64.msi\n"
+        percorso = installer.carica("2.1.0", b"contenuto", buono)
+        assert installer.msi_pronto("2.1.0") == percorso
+        (tmp_path / "2.1.0" / "Salvanza-2.1.0-windows-x64.msi").write_bytes(b"manomesso")
+        assert installer.msi_pronto("2.1.0") is None
+
+
+# ------------------------------------------------------------- rotte
+
+@pytest.fixture
+def pbs_node(db):
+    from database import Node
+    n = Node(name="PBS-DA", hostname="192.168.16.123", node_type="pbs", is_active=True)
+    db.add(n)
+    db.commit()
+    db.refresh(n)
+    return n
+
+
+def _h(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_rotte_solo_per_amministratori(client, operator_token):
+    r = client.get("/api/client-salvanza/clienti", headers=_h(operator_token))
+    assert r.status_code == 403
+
+
+def test_nuovo_pc_segreto_mai_in_db_né_nei_log(client, db, admin_token, pbs_node, tmp_path, caplog):
+    from database import SalvanzaCliente, SalvanzaPC, AuditLog
+    import hashlib
+    with patch.object(installer, "cartella_base", return_value=str(tmp_path)):
+        installer.carica("2.1.0", b"MSI", hashlib.sha256(b"MSI").hexdigest() + "  Salvanza-2.1.0-windows-x64.msi\n")
+        installer.scegli_versione(db, "2.1.0")
+        with patch.object(pbs_cs, "crea_cliente", AsyncMock(return_value=(CHIAVE, "77:e4"))):
+            r = client.post("/api/client-salvanza/clienti", headers=_h(admin_token),
+                            json={"node_id": pbs_node.id, "datastore": "Synology", "codice": "acme", "nome": "Acme Srl"})
+        assert r.status_code == 200, r.text
+        cid = r.json()["id"]
+        caplog.set_level(logging.DEBUG)
+        with patch.object(pbs_cs, "crea_pc", AsyncMock(return_value=("cl-acme@pbs!PC-01", SEGRETO, "77:e4"))):
+            r = client.post(f"/api/client-salvanza/clienti/{cid}/pc", headers=_h(admin_token), json={"nome": "PC-01"})
+    assert r.status_code == 200, r.text
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert json.loads(z.read("impostazioni.json"))["config"]["pbs_servers"]["domarc-acme"]["secret"] == SEGRETO
+    # nel database niente segreto e niente chiave in chiaro
+    for riga in db.query(SalvanzaPC).all() + db.query(SalvanzaCliente).all() + db.query(AuditLog).all():
+        testo = json.dumps({k: str(v) for k, v in vars(riga).items() if not k.startswith("_")})
+        assert SEGRETO not in testo and CHIAVE["data"] + '"' not in testo
+    assert SEGRETO not in caplog.text
+    c = db.query(SalvanzaCliente).first()
+    assert c.chiave_cifrata.startswith("enc:v1:")
+
+
+def test_chiave_che_non_si_decifra_blocca_il_pacchetto(client, db, admin_token, pbs_node):
+    from database import SalvanzaCliente
+    c = SalvanzaCliente(node_id=pbs_node.id, datastore="Synology", codice="acme", nome="Acme",
+                        namespace="clienti/acme", utente_pbs="cl-acme@pbs", chiave_cifrata="enc:v1:rotto")
+    db.add(c)
+    db.commit()
+    r = client.get(f"/api/client-salvanza/clienti/{c.id}/chiave", headers=_h(admin_token))
+    assert r.status_code == 500

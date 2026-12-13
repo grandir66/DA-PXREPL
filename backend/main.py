@@ -22,6 +22,7 @@ from routers import nas_sync_jobs
 from routers import due_fattori as due_fattori_router
 from routers import replica_lotti
 from routers import pbs_stato
+from routers import client_salvanza
 from routers import vm_snapshot_jobs
 from routers import schedule as schedule_router
 from services.scheduler import scheduler_service
@@ -127,7 +128,7 @@ _DOCS_ACCESI = os.environ.get("DAPX_DOCS", "false").lower() == "true"
 app = FastAPI(
     title="DAPX-backandrepl",
     description="Sistema centralizzato di backup e replica per Proxmox VE. Supporta ZFS (Sanoid/Syncoid), BTRFS (btrfs send/receive) e PBS (Proxmox Backup Server).",
-    version="3.50.1",
+    version="3.51.0",
     lifespan=lifespan,
     # L'elenco delle API non si pubblica in esercizio (25/11/2026): si accende
     # con DAPX_DOCS=true.
@@ -213,6 +214,7 @@ if dapx_mode == "full":
     app.include_router(backup_jobs.router, prefix="/api/backup-jobs", tags=["Backup Jobs (PBS)"])
     app.include_router(recovery_jobs.router, prefix="/api/recovery-jobs", tags=["Recovery Jobs (PBS)"])
     app.include_router(pbs_stato.router, prefix="/api/pbs", tags=["Stato PBS"])
+    app.include_router(client_salvanza.router, prefix="/api/client-salvanza", tags=["Client Salvanza"])
     app.include_router(vms.router, prefix="/api/vms", tags=["VMs"])
     app.include_router(host_backup.router, prefix="/api/host-backup", tags=["Host Config Backup"])
     app.include_router(migration_jobs.router, prefix="/api/migration-jobs", tags=["Migration Jobs"])
@@ -233,7 +235,7 @@ async def health_check():
     from datetime import datetime as _dt
     payload: dict = {
         "status": "healthy",
-        "version": "3.50.1",
+        "version": "3.51.0",
         "auth_enabled": True,
         "mode": dapx_mode,
         "checks": {},

@@ -1221,6 +1221,46 @@ class PBSJobPianificato(Base):
     aggiornato = Column(DateTime, default=datetime.utcnow)
 
 
+class SalvanzaCliente(Base):
+    """Cliente dei client Salvanza (3.51.0): namespace, utente PBS e chiave di cifratura.
+
+    La chiave è cifrata con `encrypt_secret`; la copia di sicurezza in domarc.kdbx la tiene
+    Riccardo. Senza chiave i backup dei PC del cliente non si leggono.
+    """
+    __tablename__ = "salvanza_clienti"
+
+    id = Column(Integer, primary_key=True, index=True)
+    node_id = Column(Integer, ForeignKey("nodes.id"), nullable=False, index=True)
+    datastore = Column(String(100), nullable=False)
+    codice = Column(String(40), nullable=False)
+    nome = Column(String(200), nullable=False)
+    namespace = Column(String(120), nullable=False)
+    utente_pbs = Column(String(120), nullable=False)
+    chiave_cifrata = Column(Text, nullable=False)
+    chiave_impronta = Column(String(120), nullable=True)
+    impronta_cert = Column(String(120), nullable=True)
+    cartelle = Column(JSON, nullable=True)
+    orario = Column(String(5), nullable=True)
+    esclusioni = Column(JSON, nullable=True)
+    creato = Column(DateTime, default=datetime.utcnow)
+    creato_da = Column(String(100), nullable=True)
+
+
+class SalvanzaPC(Base):
+    """PC di un cliente Salvanza: il suo gettone sul PBS. Il segreto non si salva mai."""
+    __tablename__ = "salvanza_pc"
+
+    id = Column(Integer, primary_key=True, index=True)
+    cliente_id = Column(Integer, ForeignKey("salvanza_clienti.id"), nullable=False, index=True)
+    nome = Column(String(60), nullable=False)
+    sistema = Column(String(20), nullable=False, default="windows")
+    token_id = Column(String(200), nullable=False)
+    stato = Column(String(20), nullable=False, default="attivo")   # attivo|revocato
+    creato = Column(DateTime, default=datetime.utcnow)
+    creato_da = Column(String(100), nullable=True)
+    ultimo_pacchetto = Column(DateTime, nullable=True)
+
+
 class APIKey(Base):
     """API Keys per accesso programmatico"""
     __tablename__ = "api_keys"
