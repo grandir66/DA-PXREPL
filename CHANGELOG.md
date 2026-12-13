@@ -12,6 +12,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 
 
+
+## [3.52.1] - 2026-12-13
+
+### Aggiunte
+- Voce «Backup dei PC» nel menu a sinistra, che apre la scheda «Client» di Backup PBS: nascosta come scheda non la trovava nessuno (Riccardo, 13/12: «indispensabile») (`frontend/src/layouts/MainLayout.vue`).
+
 ## [3.52.0] - 2026-12-13
 
 ### Modifiche

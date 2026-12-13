@@ -107,7 +107,8 @@
     "esci": "Log out",
     "cacheAggiornata": "Cache refreshed",
     "cacheAggiornataDettaglio": "Node and VM data is being refreshed",
-    "erroreAggiornamento": "Refresh failed"
+    "erroreAggiornamento": "Refresh failed",
+    "backupPc": "PC backup"
   },
   "login": {
     "setupIniziale": "Initial setup",

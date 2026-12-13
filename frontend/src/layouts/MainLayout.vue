@@ -51,6 +51,10 @@
             <Icon name="database" :size="16" />
             <span>{{ t('menu.pbsBackup') }}</span>
           </router-link>
+          <router-link :to="{ name: 'pbs-backup', query: { tab: 'client' } }" class="nav-item" :class="{ active: $route.name === 'pbs-backup' && $route.query.tab === 'client' }" exact-active-class="">
+            <Icon name="download" :size="16" />
+            <span>{{ t('menu.backupPc') }}</span>
+          </router-link>
           <router-link :to="{ name: 'sanoid-syncoid' }" class="nav-item" active-class="active">
             <Icon name="package" :size="16" />
             <span>{{ t('menu.sanoid') }}</span>

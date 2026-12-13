@@ -107,7 +107,8 @@
     "esci": "Esci",
     "cacheAggiornata": "Cache aggiornata",
     "cacheAggiornataDettaglio": "Dati di nodi e VM in aggiornamento",
-    "erroreAggiornamento": "Errore aggiornamento"
+    "erroreAggiornamento": "Errore aggiornamento",
+    "backupPc": "Backup dei PC"
   },
   "login": {
     "setupIniziale": "Setup iniziale",
