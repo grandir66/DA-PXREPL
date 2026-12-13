@@ -707,5 +707,7 @@ Riccardo, 13/12: «puoi analizzare nel dettaglio questo progetto e vedere come i
 - Riccardo, 13/12: «Solo Salvanza». La prova si fa con **Salvanza 2.1.0** (06/12/2026), file `Salvanza-2.1.0-windows-x64.msi` (21 MB) dalla pagina dei rilasci di `Salvanza/salvanza_client`; voltpods resta fuori dalla prova.
   - Letto dal README di Salvanza: Windows 10/11 e Server 2016-2025; dati in `C:\ProgramData\Salvanza`; gettoni in `config.json` cifrati per il computer (DPAPI); **l'MSI non è firmato** (certificato in attesa), si verifica con `SHA256SUMS.txt` e l'attestazione di provenienza; Windows può segnalarlo come virus (falso positivo dichiarato dagli autori, non verificato da noi).
   - L'app ha una pagina «Manage» che può togliere snapshot e fare prune: col gettone a solo DatastoreBackup non deve riuscirci. Da provare.
-  - Restano da Riccardo: quale PC Windows; chi crea namespace e utente sul PBS-DA.
+  - [x] 13/12, Riccardo «Sì, preparali»: sul PBS-DA creati il namespace `prova-agente-windows` nel datastore `Synology`, l'utente `winbackup@pbs` (senza password) e il permesso DatastoreBackup su `/datastore/Synology/prova-agente-windows`. Verifica: riletti namespace, utente e permesso dal PBS. Trappola: `proxmox-backup-debug api create …/namespace` crea il namespace e poi va in errore nel mostrare la risposta (esito 101): non è fallito, si rilegge l'elenco.
+  - PC della prova (Riccardo, 13/12): la VM 117 DA-VDI-RG su DA-PX-04. Snapshot `pre-salvanza-20261213` fatto su DA-PX-04 prima dell'installazione; da togliere a fine prova.
+  - [ ] Da Riccardo: creare il gettone `agente` di `winbackup@pbs`, installare l'MSI sulla VM 117 DA-VDI-RG e configurare il server. Non verificato: che la VM raggiunga 192.168.16.123 sulla porta 8007.
 
