@@ -188,21 +188,21 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
           <tr v-for="j in jobs" :key="j.id" :class="{ 'rpv-spento': !j.is_active }">
             <td>
               <strong>{{ j.vm_id }} · {{ j.vm_name || '—' }}</strong>
-              <small class="d-block muted">{{ j.gruppo }}</small>
+              <small class="rpv-sotto">{{ j.gruppo }}</small>
             </td>
             <td>
               {{ j.source_node }} → {{ j.pbs_node }}<template v-if="j.pbs_lettura_node"> → {{ j.pbs_lettura_node }}</template> → {{ j.dest_node }}
-              <small class="d-block muted">{{ j.dest_storage }}</small>
+              <small class="rpv-sotto">{{ j.dest_storage }}</small>
             </td>
             <td><strong>{{ j.dest_vm_id }}</strong> {{ j.dest_vm_name }}</td>
             <td>{{ j.schedule ? cronToHuman(j.schedule) : t('replicaPbs.aMano') }}</td>
             <td :title="j.ultimo_snapshot || ''">{{ eta(j.ultimo_backup_at) }}</td>
             <td>
               {{ dataOra(j.last_run) }}
-              <small v-if="j.last_status === 'success'" class="d-block muted">
+              <small v-if="j.last_status === 'success'" class="rpv-sotto">
                 {{ t('replicaPbs.blocchi', { n: j.last_blocchi ?? 0, dim: byte(j.last_byte) }) }}<template v-if="j.last_duration"> · {{ Math.round(j.last_duration) }}s</template>
               </small>
-              <small v-else-if="j.last_error" class="d-block text-danger rpv-errore" :title="j.last_error">{{ j.last_error }}</small>
+              <small v-else-if="j.last_error" class="rpv-sotto text-danger rpv-errore" :title="j.last_error">{{ j.last_error }}</small>
             </td>
             <td><StatusPill :label="stato(j).label" :tone="stato(j).tone" /></td>
             <td class="actions">
@@ -246,9 +246,9 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
         <thead><tr><th>{{ t('replicaPbs.colInizio') }}</th><th>{{ t('comune.stato') }}</th><th>{{ t('comune.messaggio') }}</th><th>{{ t('replicaPbs.colDurata') }}</th></tr></thead>
         <tbody>
           <tr v-for="r in registro" :key="r.id">
-            <td>{{ dataOra(r.started_at) }}<small class="d-block muted">{{ r.trigger_source }}</small></td>
+            <td>{{ dataOra(r.started_at) }}<small class="rpv-sotto">{{ r.trigger_source }}</small></td>
             <td><StatusPill :label="r.status" :tone="r.status === 'success' ? 'success' : r.status === 'failed' ? 'danger' : 'info'" /></td>
-            <td>{{ r.message }}<small v-if="r.error" class="d-block text-danger">{{ r.error }}</small><small v-if="r.snapshot" class="d-block muted">{{ r.snapshot }}</small></td>
+            <td>{{ r.message }}<small v-if="r.error" class="rpv-sotto text-danger">{{ r.error }}</small><small v-if="r.snapshot" class="rpv-sotto">{{ r.snapshot }}</small></td>
             <td>{{ r.duration ? `${Math.round(r.duration)}s` : '—' }}</td>
           </tr>
         </tbody>
@@ -260,6 +260,8 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 
 <style scoped>
 .rpv-spento { opacity: 0.6; }
+.rpv-sotto { display: block; font-size: var(--t-small); color: var(--color-text-secondary); }
+.rpv-sotto.text-danger { color: var(--color-danger); }
 .rpv-errore { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rpv-vuoto { padding: 2rem; text-align: center; color: var(--color-text-secondary); }
 .rpv-controlli { list-style: none; padding: 0; margin: 0; }

@@ -5,6 +5,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Correzioni
+- Replica via PBS: nell'elenco il gruppo e il dettaglio dell'ultimo giro finivano attaccati al nome invece che sotto (la classe `d-block` non esiste nel CSS del progetto) (`frontend/src/views/ReplicaPBS.vue`).
+
 ### Aggiunte
 - Disegno della replica di VM senza ZFS, su qualunque storage, in due strade: via PBS confrontando gli indici dei backup, oppure con un motore proprio sulle dirty bitmap di QEMU; serve ai clienti con LVM-thin, directory, NFS o Ceph, che oggi restano senza replica ([docs/replica-senza-zfs.md](docs/replica-senza-zfs.md)).
 - Applicatore di prova: comando `verifica-disco`, che rilegge tutto il disco della replica e lo confronta con l'indice del backup; la prova in laboratorio (DA-PX-04 → PX-NAS) ha dato una replica identica allo snapshot nuovo (`scripts/prove/replica-pbs/PROVA.md`).
