@@ -239,5 +239,11 @@
   "Manca il nome del job": "The job name is missing",
   "Tipo di job non previsto": "Unsupported job type",
   "Scegli agente e destinazione PBS": "Choose an agent and a PBS destination",
-  "Motore di database non previsto": "Unsupported database engine"
+  "Motore di database non previsto": "Unsupported database engine",
+  "Elenco dei nodi del cluster non valido": "Invalid cluster node list",
+  "Job non trovato per questa VM": "Job not found for this VM",
+  "Pannello Proxmox non autorizzato": "Proxmox panel not authorized",
+  "Questo tipo di job non si avvia dal pannello": "This job type cannot be started from the panel",
+  "Utente Proxmox mancante o non valido": "Proxmox user missing or invalid",
+  "vmid non valido": "Invalid vmid"
 }

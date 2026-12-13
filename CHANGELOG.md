@@ -5,14 +5,18 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
-### Correzioni
-- Replica via PBS: nell'elenco il gruppo e il dettaglio dell'ultimo giro finivano attaccati al nome invece che sotto (la classe `d-block` non esiste nel CSS del progetto) (`frontend/src/views/ReplicaPBS.vue`).
+## [3.58.0] - 2026-12-13
 
 ### Aggiunte
+- Pannello DA-PXREPL nella UI di Proxmox (Riccardo, 13/12: «Collegamento e poi VM»): voce «DA-PXREPL» nel menu di ogni VM e CT con i job che la coprono (replica ZFS, replica via PBS, backup PBS, snapshot; come sorgente o come copia), ultima corsa, esito, prossima corsa e «Avvia ora». Il browser parla solo con un servizio sul nodo Proxmox (`pve_ui/pannello_server.py`, porta 8009) che verifica il ticket di Proxmox e i permessi sulla VM (VM.Audit per vedere, VM.Backup per avviare), poi chiama le rotte nuove `/api/pannello-pve/*` con una chiave di servizio: il ticket non esce dal nodo (`backend/routers/pannello_pve.py`, `backend/services/pannello_pve.py`).
+- La chiave del pannello: nasce spenta, la crea, rifà o revoca un admin da Impostazioni → Generale → «Pannello nella UI di Proxmox», si salva solo come impronta e si vede una volta; apre solo i job di una VM e il loro avvio, agisce a nome dell'admin che l'ha creata e smette di valere se quell'admin non lo è più. Login, 2FA e ruoli non cambiano (`frontend/src/views/settings/PannelloProxmox.vue`).
 - Voce «DA-PXREPL» nel menu Datacenter della UI di Proxmox, che apre l'app in una scheda a parte col suo accesso; si installa nodo per nodo con `pve_ui/installa-ui.sh attiva <url>` e un hook di apt la rimette dopo gli aggiornamenti di pve-manager. È fuori dall'app: non serve un rilascio (`pve_ui/`).
 - Disegno della replica di VM senza ZFS, su qualunque storage, in due strade: via PBS confrontando gli indici dei backup, oppure con un motore proprio sulle dirty bitmap di QEMU; serve ai clienti con LVM-thin, directory, NFS o Ceph, che oggi restano senza replica ([docs/replica-senza-zfs.md](docs/replica-senza-zfs.md)).
 - Applicatore di prova: comando `verifica-disco`, che rilegge tutto il disco della replica e lo confronta con l'indice del backup; la prova in laboratorio (DA-PX-04 → PX-NAS) ha dato una replica identica allo snapshot nuovo (`scripts/prove/replica-pbs/PROVA.md`).
 - Prova della strada via PBS, fuori dal prodotto: applicatore che scrive sul disco della replica solo i blocchi cambiati fra due snapshot, a vuoto di serie, e procedura di laboratorio (`scripts/prove/replica-pbs/`).
+
+### Correzioni
+- Replica via PBS: nell'elenco il gruppo e il dettaglio dell'ultimo giro finivano attaccati al nome invece che sotto (la classe `d-block` non esiste nel CSS del progetto) (`frontend/src/views/ReplicaPBS.vue`).
 
 
 ## [3.57.0] - 2026-12-13

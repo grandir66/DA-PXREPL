@@ -2491,5 +2491,24 @@
     "file": "File",
     "dimensione": "Dimensione",
     "comeRipristinare": "Come ripristinare"
+  },
+  "pannelloPve": {
+    "titolo": "Pannello nella UI di Proxmox",
+    "aiuto": "Mostra i job DA-PXREPL nella voce «DA-PXREPL» di ogni VM e CT della UI di Proxmox, con «Avvia ora». Il servizio sui nodi Proxmox usa questa chiave; chi guarda deve avere VM.Audit sulla VM, chi avvia VM.Backup. La chiave apre solo quelle due cose e agisce a nome dell'admin che la crea.",
+    "acceso": "Acceso",
+    "spento": "Spento",
+    "crea": "Crea la chiave e accendi",
+    "rifai": "Rifai la chiave",
+    "spegni": "Spegni e togli la chiave",
+    "chiaveNuova": "Chiave nuova, da installare sui nodi Proxmox",
+    "copia": "Copia",
+    "copiata": "Chiave copiata",
+    "unaVolta": "Si vede solo adesso: non si potrà rileggere. Rifacendola, quella sui nodi smette di valere.",
+    "confermaRifai": "Rifare la chiave? Quella installata sui nodi Proxmox smette subito di valere.",
+    "confermaSpegni": "Spegnere il pannello? I nodi Proxmox non vedranno più i job finché non si crea una chiave nuova.",
+    "erroreCarico": "Stato del pannello Proxmox non letto",
+    "erroreCrea": "Chiave non creata",
+    "erroreSpegni": "Pannello non spento",
+    "erroreCopia": "Copia non riuscita"
   }
 }

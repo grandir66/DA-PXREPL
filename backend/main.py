@@ -22,6 +22,7 @@ from routers import nas_sync_jobs
 from routers import due_fattori as due_fattori_router
 from routers import replica_lotti
 from routers import replica_pbs
+from routers import pannello_pve as pannello_pve_router
 from routers import pbs_stato
 from routers import client_salvanza
 from routers import fallbck as fallbck_router
@@ -130,7 +131,7 @@ _DOCS_ACCESI = os.environ.get("DAPX_DOCS", "false").lower() == "true"
 app = FastAPI(
     title="DAPX-backandrepl",
     description="Sistema centralizzato di backup e replica per Proxmox VE. Supporta ZFS (Sanoid/Syncoid), BTRFS (btrfs send/receive) e PBS (Proxmox Backup Server).",
-    version="3.57.0",
+    version="3.58.0",
     lifespan=lifespan,
     # L'elenco delle API non si pubblica in esercizio (25/11/2026): si accende
     # con DAPX_DOCS=true.
@@ -228,6 +229,7 @@ if dapx_mode == "full":
     app.include_router(nas_sync_jobs.router, prefix="/api/nas-sync", tags=["Repliche dati (NAS Sync v2)"])
     app.include_router(vm_snapshot_jobs.router, prefix="/api/vm-snapshots", tags=["Snapshot VM"])
     app.include_router(schedule_router.router, prefix="/api/schedule", tags=["Schedule"])
+    app.include_router(pannello_pve_router.router, prefix="/api/pannello-pve", tags=["Pannello nella UI di Proxmox"])
 
 
 # Health check (non richiede autenticazione).
@@ -239,7 +241,7 @@ async def health_check():
     from datetime import datetime as _dt
     payload: dict = {
         "status": "healthy",
-        "version": "3.57.0",
+        "version": "3.58.0",
         "auth_enabled": True,
         "mode": dapx_mode,
         "checks": {},

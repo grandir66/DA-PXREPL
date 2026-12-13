@@ -204,6 +204,11 @@
  <SSHKeys />
  </div>
 
+ <!-- PANNELLO PROXMOX (admin) -->
+ <div v-if="activeTab === 'general' && isAdmin" class="card" style="margin-top: 24px;">
+ <PannelloProxmox />
+ </div>
+
  <!-- SYSLOG TAB -->
  <div v-if="activeTab === 'syslog'" class="card">
  <SyslogRemoto />
@@ -230,6 +235,7 @@ import Certificates from './settings/Certificates.vue';
 import SSHKeys from './settings/SSHKeys.vue';
 import SyslogRemoto from './settings/SyslogRemoto.vue';
 import SyslogEsiti from './settings/SyslogEsiti.vue';
+import PannelloProxmox from './settings/PannelloProxmox.vue';
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()

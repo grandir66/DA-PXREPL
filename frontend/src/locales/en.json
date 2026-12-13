@@ -2491,5 +2491,24 @@
     "file": "Files",
     "dimensione": "Size",
     "comeRipristinare": "How to restore"
+  },
+  "pannelloPve": {
+    "titolo": "Proxmox UI panel",
+    "aiuto": "Shows DA-PXREPL jobs in the «DA-PXREPL» entry of every VM and CT in the Proxmox UI, with «Run now». The service on the Proxmox nodes uses this key; viewers need VM.Audit on the VM, running needs VM.Backup. The key opens only those two things and acts on behalf of the admin who creates it.",
+    "acceso": "On",
+    "spento": "Off",
+    "crea": "Create key and turn on",
+    "rifai": "Recreate key",
+    "spegni": "Turn off and remove key",
+    "chiaveNuova": "New key, to install on the Proxmox nodes",
+    "copia": "Copy",
+    "copiata": "Key copied",
+    "unaVolta": "Shown only now: it cannot be read again. Recreating it invalidates the one on the nodes.",
+    "confermaRifai": "Recreate the key? The one installed on the Proxmox nodes stops working immediately.",
+    "confermaSpegni": "Turn off the panel? The Proxmox nodes will not see the jobs until a new key is created.",
+    "erroreCarico": "Proxmox panel status not read",
+    "erroreCrea": "Key not created",
+    "erroreSpegni": "Panel not turned off",
+    "erroreCopia": "Copy failed"
   }
 }
