@@ -1,5 +1,32 @@
 # TASKS — DA-PXREPL
 
+## 2026-12-13 — DA-PXREPL nella UI di Proxmox (Riccardo: «Collegamento e poi VM»)
+
+Tecnica presa da ANAS e già in uso per ProxReporter (`~/Progetti/Proxreporter/pve_ui/`).
+
+- [x] **Tappa 1, collegamento**: voce «DA-PXREPL» nel menu Datacenter che apre
+      `https://192.168.4.199` in una scheda a parte (l'app vieta l'incorniciatura,
+      `frame-ancestors 'none'` della 3.28.4, e resta così). Installata il 13/12 su
+      DA-PX-01…05 (`/opt/dapxrepl-ui/installa-ui.sh`, copie del template in
+      `/root/index.html.tpl.bak-*`, hook `/etc/apt/apt.conf.d/80dapxrepl-ui`). Verificato:
+      JS servito (200) e sintassi valida su tutti i nodi. Resa a schermo non vista.
+- [ ] **Tappa 2, pannelli sulla VM — zona rossa (accesso), livello completo, aspetta l'ok.**
+      Disegno proposto:
+      - voce «DA-PXREPL» nel menu di ogni VM e CT: i job di quella VM (replica ZFS, replica
+        via PBS, snapshot, backup PBS) con ultima corsa ed esito, prossima corsa, copie sulla
+        destinazione; pulsanti «Avvia ora» e «Apri in DA-PXREPL»;
+      - **il ticket di Proxmox non esce dal nodo**: come per ProxReporter, un servizio locale
+        sul nodo (porta 8009) verifica il ticket con pveproxy e i permessi sulla VM
+        (`VM.Audit` per leggere, `VM.Backup` per «Avvia ora»), poi chiama DA-PXREPL con una
+        **chiave di servizio** a permessi stretti (sola lettura dei job per id VM + avvio di
+        un job), salvata solo sui nodi, mai nel browser;
+      - in DA-PXREPL: un tipo di chiave «pannello Proxmox» limitato a quelle rotte, registro
+        degli accessi con l'utente Proxmox dichiarato dal nodo, accendibile e revocabile
+        dall'admin; niente modifiche a login, 2FA o ruoli esistenti.
+      Da decidere con Riccardo: (1) «Avvia ora» con `VM.Backup` o solo con `Sys.Modify`;
+      (2) la chiave di servizio una per sito o una per nodo; (3) se a DTS va accesa insieme
+      a Domarc o dopo.
+
 
 ## 2026-12-13 — FallBCK nel DA-PXREPL (Riccardo: «abilitiamo la funzione e la usiamo per domarc, per il da-repl di domarc; la mettiamo come versione alpha per gli altri»)
 
