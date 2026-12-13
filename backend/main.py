@@ -21,7 +21,6 @@ from routers import file_endpoints, file_replication_jobs
 from routers import nas_sync_jobs
 from routers import due_fattori as due_fattori_router
 from routers import replica_lotti
-from routers import replica_pbs
 from routers import pbs_stato
 from routers import client_salvanza
 from routers import vm_snapshot_jobs
@@ -129,7 +128,7 @@ _DOCS_ACCESI = os.environ.get("DAPX_DOCS", "false").lower() == "true"
 app = FastAPI(
     title="DAPX-backandrepl",
     description="Sistema centralizzato di backup e replica per Proxmox VE. Supporta ZFS (Sanoid/Syncoid), BTRFS (btrfs send/receive) e PBS (Proxmox Backup Server).",
-    version="3.53.0",
+    version="3.53.1",
     lifespan=lifespan,
     # L'elenco delle API non si pubblica in esercizio (25/11/2026): si accende
     # con DAPX_DOCS=true.
@@ -212,7 +211,6 @@ if dapx_mode == "full":
     app.include_router(snapshots.router, prefix="/api/snapshots", tags=["Snapshots"])
     app.include_router(sync_jobs.router, prefix="/api/sync-jobs", tags=["Sync Jobs"])
     app.include_router(replica_lotti.router, prefix="/api/replica-lotti", tags=["Job di replica con più VM"])
-    app.include_router(replica_pbs.router, prefix="/api/replica-pbs", tags=["Replica via PBS"])
     app.include_router(backup_jobs.router, prefix="/api/backup-jobs", tags=["Backup Jobs (PBS)"])
     app.include_router(recovery_jobs.router, prefix="/api/recovery-jobs", tags=["Recovery Jobs (PBS)"])
     app.include_router(pbs_stato.router, prefix="/api/pbs", tags=["Stato PBS"])
@@ -237,7 +235,7 @@ async def health_check():
     from datetime import datetime as _dt
     payload: dict = {
         "status": "healthy",
-        "version": "3.53.0",
+        "version": "3.53.1",
         "auth_enabled": True,
         "mode": dapx_mode,
         "checks": {},

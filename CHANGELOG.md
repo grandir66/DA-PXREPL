@@ -14,6 +14,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 
 
+
+## [3.53.1] - 2026-12-13
+
+### Correzioni
+- La 3.53.0 non partiva: nel suo commit era finita l'importazione di `routers/replica_pbs`, lavoro non ancora committato di un'altra sessione. Tolta la riga; la replica via PBS arriverà col suo rilascio.
+
 ## [3.53.0] - 2026-12-13
 
 ### Aggiunte
