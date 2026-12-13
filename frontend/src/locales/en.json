@@ -109,7 +109,13 @@
     "cacheAggiornataDettaglio": "Node and VM data is being refreshed",
     "erroreAggiornamento": "Refresh failed",
     "backupPc": "PC backup",
-    "replicaPbs": "Replica via PBS"
+    "replicaPbs": "Replica via PBS",
+    "gruppoReplicheVm": "VM replication",
+    "gruppoReplicheDati": "Data replication",
+    "gruppoBackup": "Backup",
+    "gruppoMigrazioni": "Migration",
+    "gruppoSnapshot": "Snapshots",
+    "backupApplicazioni": "Applications"
   },
   "login": {
     "setupIniziale": "Initial setup",

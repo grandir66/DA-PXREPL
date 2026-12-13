@@ -34,38 +34,58 @@
         </div>
 
         <div class="nav-group">
-          <div class="nav-group-title">{{ t('menu.replicheBackup') }}</div>
-          <router-link :to="{ name: 'replication' }" class="nav-item" active-class="active">
-            <Icon name="archive" :size="16" />
+          <div class="nav-group-title"><i class="fam-punto fam-replica"></i>{{ t('menu.gruppoReplicheVm') }}</div>
+          <router-link :to="{ name: 'replication' }" class="nav-item nav-job" active-class="active">
+            <IconaJob tipo="replica_zfs" :size="12" />
             <span>{{ t('menu.repliche') }}</span>
           </router-link>
-          <router-link :to="{ name: 'file-data-replication' }" class="nav-item" active-class="active">
-            <Icon name="folder" :size="16" />
-            <span>{{ t('menu.replicheFileDati') }}</span>
-          </router-link>
-          <router-link :to="{ name: 'replica-pbs' }" class="nav-item" active-class="active">
-            <Icon name="copy" :size="16" />
+          <router-link :to="{ name: 'replica-pbs' }" class="nav-item nav-job" active-class="active">
+            <IconaJob tipo="replica_pbs" :size="12" />
             <span>{{ t('menu.replicaPbs') }}</span>
           </router-link>
-          <router-link :to="{ name: 'vm-snapshots' }" class="nav-item" active-class="active">
-            <Icon name="camera" :size="16" />
-            <span>{{ t('menu.snapshotVm') }}</span>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title"><i class="fam-punto fam-replica"></i>{{ t('menu.gruppoReplicheDati') }}</div>
+          <router-link :to="{ name: 'file-data-replication' }" class="nav-item nav-job" active-class="active">
+            <IconaJob tipo="replica_dati" :size="12" />
+            <span>{{ t('menu.replicheFileDati') }}</span>
           </router-link>
-          <router-link :to="{ name: 'pbs-backup' }" class="nav-item" active-class="active">
-            <Icon name="database" :size="16" />
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title"><i class="fam-punto fam-backup"></i>{{ t('menu.gruppoBackup') }}</div>
+          <router-link :to="{ name: 'pbs-backup' }" class="nav-item nav-job" active-class="active">
+            <IconaJob tipo="backup_pbs" :size="12" />
             <span>{{ t('menu.pbsBackup') }}</span>
           </router-link>
-          <router-link :to="{ name: 'backup-pc' }" class="nav-item" active-class="active">
-            <Icon name="download" :size="16" />
+          <router-link :to="{ name: 'backup-pc' }" class="nav-item nav-job" active-class="active">
+            <IconaJob tipo="backup_pc" :size="12" />
             <span>{{ t('menu.backupPc') }}</span>
           </router-link>
-          <router-link :to="{ name: 'migration-jobs' }" class="nav-item" active-class="active">
-            <Icon name="arrow-right-left" :size="16" />
+          <router-link :to="{ name: 'backup-applicazioni' }" class="nav-item nav-job" active-class="active">
+            <IconaJob tipo="backup_app" :size="12" />
+            <span>{{ t('menu.backupApplicazioni') }}</span>
+          </router-link>
+          <router-link :to="{ name: 'host-backup' }" class="nav-item nav-job" active-class="active">
+            <IconaJob tipo="backup_host" :size="12" />
+            <span>{{ t('menu.hostBackup') }}</span>
+          </router-link>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title"><i class="fam-punto fam-migrazione"></i>{{ t('menu.gruppoMigrazioni') }}</div>
+          <router-link :to="{ name: 'migration-jobs' }" class="nav-item nav-job" active-class="active">
+            <IconaJob tipo="migrazione" :size="12" />
             <span>{{ t('menu.migrazioni') }}</span>
           </router-link>
-          <router-link :to="{ name: 'host-backup' }" class="nav-item" active-class="active">
-            <Icon name="shield" :size="16" />
-            <span>{{ t('menu.hostBackup') }}</span>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title"><i class="fam-punto fam-snapshot"></i>{{ t('menu.gruppoSnapshot') }}</div>
+          <router-link :to="{ name: 'vm-snapshots' }" class="nav-item nav-job" active-class="active">
+            <IconaJob tipo="snapshot" :size="12" />
+            <span>{{ t('menu.snapshotVm') }}</span>
           </router-link>
         </div>
 
@@ -136,6 +156,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import nodesService from '../services/nodes'
 import Icon from '../components/ui/Icon.vue'
+import IconaJob from '../components/ui/IconaJob.vue'
 import ToastContainer from '../components/ui/ToastContainer.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import { useToast, errorMessage } from '../stores/toast'
@@ -267,6 +288,20 @@ onMounted(async () => {
 .nav-item.active :deep(svg) {
   color: var(--color-cian);
 }
+.nav-job :deep(svg) { color: inherit; }
+.nav-job.active :deep(.icona-job) { box-shadow: 0 0 0 1.5px var(--color-cian); }
+.fam-punto {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: 0;
+}
+.fam-punto.fam-replica { background: var(--fam-replica); }
+.fam-punto.fam-backup { background: var(--fam-backup); }
+.fam-punto.fam-migrazione { background: var(--fam-migrazione); }
+.fam-punto.fam-snapshot { background: var(--fam-snapshot); }
 .nav-item:disabled {
   opacity: 0.6;
   cursor: progress;

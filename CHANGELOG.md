@@ -5,6 +5,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.59.0] - 2026-12-14
+
+### Modifiche
+- Menu in cinque famiglie di job al posto di «Repliche & Backup»: Repliche VM, Repliche dati, Backup, Migrazioni, Snapshot (Riccardo, 14/12: «distinguiamo per colore le repliche dai backup e dalle migrazioni»). Ogni tipo di job ha un'icona sua e ogni famiglia un colore, distinti anche per luminanza: repliche ciano, backup chiaro con segno navy, migrazioni giallo, snapshot grigio (`frontend/src/utils/tipiJob.ts`, `frontend/src/components/ui/IconaJob.vue`, `frontend/src/layouts/MainLayout.vue`). Le stesse icone sono nei gruppi della dashboard. È la base per un elenco unico dei job.
+- Backup delle applicazioni (FallBCK, alpha) è una pagina a sé, `/backup-applicazioni`, sotto Backup, e non più una scheda di Backup PBS (Riccardo, 14/12: «non deve essere dentro ai backup pbs standard»); il vecchio indirizzo della scheda porta alla pagina nuova (`frontend/src/views/BackupApplicazioni.vue`, `frontend/src/views/PBSBackup.vue`).
+
 ## [3.58.4] - 2026-12-13
 
 ### Correzioni

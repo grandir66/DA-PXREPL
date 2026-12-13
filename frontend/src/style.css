@@ -53,6 +53,11 @@
   --color-cian: #00a7e7;
   --color-cian-hover: #0095d0;
   --color-gold: #ffd400;
+  /* Famiglie di job (utils/tipiJob.ts): distinte anche per luminanza */
+  --fam-replica: #00a7e7;
+  --fam-backup: #e6eef4;
+  --fam-migrazione: #ffd400;
+  --fam-snapshot: #6b7c88;
 
   /* Accento: il ciano per le scritte */
   --color-primary: #006c96;

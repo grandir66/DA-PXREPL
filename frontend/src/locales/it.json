@@ -109,7 +109,13 @@
     "cacheAggiornataDettaglio": "Dati di nodi e VM in aggiornamento",
     "erroreAggiornamento": "Errore aggiornamento",
     "backupPc": "Backup dei PC",
-    "replicaPbs": "Replica via PBS"
+    "replicaPbs": "Replica via PBS",
+    "gruppoReplicheVm": "Repliche VM",
+    "gruppoReplicheDati": "Repliche dati",
+    "gruppoBackup": "Backup",
+    "gruppoMigrazioni": "Migrazioni",
+    "gruppoSnapshot": "Snapshot",
+    "backupApplicazioni": "Applicazioni"
   },
   "login": {
     "setupIniziale": "Setup iniziale",

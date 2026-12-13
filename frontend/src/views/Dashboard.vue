@@ -65,6 +65,7 @@
             <tbody v-for="gr in gruppiJob" :key="gr.tipo">
               <tr class="riga-gruppo">
                 <th colspan="5">
+                  <IconaJob :tipo="ICONA[gr.tipo]" :size="11" class="ic-gruppo" />
                   {{ t(`cruscotto.tipo.${gr.tipo}`) }}
                   <span class="n">{{ gr.righe.length }}</span>
                   <RouterLink :to="LINK[gr.tipo]" class="link-gruppo">{{ t('cruscotto.job.apri') }}</RouterLink>
@@ -253,6 +254,8 @@
 </template>
 
 <script setup lang="ts">
+import IconaJob from '../components/ui/IconaJob.vue'
+import type { TipoJob } from '../utils/tipiJob'
 // Dashboard (3.43.0): KPI, esiti dei job degli ultimi 14 giorni, nodi, storage
 // e VM con le loro protezioni. Tutto in sola lettura: i dati vengono dalle
 // cache del backend (nodi, VM, PBS) e dal registro delle esecuzioni; solo le
@@ -285,6 +288,18 @@ const toast = useToast()
 
 const GIORNI = 14
 const ORDINE: TipoJobCruscotto[] = ['replica', 'replica_pbs', 'ripristino_pbs', 'backup_pbs', 'snapshot_vm', 'nas', 'file', 'host', 'migrazione']
+const ICONA: Record<TipoJobCruscotto, TipoJob> = {
+  replica: 'replica_zfs',
+  replica_pbs: 'replica_pbs',
+  ripristino_pbs: 'ripristino_pbs',
+  backup_pbs: 'backup_pbs',
+  snapshot_vm: 'snapshot',
+  nas: 'replica_dati',
+  file: 'replica_dati',
+  host: 'backup_host',
+  migrazione: 'migrazione',
+}
+
 const LINK: Record<TipoJobCruscotto, string | { name: string; query?: Record<string, string> }> = {
   replica: '/replication',
   replica_pbs: '/replica-pbs',
@@ -868,6 +883,7 @@ function vaiA(key: string) {
 .job-14 tr.spento td {
   opacity: 0.6;
 }
+.ic-gruppo { margin-right: 6px; vertical-align: -3px; }
 .riga-gruppo th {
   position: static;
   background: var(--color-bg-body);

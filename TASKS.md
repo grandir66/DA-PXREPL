@@ -4,9 +4,11 @@
 
 Riccardo: «la pagina dei backup degli applicativi non deve essere dentro ai backup pbs standard»; «i job di replica pbs con lo stesso gruppo dovrebbe essere possibile modificarli anche insieme»; «una iconcina specifica per indicare ogni tipo di JOB … perché potremmo avere alla fine un unico elenco o interfaccia per gestire tutto con un menù che ci permette di selezionare cosa fare».
 
-- [ ] FallBCK come pagina a sé `/backup-applicazioni` con voce di menu sotto «Repliche & Backup» (come «Backup dei PC»), tolta la scheda da Backup PBS; il vecchio indirizzo della scheda porta alla pagina nuova.
+- [x] (3.59.0) FallBCK come pagina a sé `/backup-applicazioni` con voce di menu sotto «Repliche & Backup» (come «Backup dei PC»), tolta la scheda da Backup PBS; il vecchio indirizzo della scheda porta alla pagina nuova.
 - [ ] Replica via PBS: «Modifica gruppo» che cambia insieme i job dello stesso gruppo (campi da confermare con Riccardo); mappatura per VM resta per job.
-- [ ] Un'icona per tipo di job, in un solo componente condiviso (repliche ZFS, replica via PBS, backup PBS, snapshot, dati NAS/S3, backup PC, applicazioni, host, migrazioni), usata in menu, dashboard ed elenchi.
+- [x] (3.59.0, menu e gruppi della dashboard; elenchi dei job ancora da fare) Un'icona per tipo di job, in un solo componente condiviso (repliche ZFS, replica via PBS, backup PBS, snapshot, dati NAS/S3, backup PC, applicazioni, host, migrazioni), usata in menu, dashboard ed elenchi.
+- [x] (3.59.0, Riccardo: «sì mi piace») Colore per famiglia (Riccardo, 14/12: «distinguiamo per colore le repliche dai backup e dalle migrazioni, e così anche le voci del menu»), distinguibile per luminanza: Repliche ciano, Backup navy, Migrazioni giallo, Snapshot grigio. Menu a regime in cinque gruppi: Repliche VM, Repliche Dati, Backup, Migrazioni, Snapshot.
+- [ ] Snapshot: Riccardo «vediamo se avere una voce, ci sono alcune anomalie tra sanoid e snap proxmox». Prima di decidere la voce, misurare le anomalie (snapshot di Sanoid e di Proxmox sullo stesso dataset).
 - [ ] (dopo) Elenco unico di tutti i job con filtro per tipo e «Nuovo job» con la scelta del tipo: direzione indicata da Riccardo, da disegnare quando le icone ci sono.
 
 ## 2026-12-13 — Menu: Sanoid sotto Sistema, «Replica via PBS» non doppia (Riccardo: «questo menù nelle repliche ora forse è fuorviante»)

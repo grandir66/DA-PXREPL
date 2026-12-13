@@ -81,6 +81,11 @@ const router = createRouter({
                     component: () => import('../views/BackupPC.vue')
                 },
                 {
+                    path: 'backup-applicazioni',
+                    name: 'backup-applicazioni',
+                    component: () => import('../views/BackupApplicazioni.vue')
+                },
+                {
                     path: 'pbs-backup',
                     name: 'pbs-backup',
                     component: () => import('../views/PBSBackup.vue')
