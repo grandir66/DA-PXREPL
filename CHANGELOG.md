@@ -5,6 +5,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.60.1] - 2026-12-14
+
+### Correzioni
+- Dashboard: il colore del giorno lo decide l'ultima corsa conclusa, non la peggiore (Riccardo, 14/12: con una replica via PBS ogni poche ore un solo errore teneva rosso tutto il giorno anche dopo giri riusciti). Gli errori precedenti restano nel titolo della casella. Vale per tutti i tipi di job.
+- Replica via PBS: all'avvio del servizio i giri rimasti «started» (servizio riavviato o aggiornato a metà giro) diventano «failed» con «giro interrotto da un riavvio del servizio», e il job torna fermo. Prima restavano aperti per sempre e la dashboard li mostrava come corse mai concluse (`chiudi_giri_appesi`, `backend/main.py`).
+
 ## [3.60.0] - 2026-12-14
 
 ### Aggiunte

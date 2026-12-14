@@ -261,6 +261,26 @@ def _mib(byte: int) -> str:
 
 # ------------------------------------------------------------------ giro completo
 
+def chiudi_giri_appesi() -> int:
+    """All'avvio nessun giro è in corso: le righe rimaste «started» (servizio riavviato o
+    aggiornato a metà giro) diventano «failed» e il job torna fermo. Prima restavano
+    aperte per sempre e la dashboard le mostrava come corse mai concluse (Riccardo, 14/12)."""
+    db = SessionLocal()
+    try:
+        n = 0
+        for log in db.query(JobLog).filter(JobLog.job_type == "replica_pbs", JobLog.status == "started").all():
+            log.status, log.completed_at = "failed", log.completed_at or datetime.utcnow()
+            log.error = "giro interrotto da un riavvio del servizio"
+            n += 1
+        for job in db.query(ReplicaPBSJob).filter(ReplicaPBSJob.current_status == "running").all():
+            job.current_status = "idle"
+        db.commit()
+        return n
+    finally:
+        db.close()
+
+
+
 async def esegui_giro(job_id: int, triggered_by: Optional[int] = None, manuale: bool = False) -> None:
     from services.notification_service import notification_service
 

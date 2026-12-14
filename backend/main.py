@@ -87,6 +87,14 @@ async def lifespan(app: FastAPI):
     except Exception as _exc:  # noqa: BLE001 — il reconcile non deve bloccare l'avvio
         logger.warning(f"file_replication reconcile all'avvio fallito: {_exc}")
 
+    try:
+        from services.replica_pbs.esecuzione import chiudi_giri_appesi
+        _n = chiudi_giri_appesi()
+        if _n:
+            logger.warning(f"replica via PBS: {_n} giri interrotti chiusi all'avvio")
+    except Exception as _exc:  # noqa: BLE001 — non deve bloccare l'avvio
+        logger.warning(f"replica via PBS: chiusura dei giri interrotti fallita: {_exc}")
+
     # Inizializza configurazione di default
     db = SessionLocal()
     try:
@@ -131,7 +139,7 @@ _DOCS_ACCESI = os.environ.get("DAPX_DOCS", "false").lower() == "true"
 app = FastAPI(
     title="DAPX-backandrepl",
     description="Sistema centralizzato di backup e replica per Proxmox VE. Supporta ZFS (Sanoid/Syncoid), BTRFS (btrfs send/receive) e PBS (Proxmox Backup Server).",
-    version="3.60.0",
+    version="3.60.1",
     lifespan=lifespan,
     # L'elenco delle API non si pubblica in esercizio (25/11/2026): si accende
     # con DAPX_DOCS=true.
@@ -241,7 +249,7 @@ async def health_check():
     from datetime import datetime as _dt
     payload: dict = {
         "status": "healthy",
-        "version": "3.60.0",
+        "version": "3.60.1",
         "auth_enabled": True,
         "mode": dapx_mode,
         "checks": {},

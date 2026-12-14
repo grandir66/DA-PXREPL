@@ -462,14 +462,20 @@ const esecuzioniPerJob = computed(() => {
   return m
 })
 
+// Il giorno lo decide l'ULTIMA corsa conclusa (Riccardo, 14/12: con una replica ogni poche
+// ore un solo errore del mattino colorava di rosso tutto il giorno anche dopo giri riusciti).
+// Gli errori di prima restano nel titolo della casella (✕ n).
 function esitoGiorno(es: EsecuzioneCruscotto[], oggi: boolean): Esito {
   if (!es.length) return 'none'
-  if (es.some(e => FALLITI.has(e.stato))) return 'err'
-  if (es.some(e => AVVISI.has(e.stato))) return 'warn'
-  const inCorso = es.some(e => IN_CORSO.has(e.stato))
-  if (inCorso && oggi) return 'run'
-  if (es.some(e => e.stato === 'success')) return 'ok'
-  return 'warn' // partita e mai conclusa, o stato che non conosciamo
+  const ordinate = [...es].sort((a, b) => String(a.inizio).localeCompare(String(b.inizio)))
+  const recente = ordinate[ordinate.length - 1]
+  if (oggi && recente && IN_CORSO.has(recente.stato)) return 'run'
+  const concluse = ordinate.filter(e => !IN_CORSO.has(e.stato))
+  const ultima = concluse[concluse.length - 1]
+  if (!ultima) return 'warn' // partita e mai conclusa
+  if (FALLITI.has(ultima.stato)) return 'err'
+  if (ultima.stato === 'success') return 'ok'
+  return 'warn'
 }
 
 function titoloGiorno(etichetta: string, es: EsecuzioneCruscotto[]): string {
