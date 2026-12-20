@@ -5,6 +5,13 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.60.2] - 2026-12-20
+
+### Correzioni
+- Replica via PBS: il giro segue la VM. Se la VM è passata su un altro nodo censito, il backup parte da lì e il job si aggiorna; se è uscita dal cluster o è su un nodo non censito, il giro fallisce con una frase chiara. Prima `vzdump` lanciato sul nodo vecchio non faceva niente ed usciva 0, il giro ripiegava sull'ultimo backup del PBS e risultava «riuscito, 0 blocchi»: a Domarc il 20/12 le VM 334, 533 e 110 erano ferme da uno o due giorni senza un avviso (Riccardo aveva spostato VM fra gli host).
+- Replica via PBS: un giro è riuscito solo se l'output di `vzdump` contiene «Finished Backup of VM N» e lo snapshot creato; niente più ripiego sull'ultimo backup trovato.
+- Replica via PBS, prova a vuoto: dice dove sta la VM nel cluster e controlla il nodo dove sta davvero.
+
 ## [3.60.1] - 2026-12-14
 
 ### Correzioni

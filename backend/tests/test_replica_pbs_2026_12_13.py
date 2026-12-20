@@ -210,3 +210,24 @@ def test_replica_del_job_e_ripristino_interrotto():
     assert not rp.ripristino_interrotto("lock: create\n", "", 20334)          # senza segno: non è nostra
     assert not rp.ripristino_interrotto("lock: create\n", "20335", 20334)
     assert not rp.ripristino_interrotto("name: altra\nlock: backup\n", "20334", 20334)
+
+
+def test_backup_senza_vm_non_e_riuscito_e_il_job_segue_la_vm():
+    """20/12/2026: VM spostate da Riccardo, vzdump sul nodo vecchio non stampava niente ed usciva 0,
+    il giro ripiegava sull'ultimo backup e risultava «riuscito, 0 blocchi» senza copiare niente."""
+    vero = ("INFO: Starting Backup of VM 334 (qemu)\n"
+            "INFO: creating Proxmox Backup Server archive 'vm/334/2026-12-20T15:34:48Z'\n"
+            "INFO: Finished Backup of VM 334 (00:00:38)\n")
+    assert rp.snapshot_del_backup(vero, 334) == "vm/334/2026-12-20T15:34:48Z"
+    assert rp.snapshot_del_backup("", 334) is None
+    assert rp.snapshot_del_backup(vero.replace("Finished", "Failed"), 334) is None
+    assert rp.snapshot_del_backup(vero, 33) is None
+
+    censiti = {"DA-PX-01": object(), "DA-PX-03": object()}
+    assert rp.nodo_della_vm({334: "DA-PX-03"}, 334, "DA-PX-03", censiti) == ("DA-PX-03", None)
+    assert rp.nodo_della_vm({334: "DA-PX-01"}, 334, "DA-PX-03", censiti) == ("DA-PX-01", None)
+    assert rp.nodo_della_vm(None, 334, "DA-PX-03", censiti) == ("DA-PX-03", None)
+    nodo, err = rp.nodo_della_vm({1: "DA-PX-01"}, 450, "DA-PX-04", censiti)
+    assert nodo is None and "non è più nel cluster" in err
+    nodo, err = rp.nodo_della_vm({334: "ALTRO"}, 334, "DA-PX-03", censiti)
+    assert nodo is None and "non è censito" in err

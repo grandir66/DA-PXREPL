@@ -54,6 +54,39 @@ def snapshot_da_output(testo: str, vmid: int) -> Optional[str]:
     return max(trovati) if trovati else None
 
 
+def snapshot_del_backup(testo: str, vmid: int) -> Optional[str]:
+    """Lo snapshot creato da QUESTO vzdump, o None se vzdump non ha fatto il backup della VM.
+
+    20/12/2026: lanciato su un nodo dove la VM non c'è più, vzdump non stampa niente ed esce 0;
+    il vecchio ripiego sull'ultimo backup del PBS faceva risultare «riuscito, 0 blocchi» un giro
+    che non aveva copiato niente (VM 334, 533, 110 di Domarc ferme per un giorno senza avvisi).
+    """
+    if not re.search(rf"Finished Backup of VM {int(vmid)}\b", testo or ""):
+        return None
+    return snapshot_da_output(testo, vmid)
+
+
+def nodo_della_vm(vm_del_cluster: Optional[dict], vmid: int, registrato: str,
+                  censiti: dict) -> tuple[Optional[str], Optional[str]]:
+    """(nome del nodo da cui fare il backup, errore). Funzione pura.
+
+    `vm_del_cluster`: vmid → nodo PVE, None se il cluster non ha risposto (si resta sul registrato:
+    se la VM non c'è, il controllo sull'output di vzdump ferma il giro). `censiti`: nome → Node.
+    """
+    if vm_del_cluster is None:
+        return registrato, None
+    nodo = vm_del_cluster.get(int(vmid))
+    if nodo is None:
+        return None, (f"la VM {vmid} non è più nel cluster di {registrato} (spostata fuori o cancellata): "
+                      f"rivedere o spegnere il job")
+    if nodo == registrato:
+        return registrato, None
+    if nodo not in censiti:
+        return None, (f"la VM {vmid} ora è su {nodo}, che non è censito in DA-PXREPL: "
+                      f"censire il nodo col suo nome Proxmox o riportare la VM")
+    return nodo, None
+
+
 def rimappa_rete(valore: str, bridge: Optional[str], vlan: Optional[int], staccata: bool) -> str:
     """Riscrive `netN` della replica: bridge, VLAN e link_down; il resto resta com'è."""
     pezzi = [p for p in valore.split(",") if p]
@@ -163,10 +196,29 @@ async def fase_backup(job: ReplicaPBSJob, src: Node, storage: str) -> str:
     modo = job.backup_mode if job.backup_mode in ("snapshot", "suspend", "stop") else "snapshot"
     out = await _ssh_ok(src, f"vzdump {int(job.vm_id)} --storage {storage} --mode {modo} 2>&1",
                         f"backup della VM {job.vm_id}", 6 * 3600)
-    snap = snapshot_da_output(out, job.vm_id) or await ultimo_snapshot(src, storage, job.vm_id)
+    snap = snapshot_del_backup(out, job.vm_id)
     if not snap:
-        raise ErroreGiro("backup finito ma lo snapshot non si trova nel PBS")
+        coda = " | ".join(r for r in (out or "").strip().splitlines()[-4:]) or "nessun output"
+        raise ErroreGiro(f"vzdump su {src.name} non ha fatto il backup della VM {job.vm_id} ({coda[:300]})")
     return snap
+
+
+async def segui_la_vm(db, job: ReplicaPBSJob, src: Node) -> tuple[Node, Optional[str]]:
+    """Il job è della VM, non dell'host: se la VM è su un altro nodo censito il backup parte da lì
+    e il job si aggiorna; se è fuori dal cluster o su un nodo non censito il giro si ferma."""
+    from services.vm_locator import _mappa_del_cluster_di
+
+    mappa = await _mappa_del_cluster_di(ssh_service, db, src)
+    censiti = {n.name: n for n in db.query(Node).filter(Node.is_active == True,  # noqa: E712
+                                                        Node.node_type == "pve").all()}
+    nome, errore = nodo_della_vm(mappa.vm if mappa is not None else None, job.vm_id, src.name, censiti)
+    if errore:
+        raise ErroreGiro(errore)
+    if nome == src.name:
+        return src, None
+    nuovo = censiti[nome]
+    job.source_node_id = nuovo.id
+    return nuovo, f"la VM {job.vm_id} è passata da {src.name} a {nuovo.name}: il job ora parte da lì"
 
 
 async def fase_pull(job: ReplicaPBSJob, pbs_l: Node, snap: str) -> None:
@@ -305,6 +357,12 @@ async def esegui_giro(job_id: int, triggered_by: Optional[int] = None, manuale: 
         job.current_status, job.last_run, job.fase = "running", inizio, "backup"
         db.commit()
 
+        src, spostata = await segui_la_vm(db, job, src)
+        if spostata:
+            logger.info(f"[replica PBS {job.id}] {spostata}")
+            log.node_name, log.message = f"{src.name} -> {dest.name}", f"{log.message}. {spostata}"
+            db.commit()
+
         ds = job.pbs_datastore or pbs.pbs_datastore or ""
         await assicura_namespace(pbs, ds)
         st_src = await assicura_storage(src, pbs, ds)
@@ -417,8 +475,15 @@ async def prova(job: ReplicaPBSJob, db) -> list[dict]:
             return out
         r = await _ssh(n, "echo ok", 30)
         voce(f"{nome} {n.name} raggiungibile", r.success, "" if r.success else (r.stderr or "")[:200])
+    try:
+        dove, nota = await segui_la_vm(db, job, src)
+        db.rollback()  # la prova non scrive: il job si aggiorna al giro vero
+        voce(f"VM {job.vm_id} nel cluster", True, nota or f"su {dove.name}")
+        src = dove
+    except ErroreGiro as e:
+        voce(f"VM {job.vm_id} nel cluster", False, str(e))
     r = await _ssh(src, f"qm config {int(job.vm_id)} >/dev/null 2>&1", 60)
-    voce(f"VM {job.vm_id} sul nodo sorgente", r.success)
+    voce(f"VM {job.vm_id} sul nodo {src.name}", r.success)
     r = await _ssh(dest, f"pvesm status --storage {id_storage(job.dest_storage)} 2>&1 | tail -1", 60)
     voce(f"storage {job.dest_storage} sulla destinazione", r.success and "active" in r.stdout, r.stdout.strip()[:200])
     for chiave, st in (job.dischi_storage or {}).items():
