@@ -828,3 +828,7 @@ Riccardo, 13/12: «puoi analizzare nel dettaglio questo progetto e vedere come i
 - [x] Avviso «2 coppie di VM» (Riccardo: «vanno risolti»). Nessuna delle due era una replica dei job (le repliche 20003 e 20699 hanno già l'uuid derivato): **PX-NAS VM 106 «DA-SNS-rp-veeam»** (creata il 13/12, probabilmente ripristino Veeam di DA-SNS, spenta, **onboot 1**) e **PX-NAS VM 20005 «Stormshield-SS-EVA2-replica»** (vecchia replica della 699, spenta). Snapshot `pre-uuid-20261213` su entrambe, uuid nuovo casuale, il vecchio scritto nella descrizione. DA-SNS (VM 423) non toccata. Verifica: `grep -m1 smbios1` su DA-PX-01 e PX-NAS, 79 VM, nessun doppione.
 - [x] 13/12 Riccardo «Sì, spegnilo»: VM 106 onboot 0 (riletto). Riccardo «togli»: VM 20005 tolta da PX-NAS (qm destroy) e il suo disco `ZFS-LARGE/replica/vm-666-disk-0` (1,85 GB, nome di una VM 666 inesistente, che qm destroy non toglie) cancellato con zfs destroy -r dopo aver verificato che nessuna VM lo usasse.
 
+
+## 2026-12-20 — CT DA-PXREPL: sanoid locale e unità ZFS
+
+- [x] Nel CT 332 (non privilegiato, niente ZFS) `sanoid.timer` partiva ogni 15 minuti e falliva (manca `/etc/sanoid/sanoid.conf`), e le unità `zfs-*` fallivano all'avvio. Riccardo: «vanno verificati». Disattivato `sanoid.timer` e mascherate le unità `zfs-*` nel CT (la app usa sanoid/syncoid sui nodi via ssh). Da ricordare se si rifà il CT con `install.sh`, che li riattiva. Dettaglio in DA-Infra `TASKS.md`.
