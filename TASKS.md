@@ -832,3 +832,9 @@ Riccardo, 13/12: «puoi analizzare nel dettaglio questo progetto e vedere come i
 ## 2026-12-20 — CT DA-PXREPL: sanoid locale e unità ZFS
 
 - [x] Nel CT 332 (non privilegiato, niente ZFS) `sanoid.timer` partiva ogni 15 minuti e falliva (manca `/etc/sanoid/sanoid.conf`), e le unità `zfs-*` fallivano all'avvio. Riccardo: «vanno verificati». Disattivato `sanoid.timer` e mascherate le unità `zfs-*` nel CT (la app usa sanoid/syncoid sui nodi via ssh). Da ricordare se si rifà il CT con `install.sh`, che li riattiva. Dettaglio in DA-Infra `TASKS.md`.
+
+## 2026-12-20 — Verifica dopo gli spostamenti di VM di Riccardo
+
+- [x] Stato letto a Domarc (3.60.1): repliche ZFS a posto tranne VM 404 scsi1 (serve «Esegui con replica completa»; scsi2/scsi3 non girate il 20/12).
+- [ ] **Difetto grave della replica via PBS**: se la VM non è più sul nodo registrato, `vzdump` su quel nodo non fa niente ed esce 0; `fase_backup` ripiega su `ultimo_snapshot` e il giro risulta «riuscito» con 0 blocchi. Job 1 (VM 334, ora su DA-PX-01), 2 (VM 533, ora DA-PX-04), 4 (VM 110, ora DA-PX-01) fermi al vecchio backup; job 6 (VM 450, portata fuori dal cluster via PDM) farà lo stesso stanotte. Fix proposto: niente ripiego senza «Finished Backup of VM N» nell'output, e il job segue la VM come le repliche ZFS (vm_locator). In attesa del sì di Riccardo.
+- [ ] Job 5 (VM 407): fallito il 19/12 per «locked (snapshot-delete)», da rileggere dopo il giro di stanotte.
