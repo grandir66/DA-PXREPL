@@ -5,6 +5,8 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.61.1] - 2026-12-21
+
 ### Correzioni
 - Elenco delle repliche: con più etichette sulla stessa riga («in coda per replica completa», «la replica non parte», «dischi non copiati») la tabella usciva dallo schermo anche a 1920 e il menu «⋯», dove sta «Aggiungi i dischi mancanti», finiva fuori. La colonna «Stato» ora va a capo (`frontend/src/components/jobs/JobsList.vue`).
 
