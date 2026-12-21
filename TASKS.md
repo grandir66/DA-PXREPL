@@ -4,7 +4,7 @@
 
 Riccardo, da DTS: «dopo dovremo correggere da-pxrepl». Trovato a DTS (3.58.3) su tre repliche di VM UEFI (quali: area clienti): il `.conf` della replica cita `efidisk0`, nessun job lo copia, `qm showcmd` rifiuta l'avvio («no zvol device link»). Chiude la questione lasciata aperta il 09/12 (tappa C, Domarc 20009).
 
-- [x] (21/12, non ancora rilasciato) Replicare `efidisk` e `tpmstate` con gli altri dischi della VM. Oggi `find_vm_dataset` (`services/proxmox_service.py`) cerca solo `scsi|sata|virtio|ide|mp`; guardare anche `classify_vm_disk`
+- [x] (21/12, 3.61.0) Replicare `efidisk` e `tpmstate` con gli altri dischi della VM. Oggi `find_vm_dataset` (`services/proxmox_service.py`) cerca solo `scsi|sata|virtio|ide|mp`; guardare anche `classify_vm_disk`
 - [x] (21/12, `services/avvio_repliche.py`; comandi provati in sola lettura a DTS: trova le tre VM e nessun'altra) Repliche esistenti: segnalare i dischi citati nel `.conf` di destinazione che là non esistono (controllo in sola lettura, es. `qm showcmd`), non solo aggiungere i job
 - [x] (21/12, stesso controllo; avvisa, non corregge) La configurazione della replica resta quella del giorno della registrazione: a DTS una aveva `hotplug …memory` con `numa: 0`, che blocca l'avvio, mentre l'originale oggi è diverso. Avvisare quando si scostano
 - [ ] DTS: i tre dischi EFI sono stati copiati a mano il 21/12 (snapshot `@efi-20261221`), senza snapshot in comune con syncoid: non serve più toglierli a mano: «Aggiungi i dischi mancanti» li fa mettere da parte e ricopiare alla prima corsa. Da fare dopo l'aggiornamento di DTS (quando lo dice Riccardo), poi leggere la prima corsa
@@ -23,7 +23,7 @@ Riccardo, da DTS: «dopo dovremo correggere da-pxrepl». Trovato a DTS (3.58.3) 
 - [ ] Domarc, VM passate su NFS: 402 DA-DC02 (ferma dal 09/12) e 406 DA-RDH (fallisce dal 21/12, «dataset does not exist»). Con syncoid non si replicano più: riportarle su ZFS o passarle alla «Replica via PBS»
 - [ ] Domarc, 22003 (VM 406): cita anche una ISO sullo storage `VMBACK`, che su PX-NAS non c'è
 - [ ] L'elenco dice «Riuscito» in verde anche per la 402, ferma dal 09/12 e senza pianificazione, con l'originale ormai fuori da ZFS: il controllo potrebbe dirlo a parole
-- [ ] Elenco delle repliche: a 1920 il menu «⋯» usciva dallo schermo con più etichette. Corretto nel codice il 21/12, da rilasciare (3.61.1)
+- [x] (21/12, Riccardo: «Sì, rilascia») Elenco delle repliche: a 1920 il menu «⋯» usciva dallo schermo con più etichette. **3.61.1 rilasciata e installata a Domarc** (snapshot `pre-pxrepl-3611-20261221` del CT 332 su DA-PX-04; 866 prove, lint e build verdi; health healthy, file nuovi serviti)
 - [ ] Vedere la pagina vera a Domarc: il certificato autofirmato e l'accesso li può passare solo Riccardo. Il 21/12 si è guardata a 1920 l'interfaccia della 3.61.0 in locale con le risposte vere di Domarc; il clic su «Aggiungi i dischi mancanti» non è stato provato (la stessa rotta è stata chiamata dal CT)
 
 ## 2026-12-14 — Applicazioni fuori da PBS, gruppi di replica PBS, icona per tipo di job (Riccardo, 14/12)
