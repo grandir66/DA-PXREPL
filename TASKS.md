@@ -8,11 +8,20 @@ Riccardo, da DTS: «dopo dovremo correggere da-pxrepl». Trovato a DTS (3.58.3) 
 - [x] (21/12, `services/avvio_repliche.py`; comandi provati in sola lettura a DTS: trova le tre VM e nessun'altra) Repliche esistenti: segnalare i dischi citati nel `.conf` di destinazione che là non esistono (controllo in sola lettura, es. `qm showcmd`), non solo aggiungere i job
 - [x] (21/12, stesso controllo; avvisa, non corregge) La configurazione della replica resta quella del giorno della registrazione: a DTS una aveva `hotplug …memory` con `numa: 0`, che blocca l'avvio, mentre l'originale oggi è diverso. Avvisare quando si scostano
 - [ ] DTS: i tre dischi EFI sono stati copiati a mano il 21/12 (snapshot `@efi-20261221`), senza snapshot in comune con syncoid: non serve più toglierli a mano: «Aggiungi i dischi mancanti» li fa mettere da parte e ricopiare alla prima corsa. Da fare dopo l'aggiornamento di DTS (quando lo dice Riccardo), poi leggere la prima corsa
-- [ ] Rilascio (versione, `dist`, tag, release) e prova a Domarc prima di DTS
+- [x] (21/12) **3.61.0 rilasciata e installata a Domarc** (Riccardo: «Sì, aprila»): snapshot `pre-pxrepl-3610-20261221` del CT 332 su DA-PX-04, `update.sh`, health healthy, nessun errore nel journal. Prove complete, lint e build verdi. DTS non toccata
+- [x] (21/12) Controllo nuovo a Domarc: **nessuna delle 10 repliche su PX-NAS si avvierebbe**; stesso esito e stesso motivo di `qm showcmd` lanciato a mano su tutte e dieci
+- [x] (21/12) Corsa vera col disco EFI sulla replica 35456 (VM 444 DA-WAZUH): aggiunto `efidisk0` (job 17), corsa della VM riuscita (scsi0 incrementale 15 GB in 371 s, EFI in 1 s), snapshot syncoid dell'EFI con lo stesso guid sui due lati, `qm showcmd 35456` da 1 a 0. Replica mai accesa. Lanciata dal CT col codice del prodotto, non dall'interfaccia. Non provato: il caso «volume EFI già presente, messo da parte» (è quello di DTS)
 - [ ] DTS: una replica è registrata con `ostype l26` e senza `machine`, l'originale è `win8` / `pc-i440fx-11.0+pve2`
 - [ ] Dubbio, non misurato: se il disco EFI sta su uno storage diverso dagli altri, `register_vm` cambia il nome di un solo storage nel `.conf`. Il controllo nuovo lo segnalerebbe
-- [ ] Prova rossa da prima: `test_il_nome_della_vm_accompagna_sempre_l_id` ha una data fissa (09/12) e la rotta mostra 7 giorni; va legata alla data di oggi
-- [ ] Rivedere Domarc: replica 20009 (`vm-402-disk-0`) e ogni altra VM UEFI
+- [x] (21/12, 3.61.0) Prova rossa da prima: `test_il_nome_della_vm_accompagna_sempre_l_id` ha una data fissa (09/12) e la rotta mostra 7 giorni; va legata alla data di oggi
+- [x] (21/12) Rivedere Domarc: replica 20009 e ogni altra VM UEFI. La 20009 non si completa con «Aggiungi i dischi mancanti»: la VM 402 DA-DC02 oggi sta su NFS (`NFS-VM-SRV`, qcow2) e syncoid copia solo ZFS
+- [ ] Domarc, disco EFI mancante: VM 401 DA-DC01, 404 DA-SEVEN, 432 DA-ESVA (originali su ZFS): «Aggiungi i dischi mancanti» dal menu della riga
+- [ ] Domarc, bridge: PX-NAS ha solo `vmbr0`, ma otto repliche citano `vmbr1` e non partono (le tre qui sopra comprese, anche col disco EFI). Decidere: creare `vmbr1` su PX-NAS o cambiare bridge alle repliche
+- [ ] Domarc, VM passate su NFS: 402 DA-DC02 (ferma dal 09/12) e 406 DA-RDH (fallisce dal 21/12, «dataset does not exist»). Con syncoid non si replicano più: riportarle su ZFS o passarle alla «Replica via PBS»
+- [ ] Domarc, 22003 (VM 406): cita anche una ISO sullo storage `VMBACK`, che su PX-NAS non c'è
+- [ ] L'elenco dice «Riuscito» in verde anche per la 402, ferma dal 09/12 e senza pianificazione, con l'originale ormai fuori da ZFS: il controllo potrebbe dirlo a parole
+- [ ] Elenco delle repliche: a 1920 il menu «⋯» usciva dallo schermo con più etichette. Corretto nel codice il 21/12, da rilasciare (3.61.1)
+- [ ] Vedere la pagina vera a Domarc: il certificato autofirmato e l'accesso li può passare solo Riccardo. Il 21/12 si è guardata a 1920 l'interfaccia della 3.61.0 in locale con le risposte vere di Domarc; il clic su «Aggiungi i dischi mancanti» non è stato provato (la stessa rotta è stata chiamata dal CT)
 
 ## 2026-12-14 — Applicazioni fuori da PBS, gruppi di replica PBS, icona per tipo di job (Riccardo, 14/12)
 

@@ -114,7 +114,7 @@
               </button>
               <span v-else class="jl-run subtle">—</span>
             </td>
-            <td>
+            <td class="jl-stato">
               <div v-if="groupIsLive(g)" class="jl-progress-cell">
                 <div class="jl-progress-row">
                   <StatusPill :label="t('elencoJob.stato.running')" tone="info" />
@@ -688,6 +688,13 @@ function kindShort(k: JobKind) {
 .jl-progress-pct.subtle {
   font-weight: 500;
   color: var(--color-text-secondary);
+}
+
+/* Fino a cinque etichette: vanno a capo, se no il menu della riga esce dallo schermo. */
+.data-table td.jl-stato {
+  white-space: normal;
+  width: 34%;
+  min-width: 260px;
 }
 
 .jl-progress-cell {
