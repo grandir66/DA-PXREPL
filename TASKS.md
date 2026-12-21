@@ -25,7 +25,7 @@ Riccardo, da DTS: «dopo dovremo correggere da-pxrepl». Trovato a DTS (3.58.3) 
 - [ ] Domarc, 406 DA-RDH: il «freeze» del disco C: fallisce in quasi tutti i backup (dal 15/12 almeno, anche in quello notturno, quindi da prima della replica via PBS): errore VSS `0x8004232c` su un volume montato sotto `C:\Users`. Il backup si fa lo stesso ma è come dopo uno spegnimento improvviso. Causa da guardare nella VM
 - [ ] «Replica via PBS» e backup notturno della stessa VM: puntano a due archivi diversi e Proxmox azzera l'elenco dei blocchi cambiati a ogni alternanza («existing bitmap was invalid and has been cleared»), quindi tutti e due rileggono i dischi interi (100G la 402, 370G la 406). Vale per ogni VM con tutti e due i lavori; da misurare e decidere
 - [ ] Domarc, repliche vecchie 20009 e 22003 (circa 236 GiB): toglierle quando quelle via PBS avranno qualche giorno di corse buone. Lo decide Riccardo
-- [ ] Domarc, job PBS 6 (VM 450 DA-TRAEFIK): fallisce ogni sera, la VM non è più nel cluster
+- [ ] Domarc, job PBS 6 (VM 450 DA-TRAEFIK): fallito il 20/12, la VM non è più nel cluster: rivederlo o spegnerlo
 - [-] Domarc, 22003 (VM 406): cita anche una ISO sullo storage `VMBACK`, che su PX-NAS non c'è. Superata il 21/12: la 406 va via PBS con la 24406, che non la cita
 - [ ] L'elenco dice «Riuscito» in verde anche per la 402, ferma dal 09/12 e senza pianificazione, con l'originale ormai fuori da ZFS: il controllo potrebbe dirlo a parole
 - [x] (21/12, Riccardo: «Sì, rilascia») Elenco delle repliche: a 1920 il menu «⋯» usciva dallo schermo con più etichette. **3.61.1 rilasciata e installata a Domarc** (snapshot `pre-pxrepl-3611-20261221` del CT 332 su DA-PX-04; 866 prove, lint e build verdi; health healthy, file nuovi serviti)
