@@ -50,6 +50,20 @@ export interface PosizioneVm {
   nodo: string | null
 }
 
+/** La replica si accenderebbe? (GET /sync-jobs/avvio/repliche) */
+export interface AvvioReplica {
+  gruppo: string
+  job_ids: number[]
+  vm_id: number
+  vm_name?: string
+  vmid_replica: number
+  nodo: string | null
+  avvio: 'si' | 'no' | 'non_registrata' | 'non_verificabile' | 'non_so'
+  motivo: string
+  dischi_scoperti: string[]
+  scostamenti: { voce: string; originale: string; replica: string }[]
+}
+
 export interface RiepilogoCopie {
   job_id: number
   da_tenere: number
@@ -83,6 +97,15 @@ export interface CopieVm {
 export default {
   posizioniVm() {
     return apiClient.get<PosizioneVm[]>('/sync-jobs/posizioni/vm')
+  },
+
+  avvioRepliche() {
+    return apiClient.get<AvvioReplica[]>('/sync-jobs/avvio/repliche', { timeout: 180000 })
+  },
+
+  aggiungiDischi(gruppo: string) {
+    return apiClient.post<{ aggiunti: string[]; non_zfs: string[] }>(
+      `/sync-jobs/vm-group/${encodeURIComponent(gruppo)}/aggiungi-dischi`)
   },
 
   copieRiepilogo() {

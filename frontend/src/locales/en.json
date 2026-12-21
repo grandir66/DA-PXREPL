@@ -379,7 +379,12 @@
     "attivato": "Job enabled",
     "disattivato": "Job disabled",
     "erroreStato": "Could not change the job state",
-    "eliminare": "Delete job “{nome}”?"
+    "eliminare": "Delete job “{nome}”?",
+    "aggiungiDischi": "“{nome}”: create jobs for the disks nobody copies ({dischi})? They take the schedule and copies of the VM's other disks and start at the next run.",
+    "aggiungi": "Add",
+    "dischiAggiunti": "Disks added to the replication: {dischi}",
+    "dischiNonZfs": "Cannot be replicated, not on ZFS: {dischi}",
+    "erroreDischi": "Disks not added"
   },
   "elencoJob": {
     "filtro": "Filter by VM, node, name…",
@@ -434,7 +439,14 @@
     "spostataIl": "moved on {data} from {nodo}",
     "completaInCoda": "queued for full replication",
     "completaInCodaAiuto": "VM moved with no snapshot in common with the destination: full replication starts by itself at the next run, one VM at a time",
-    "delLotto": "batch “{nome}”"
+    "delLotto": "batch “{nome}”",
+    "nonParte": "replica will not start",
+    "nonParteAiuto": "Proxmox would refuse to start this replica: {motivo}",
+    "scoperti": "disks not copied: {n}",
+    "scopertiAiuto": "The VM has disks that no job copies: {dischi}. Add them from the row menu.",
+    "scostata": "different configuration",
+    "scostataAiuto": "The replica keeps the configuration of the day it was created; original → replica:",
+    "aggiungiDischi": "Add the missing disks ({dischi})"
   },
   "logJob": {
     "titolo": "Job log",

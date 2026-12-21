@@ -1,5 +1,19 @@
 # TASKS — DA-PXREPL
 
+## 2026-12-21 — Le repliche di VM UEFI non partono: disco EFI non replicato (Riccardo, 21/12)
+
+Riccardo, da DTS: «dopo dovremo correggere da-pxrepl». Trovato a DTS (3.58.3) su tre repliche di VM UEFI (quali: area clienti): il `.conf` della replica cita `efidisk0`, nessun job lo copia, `qm showcmd` rifiuta l'avvio («no zvol device link»). Chiude la questione lasciata aperta il 09/12 (tappa C, Domarc 20009).
+
+- [x] (21/12, non ancora rilasciato) Replicare `efidisk` e `tpmstate` con gli altri dischi della VM. Oggi `find_vm_dataset` (`services/proxmox_service.py`) cerca solo `scsi|sata|virtio|ide|mp`; guardare anche `classify_vm_disk`
+- [x] (21/12, `services/avvio_repliche.py`; comandi provati in sola lettura a DTS: trova le tre VM e nessun'altra) Repliche esistenti: segnalare i dischi citati nel `.conf` di destinazione che là non esistono (controllo in sola lettura, es. `qm showcmd`), non solo aggiungere i job
+- [x] (21/12, stesso controllo; avvisa, non corregge) La configurazione della replica resta quella del giorno della registrazione: a DTS una aveva `hotplug …memory` con `numa: 0`, che blocca l'avvio, mentre l'originale oggi è diverso. Avvisare quando si scostano
+- [ ] DTS: i tre dischi EFI sono stati copiati a mano il 21/12 (snapshot `@efi-20261221`), senza snapshot in comune con syncoid: non serve più toglierli a mano: «Aggiungi i dischi mancanti» li fa mettere da parte e ricopiare alla prima corsa. Da fare dopo l'aggiornamento di DTS (quando lo dice Riccardo), poi leggere la prima corsa
+- [ ] Rilascio (versione, `dist`, tag, release) e prova a Domarc prima di DTS
+- [ ] DTS: una replica è registrata con `ostype l26` e senza `machine`, l'originale è `win8` / `pc-i440fx-11.0+pve2`
+- [ ] Dubbio, non misurato: se il disco EFI sta su uno storage diverso dagli altri, `register_vm` cambia il nome di un solo storage nel `.conf`. Il controllo nuovo lo segnalerebbe
+- [ ] Prova rossa da prima: `test_il_nome_della_vm_accompagna_sempre_l_id` ha una data fissa (09/12) e la rotta mostra 7 giorni; va legata alla data di oggi
+- [ ] Rivedere Domarc: replica 20009 (`vm-402-disk-0`) e ogni altra VM UEFI
+
 ## 2026-12-14 — Applicazioni fuori da PBS, gruppi di replica PBS, icona per tipo di job (Riccardo, 14/12)
 
 Riccardo: «la pagina dei backup degli applicativi non deve essere dentro ai backup pbs standard»; «i job di replica pbs con lo stesso gruppo dovrebbe essere possibile modificarli anche insieme»; «una iconcina specifica per indicare ogni tipo di JOB … perché potremmo avere alla fine un unico elenco o interfaccia per gestire tutto con un menù che ci permette di selezionare cosa fare».

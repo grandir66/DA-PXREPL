@@ -5,6 +5,13 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunte
+- Controllo «la replica si accende?»: per ogni replica registrata si chiede a Proxmox se accetterebbe l'avvio (`qm showcmd`, sola lettura), quali dischi della VM nessun job copia e dove la configurazione della replica si è scostata dall'originale. Etichette nell'elenco dei job e avviso ogni 6 ore: una replica che non parte si ripete ogni giorno, il resto si dice una volta finché non cambia (`backend/services/avvio_repliche.py`, `GET /api/sync-jobs/avvio/repliche`, `frontend/src/components/jobs/JobsList.vue`). I container non sono verificabili così e lo si dice.
+- «Aggiungi i dischi mancanti» nel menu della riga: crea i job per i dischi scoperti con le impostazioni degli altri dischi della VM (`POST /api/sync-jobs/vm-group/{id}/aggiungi-dischi`). Un volume già presente sulla destinazione, copiato a mano, si mette da parte e si ricopia da solo alla prima corsa, senza toccare gli altri dischi.
+
+### Correzioni
+- Replica di VM UEFI: i dischi EFI e TPM entrano fra quelli replicati. Prima il `.conf` della replica li citava ma nessun job li copiava, e la replica non poteva partire pur risultando riuscita (`backend/services/proxmox_service.py`). Un disco EFI o TPM che non sta su ZFS resta fuori.
+
 ## [3.60.2] - 2026-12-20
 
 ### Correzioni

@@ -1863,3 +1863,110 @@ async def posizioni_delle_vm(
 
     jobs = [j for j in db.query(SyncJob).filter(SyncJob.vm_id.isnot(None)).all() if check_job_access(user, j, db)]
     return await posizioni(db, ssh_service, jobs)
+
+
+# ============== La replica si accende? (3.61.0) ==============
+
+@router.get("/avvio/repliche")
+async def avvio_delle_repliche(
+    rileggi: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Per ogni replica registrata: Proxmox accetterebbe di avviarla, quali
+    dischi nessun job copia, dove la configurazione si è scostata
+    dall'originale. Non accende e non scrive niente."""
+    from services.ssh_service import ssh_service
+    from services.avvio_repliche import stato
+
+    visibili = {j.id for j in db.query(SyncJob).filter(SyncJob.vm_id.isnot(None)).all() if check_job_access(user, j, db)}
+    return [r for r in await stato(db, ssh_service, rileggi) if visibili.intersection(r["job_ids"])]
+
+
+# Ciò che un disco aggiunto NON eredita dal gemello: è del disco, non della VM.
+_PROPRIE_DEL_DISCO = {
+    "id", "name", "source_dataset", "dest_dataset", "disk_name", "source_storage",
+    "last_run", "last_status", "current_status", "last_duration", "last_transferred", "last_sync_type",
+    "run_count", "error_count", "consecutive_failures", "created_at", "updated_at", "created_by",
+    "richiede_replica_completa", "da_riallineare", "dest_vecchia", "nodo_precedente", "spostata_il",
+    "ritorno_stato", "ritorno_dettaglio",
+}
+
+
+@router.post("/vm-group/{vm_group_id}/aggiungi-dischi")
+async def aggiungi_dischi_mancanti(
+    vm_group_id: str,
+    request: Request,
+    user: User = Depends(require_operator),
+    db: Session = Depends(get_db),
+):
+    """Crea i job per i dischi della VM che nessun job copia (di norma EFI e
+    TPM), con le impostazioni di quelli che ci sono. Non avvia la replica."""
+    from services import avvio_repliche
+    from services.proxmox_service import proxmox_service
+    from services.replica_completa import _esiste
+    from services.ssh_service import ssh_service
+
+    gemelli = db.query(SyncJob).filter(SyncJob.vm_group_id == vm_group_id).order_by(SyncJob.id).all()
+    if not gemelli:
+        raise HTTPException(status_code=404, detail="Gruppo non trovato")
+    modello = gemelli[0]
+    if not check_job_access(user, modello, db):
+        raise HTTPException(status_code=403, detail="Accesso negato")
+    if (modello.sync_method or "syncoid") != "syncoid":
+        raise HTTPException(status_code=400, detail="Si possono aggiungere dischi solo alle repliche ZFS")
+    from services.sync_job_execution import RITORNO_APERTO
+    if any((g.ritorno_stato or "") in RITORNO_APERTO for g in gemelli):
+        raise HTTPException(status_code=409, detail="C'è un ritorno all'originale aperto su questa VM")
+    sorgente = db.query(Node).filter(Node.id == modello.source_node_id).first()
+    destinazione = db.query(Node).filter(Node.id == modello.dest_node_id).first()
+    if not sorgente or not destinazione:
+        raise HTTPException(status_code=404, detail="Nodo non trovato")
+
+    dischi = await proxmox_service.get_vm_disks_with_size(
+        hostname=sorgente.hostname, vmid=modello.vm_id, vm_type=modello.vm_type or "qemu",
+        port=sorgente.ssh_port, username=sorgente.ssh_user, key_path=sorgente.ssh_key_path,
+    )
+    if not dischi:
+        raise HTTPException(status_code=502, detail="Dischi della VM non letti dal nodo sorgente")
+    coperti = {g.source_dataset.rpartition("/")[2] for g in gemelli}
+    genitore = modello.dest_dataset.rpartition("/")[0]
+    aggiunti, esclusi = [], []
+    for d in dischi:
+        if not d.get("replicable", True):
+            continue
+        foglia = (d.get("volume") or "").split(",")[0].rpartition("/")[2]
+        if foglia in coperti:
+            continue
+        dataset = d.get("dataset") or ""
+        # solo volumi ZFS veri: un percorso di file o LVM darebbe un job che fallisce
+        if not dataset or dataset.startswith("dev/") or dataset.rpartition("/")[2] != foglia or "." in foglia:
+            esclusi.append(d["disk_name"])
+            continue
+        nuovo = SyncJob(**{
+            c.name: getattr(modello, c.name) for c in SyncJob.__table__.columns if c.name not in _PROPRIE_DEL_DISCO
+        })
+        nuovo.name = f"VM-{modello.vm_id} {d['disk_name']} → {destinazione.name}"
+        nuovo.source_dataset = argomenti_sicuri.nome_dataset(dataset)
+        nuovo.dest_dataset = argomenti_sicuri.nome_dataset(f"{genitore}/{foglia}" if genitore else foglia)
+        nuovo.disk_name = d["disk_name"]
+        nuovo.source_storage = d.get("storage")
+        nuovo.created_by = user.id
+        # Se là c'è già un volume con quel nome (copiato a mano), non ha
+        # snapshot in comune: la prima corsa di QUESTO disco lo mette da parte
+        # e lo ricopia da sola. «Non so» vale come «c'è».
+        if await _esiste(ssh_service, destinazione, nuovo.dest_dataset) is not False:
+            nuovo.richiede_replica_completa = True
+            nuovo.da_riallineare = True
+        db.add(nuovo)
+        coperti.add(foglia)
+        aggiunti.append(d["disk_name"])
+    if aggiunti:
+        log_audit(
+            db, user.id, "vm_group_dischi_aggiunti", "sync_job",
+            details=f"VM {modello.vm_id} (gruppo {vm_group_id}): {', '.join(aggiunti)}",
+            ip_address=request.client.host if request.client else None,
+        )
+        db.commit()
+        avvio_repliche.dimentica()
+    return {"aggiunti": aggiunti, "non_zfs": esclusi}

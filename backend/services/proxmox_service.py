@@ -458,7 +458,8 @@ class ProxmoxService:
         # Pattern per dischi QEMU: scsi0: local-zfs:vm-100-disk-0,size=32G
         # Pattern per dischi LXC: mp0: local-zfs:subvol-100-disk-0,mp=/mnt/data,size=8G
         if vm_type == "qemu":
-            disk_pattern = r'((?:scsi|sata|virtio|ide)\d+):\s*(\S+?):(\S+?)(?:,|$)'
+            # efidisk/tpmstate: senza, la replica di una VM UEFI non parte (DTS, 21/12/2026)
+            disk_pattern = r'((?:scsi|sata|virtio|ide|efidisk|tpmstate)\d+):\s*(\S+?):(\S+?)(?:,|$)'
         else:
             disk_pattern = r'((?:rootfs|mp)\d*):\s*(\S+?):(\S+?)(?:,|$)'
         
@@ -509,6 +510,10 @@ class ProxmoxService:
                 # Estrai il dataset ZFS dal path
                 if path.startswith('/dev/zvol/'):
                     dataset = path.replace('/dev/zvol/', '')
+                elif disk_name.startswith(("efidisk", "tpmstate")):
+                    # Su LVM o file non è replicabile: un job con un dataset
+                    # inventato fallirebbe e fermerebbe gli altri dischi.
+                    dataset = None
                 elif path.startswith('/'):
                     # Per subvol LXC, cerca il dataset
                     dataset = path.lstrip('/')
@@ -665,7 +670,7 @@ class ProxmoxService:
             return []
         
         # Cerca pattern disco (es: scsi0: local-zfs:vm-100-disk-0,size=10241M)
-        disk_pattern = r'((?:scsi|sata|virtio|ide|mp)\d+):\s*(\S+):(\S+)'
+        disk_pattern = r'((?:scsi|sata|virtio|ide|efidisk|tpmstate|mp)\d+):\s*(\S+):(\S+)'
         disk_matches = re.findall(disk_pattern, config)
         
         datasets = []

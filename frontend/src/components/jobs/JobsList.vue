@@ -136,6 +136,9 @@
                 <span v-if="g.jobs.some(j => !j.is_active)" class="badge badge-outline">{{ t('elencoJob.disattivato') }}</span>
                 <span v-if="g.jobs.some(j => j.raw?.richiede_replica_completa && j.raw?.da_riallineare)" class="badge badge-warning" :title="t('elencoJob.completaInCodaAiuto')">{{ t('elencoJob.completaInCoda') }}</span>
                 <span v-else-if="g.jobs.some(j => j.raw?.richiede_replica_completa)" class="badge badge-warning" :title="t('elencoJob.completaRichiestaAiuto')">{{ t('elencoJob.completaRichiesta') }}</span>
+                <span v-if="avvioDi(g.primary)?.avvio === 'no'" class="badge badge-warning" :title="t('elencoJob.nonParteAiuto', { motivo: avvioDi(g.primary)!.motivo || '—' })">▲ {{ t('elencoJob.nonParte') }}</span>
+                <span v-if="avvioDi(g.primary)?.dischi_scoperti.length" class="badge badge-warning" :title="t('elencoJob.scopertiAiuto', { dischi: avvioDi(g.primary)!.dischi_scoperti.join(', ') })">{{ t('elencoJob.scoperti', { n: avvioDi(g.primary)!.dischi_scoperti.length }) }}</span>
+                <span v-if="avvioDi(g.primary)?.scostamenti.length" class="badge badge-outline" :title="titoloScostamenti(g.primary)">{{ t('elencoJob.scostata') }}</span>
               </template>
             </td>
             <td class="actions" @click.stop>
@@ -218,7 +221,7 @@ import { computed, ref } from 'vue'
 import type { UnifiedJob, JobKind } from '../../stores/replication'
 import { useI18n } from 'vue-i18n'
 import { dataOra, data as soloData } from '../../utils/formato'
-import type { PosizioneVm, RiepilogoCopie } from '../../services/syncJobs'
+import type { AvvioReplica, PosizioneVm, RiepilogoCopie } from '../../services/syncJobs'
 import Icon from '../ui/Icon.vue'
 import RowMenu, { type RowMenuItem } from '../ui/RowMenu.vue'
 import StatusPill, { type StatusTone } from '../ui/StatusPill.vue'
@@ -242,6 +245,8 @@ const props = withDefaults(
     copie?: Record<number, RiepilogoCopie>
     /** dove sta adesso la VM di ogni job di replica, per id del job */
     posizioni?: Record<number, PosizioneVm>
+    /** se la replica si accenderebbe, per id del job */
+    avvii?: Record<number, AvvioReplica>
     /** nome del lotto, per id del lotto */
     nomiLotto?: Record<number, string>
   }>(),
@@ -249,6 +254,7 @@ const props = withDefaults(
     loading: false,
     copie: () => ({}),
     posizioni: () => ({}),
+    avvii: () => ({}),
     nomiLotto: () => ({}),
   }
 )
@@ -284,9 +290,23 @@ function titoloCopie(g: JobGroup): string {
   return `${t('elencoJob.copieDi', { n: c.copie, tot: c.da_tenere })} ${t('elencoJob.copieDal', { data: dataBreve(c.piu_vecchia) })} · ${t('elencoJob.copieApri')}`
 }
 
+function avvioDi(j: UnifiedJob): AvvioReplica | undefined {
+  return j.kind === 'syncoid' ? props.avvii[Number(j.id)] : undefined
+}
+
+function titoloScostamenti(j: UnifiedJob): string {
+  const voci = (avvioDi(j)?.scostamenti ?? []).map(s => `${s.voce}: ${s.originale || '—'} → ${s.replica || '—'}`)
+  return `${t('elencoJob.scostataAiuto')}\n${voci.join('\n')}`
+}
+
 function vociMenu(j: UnifiedJob): RowMenuItem[] {
   const attivo = j.is_active !== false
+  const scoperti = avvioDi(j)?.dischi_scoperti ?? []
+  const aggiungi: RowMenuItem[] = scoperti.length && j.raw?.vm_group_id
+    ? [{ label: t('elencoJob.aggiungiDischi', { dischi: scoperti.join(', ') }), icon: 'plus', action: () => emit('aggiungi-dischi', j) }]
+    : []
   return [
+    ...aggiungi,
     {
       label: attivo ? t('elencoJob.disattivaJob') : t('elencoJob.attivaJob'),
       icon: attivo ? 'pause' : 'power',
@@ -308,6 +328,7 @@ const emit = defineEmits<{
   (e: 'refresh'): void
   (e: 'show-log', j: UnifiedJob): void
   (e: 'show-copie', j: UnifiedJob): void
+  (e: 'aggiungi-dischi', j: UnifiedJob): void
   (e: 'toggle-active', j: UnifiedJob): void
 }>()
 

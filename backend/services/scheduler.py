@@ -348,6 +348,7 @@ class SchedulerService:
         ("uuid_duplicati", "_check_uuid_duplicati", 300),
         ("repliche_onboot", "_check_repliche_onboot", 300),
         ("posizione_vm", "_check_posizione_vm", 300),
+        ("avvio_repliche", "_check_avvio_repliche", 600),
         ("host_info", "_check_host_info_updates", 600),
         ("cache_vm", "_refresh_vm_cache", 600),
         ("pbs_raccolta", "_check_pbs_raccolta", 600),
@@ -798,6 +799,60 @@ class SchedulerService:
             db.commit()
         except Exception as e:
             logger.error(f"Errore check posizione VM: {e}")
+        finally:
+            db.close()
+
+    async def _check_avvio_repliche(self):
+        """Alert se una replica non potrebbe partire (ogni 6 h, sola lettura).
+
+        DTS, 21/12/2026: repliche «riuscite» da mesi senza il disco EFI. Una
+        replica che non parte si ripete ogni giorno; dischi non copiati e
+        configurazioni scostate si dicono una volta, finché non cambiano:
+        possono essere una scelta. Non corregge: avvisa.
+        """
+        now = datetime.utcnow()
+        ultimo = getattr(self, "_last_avvio_check", None)
+        if ultimo and (now - ultimo).total_seconds() < 6 * 3600:
+            return
+        self._last_avvio_check = now
+
+        db = SessionLocal()
+        try:
+            from services.ssh_service import ssh_service
+            from services.avvio_repliche import chiave_avviso, frase, serve_avviso, stato
+
+            viste = [r for r in await stato(db, ssh_service, rileggi=True) if serve_avviso(r)]
+            if not viste:
+                return
+            ferme = sum(1 for r in viste if r["avvio"] == "no")
+            chiave = chiave_avviso(viste)
+            cfg = db.query(SystemConfig).filter(SystemConfig.key == "avvio_repliche_last_alert").first()
+            if cfg and cfg.value:
+                quando, _, vecchia = cfg.value.partition("|")
+                try:
+                    recente = (now - datetime.fromisoformat(quando)).total_seconds() < 24 * 3600
+                    if vecchia == chiave and (recente or not ferme):
+                        return
+                except ValueError:
+                    pass
+            logger.warning("Repliche da rivedere: %s (%s non possono partire) — invio alert", len(viste), ferme)
+            result = await notification_service.send_job_notification(
+                job_name=(f"Repliche che non possono partire — {ferme} VM" if ferme
+                          else f"Repliche da rivedere — {len(viste)} VM"),
+                status="warning", source="Scheduler DAPX", destination="—",
+                details="\n".join(frase(r) for r in sorted(viste, key=lambda r: (r["avvio"] != "no", r["vm_id"]))),
+                is_scheduled=True, notify_mode="always", job_type="sync",
+            )
+            if not result.get("sent"):
+                return
+            valore = f"{now.isoformat()}|{chiave}"
+            if cfg:
+                cfg.value = valore
+            else:
+                db.add(SystemConfig(key="avvio_repliche_last_alert", value=valore))
+            db.commit()
+        except Exception as e:
+            logger.error(f"Errore check avvio repliche: {e}")
         finally:
             db.close()
 

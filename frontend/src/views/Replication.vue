@@ -89,6 +89,8 @@
         :loading="store.loadingJobs"
         :copie="copie"
         :posizioni="posizioni"
+        :avvii="avvii"
+        @aggiungi-dischi="onAggiungiDischi"
         :nomi-lotto="nomiLotto"
         @show-copie="onShowCopie"
         @refresh="reload"
@@ -132,7 +134,7 @@ import CopieDestinazione from '../components/jobs/CopieDestinazione.vue'
 import LottoReplicaModal from '../components/jobs/LottoReplicaModal.vue'
 import LottiReplica from '../components/jobs/LottiReplica.vue'
 import lottiService, { type Lotto } from '../services/replicaLotti'
-import type { PosizioneVm, RiepilogoCopie } from '../services/syncJobs'
+import type { AvvioReplica, PosizioneVm, RiepilogoCopie } from '../services/syncJobs'
 import PVELegacy from './replication/PVEReplicationJobs.vue'
 import syncJobsService from '../services/syncJobs'
 import recoveryJobsService from '../services/recoveryJobs'
@@ -220,6 +222,7 @@ function onImportPvesr(job: PVEReplicationJob) {
 onMounted(() => {
   caricaCopie()
   caricaPosizioni()
+  caricaAvvii()
   caricaLotti()
   const qtab = route.query.tab as string
   if (['all', 'syncoid', 'pve_native', 'recovery_pbs', 'pve'].includes(qtab)) {
@@ -282,6 +285,33 @@ async function caricaPosizioni() {
   }
 }
 
+const avvii = ref<Record<number, AvvioReplica>>({})
+
+async function caricaAvvii() {
+  try {
+    const r = await syncJobsService.avvioRepliche()
+    avvii.value = Object.fromEntries(r.data.flatMap(a => a.job_ids.map(id => [id, a])))
+  } catch {
+    /* senza questa lettura l'elenco resta com'era: nessuna etichetta, nessun «a posto» */
+  }
+}
+
+async function onAggiungiDischi(j: UnifiedJob) {
+  const dischi = avvii.value[Number(j.id)]?.dischi_scoperti.join(', ') ?? ''
+  if (!await confirmDangerous(
+    t('repliche.aggiungiDischi', { nome: j.vm_name || j.name, dischi }), undefined, t('repliche.aggiungi')
+  )) return
+  try {
+    const { data } = await syncJobsService.aggiungiDischi(String(j.raw?.vm_group_id))
+    if (data.aggiunti.length) toast.success(t('repliche.dischiAggiunti', { dischi: data.aggiunti.join(', ') }))
+    if (data.non_zfs.length) toast.error(t('repliche.dischiNonZfs', { dischi: data.non_zfs.join(', ') }))
+    await reload()
+    caricaAvvii()
+  } catch (e) {
+    toast.error(t('repliche.erroreDischi'), errorMessage(e))
+  }
+}
+
 const lottoVisibile = ref(false)
 const lotti = ref<Lotto[]>([])
 const nomiLotto = computed(() => Object.fromEntries(lotti.value.map(l => [l.id, l.name])))
@@ -333,7 +363,11 @@ async function onRun(j: UnifiedJob, group?: { jobs: UnifiedJob[] }) {
   // Dopo una migrazione live la destinazione non ha snapshot in comune e
   // syncoid si rifiuta: il job lo segna e qui si chiede se ricreare la
   // destinazione da zero (replica completa) per questa corsa soltanto.
-  const chiedeCompleta = [j, ...(group?.jobs ?? [])].some(x => x.raw?.richiede_replica_completa)
+  // Un disco appena aggiunto (mai corso) si rifà da solo: chiederlo qui
+  // rifarebbe da zero TUTTI i dischi della VM.
+  const chiedeCompleta = [j, ...(group?.jobs ?? [])].some(
+    x => x.raw?.richiede_replica_completa && !(x.raw?.da_riallineare && !x.raw?.last_run)
+  )
   let replicaCompleta = false
   if (chiedeCompleta && (j.kind === 'syncoid' || j.kind === 'pve_native')) {
     replicaCompleta = await confirmDangerous(

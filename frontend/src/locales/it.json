@@ -379,7 +379,12 @@
     "attivato": "Job attivato",
     "disattivato": "Job disattivato",
     "erroreStato": "Errore nel cambio di stato del job",
-    "eliminare": "Eliminare il job «{nome}»?"
+    "eliminare": "Eliminare il job «{nome}»?",
+    "aggiungiDischi": "«{nome}»: creare i job per i dischi che nessuno copia ({dischi})? Prendono pianificazione e copie degli altri dischi della VM e partono alla prossima esecuzione.",
+    "aggiungi": "Aggiungi",
+    "dischiAggiunti": "Dischi aggiunti alla replica: {dischi}",
+    "dischiNonZfs": "Non replicabili, non sono su ZFS: {dischi}",
+    "erroreDischi": "Dischi non aggiunti"
   },
   "elencoJob": {
     "filtro": "Filtra per VM, nodo, nome…",
@@ -434,7 +439,14 @@
     "spostataIl": "spostata il {data} da {nodo}",
     "completaInCoda": "in coda per replica completa",
     "completaInCodaAiuto": "VM spostata senza snapshot in comune con la destinazione: la replica completa parte da sola alla prossima corsa, una VM alla volta",
-    "delLotto": "lotto «{nome}»"
+    "delLotto": "lotto «{nome}»",
+    "nonParte": "la replica non parte",
+    "nonParteAiuto": "Proxmox rifiuterebbe di avviare questa replica: {motivo}",
+    "scoperti": "dischi non copiati: {n}",
+    "scopertiAiuto": "La VM ha dischi che nessun job copia: {dischi}. Si aggiungono dal menu della riga.",
+    "scostata": "configurazione diversa",
+    "scostataAiuto": "La configurazione della replica è quella del giorno in cui è nata; originale → replica:",
+    "aggiungiDischi": "Aggiungi i dischi mancanti ({dischi})"
   },
   "logJob": {
     "titolo": "Registro del job",

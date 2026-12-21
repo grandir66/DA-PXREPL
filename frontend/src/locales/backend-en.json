@@ -245,5 +245,7 @@
   "Pannello Proxmox non autorizzato": "Proxmox panel not authorized",
   "Questo tipo di job non si avvia dal pannello": "This job type cannot be started from the panel",
   "Utente Proxmox mancante o non valido": "Proxmox user missing or invalid",
-  "vmid non valido": "Invalid vmid"
+  "vmid non valido": "Invalid vmid",
+  "Si possono aggiungere dischi solo alle repliche ZFS": "Disks can only be added to ZFS replications",
+  "Dischi della VM non letti dal nodo sorgente": "VM disks could not be read from the source node"
 }
