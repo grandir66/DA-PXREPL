@@ -6,11 +6,12 @@ primo giro che non deve rovesciare l'archivio sul collettore, un task in corso c
 una lista di job non letta che non deve cancellare quella che c'era.
 """
 import asyncio
+import calendar
 import json
 import os
 import stat
 import subprocess
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -246,6 +247,10 @@ def test_pbs_nuovo_senza_task_i_primi_backup_arrivano_al_collettore(db, monkeypa
 def test_il_nome_della_vm_accompagna_sempre_l_id(client, db, admin_user, monkeypatch):
     """Riccardo, 09/12: «aggiungere sempre una colonna con il nome della vm e non il solo id»."""
     from database import VirtualMachine
+    # La rotta mostra solo gli ultimi 7 giorni: con una data fissa (09/12) la prova è diventata rossa da sola.
+    adesso = datetime.utcnow().replace(microsecond=0)
+    fine = calendar.timegm(adesso.timetuple()) - 60
+    monkeypatch.setitem(GC_LISTA[0], "last-run-endtime", fine - 9000)   # se no parte anche l'avviso «gc ferma»
     nodo = _nodo(db)
     db.add(VirtualMachine(node_id=nodo.id, vmid=666, name="DA-GRAYLOG"))
     db.commit()
@@ -254,10 +259,10 @@ def test_il_nome_della_vm_accompagna_sempre_l_id(client, db, admin_user, monkeyp
     mandati = []
     monkeypatch.setattr("services.esiti_syslog.registra", lambda **k: mandati.append(k) or True)
     viste = _notifiche(monkeypatch)
-    _finto(monkeypatch, [_task(9, "prunejob", "Synology:p", 1796800000, 1796800006, "OK")])
-    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, 0)))
-    _finto(monkeypatch, [_task(1, "backup", "Synology:vm/666", 1796814002, 1796814082, "backup failed")])
-    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, datetime(2026, 12, 9, 12, 15)))
+    _finto(monkeypatch, [_task(9, "prunejob", "Synology:p", fine - 14000, fine - 13994, "OK")])
+    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, adesso - timedelta(minutes=15)))
+    _finto(monkeypatch, [_task(1, "backup", "Synology:vm/666", fine - 80, fine, "backup failed")])
+    asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, adesso))
     assert mandati[0]["vm_name"] == "DA-GRAYLOG" and mandati[0]["vm_id"] == 666 and "(DA-GRAYLOG)" in mandati[0]["job_name"]
     assert "vm/666 (DA-GRAYLOG)" in viste[0]["job_name"]
     r = client.post("/api/auth/login", json={"username": "admin", "password": "Admin123!"})
