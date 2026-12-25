@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.61.2] - 2026-12-25
+
+### Correzioni
+- Avviso «UUID SMBIOS duplicati»: le repliche fatte da Veeam Backup for Proxmox (riconosciute dalle sezioni `[VeeamRP-…]` nella configurazione) non contano più come doppioni. Veeam copia di proposito l'identità della sorgente nella sua replica spenta, e il `qm set` suggerito l'avrebbe rifatto Veeam al giro dopo (Domarc, 25/12: VM 108 «DA-SNS-rp-veeam» su PX-NAS con l'uuid della VM 423 «DA-MANAGER»). Se lo stesso uuid lo porta anche un'altra VM vera, l'avviso resta (`backend/services/uuid_duplicati.py`, `backend/services/scheduler.py`).
+
 ## [3.61.1] - 2026-12-21
 
 ### Correzioni

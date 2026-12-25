@@ -84,6 +84,8 @@ async def test_check_uuid_duplicati_manda_un_alert_con_la_coppia(db):
     comandi = []
 
     async def execute(hostname, command, **kw):
+        if command != COMANDO_SMBIOS:  # la ricerca delle repliche di Veeam: nessuna qui
+            return SSHResult(success=True, stdout="", stderr="", exit_code=0)
         comandi.append(hostname)
         return SSHResult(success=True, stdout=GREP_CON_DOPPIONE, stderr="", exit_code=0)
 
@@ -191,3 +193,24 @@ def test_solo_la_sezione_principale_conta_non_le_sezioni_snapshot():
     assert trova_uuid_duplicati(righe) == []
     # e il comando stesso chiede a grep una riga sola per file
     assert "-m1" in COMANDO_SMBIOS or "-m 1" in COMANDO_SMBIOS
+
+
+@pytest.mark.asyncio
+async def test_le_repliche_di_veeam_non_fanno_scattare_l_avviso():
+    """Domarc, 25/12/2026: la VM 108 su PX-NAS è una replica di Veeam (sezioni
+    [VeeamRP-…]) con l'uuid della VM 423 di proposito: non è un doppione da avvisare.
+    Se però anche una terza VM vera ha lo stesso uuid, l'avviso resta."""
+    from services.uuid_duplicati import COMANDO_VEEAM, raccogli_repliche_veeam, togli_repliche_veeam
+    ssh = MagicMock()
+
+    async def execute(hostname, command, **kw):
+        assert command == COMANDO_VEEAM
+        return SSHResult(success=True, stdout="/etc/pve/nodes/PX-NAS/qemu-server/108.conf\n", stderr="", exit_code=0)
+
+    ssh.execute = AsyncMock(side_effect=execute)
+    veeam = await raccogli_repliche_veeam(ssh, [_nodo("PX-NAS", "px-nas")])
+    assert veeam == {("PX-NAS", 108)}
+    coppia = [{"uuid": U1, "vms": [("DA-PX-02", 423), ("PX-NAS", 108)]}]
+    assert togli_repliche_veeam(coppia, veeam) == []
+    terna = [{"uuid": U1, "vms": [("DA-PX-02", 423), ("PX-01", 501), ("PX-NAS", 108)]}]
+    assert togli_repliche_veeam(terna, veeam) == [{"uuid": U1, "vms": [("DA-PX-02", 423), ("PX-01", 501)]}]

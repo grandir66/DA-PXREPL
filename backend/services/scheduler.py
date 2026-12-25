@@ -615,6 +615,7 @@ class SchedulerService:
             from services.ssh_service import ssh_service
             from services.uuid_duplicati import (
                 raccogli_smbios, trova_uuid_duplicati, chiavi_duplicati,
+                raccogli_repliche_veeam, togli_repliche_veeam,
             )
             from services.replication_health_service import OVERDUE_ALERT_COOLDOWN_HOURS
 
@@ -628,6 +629,9 @@ class SchedulerService:
             if muti:
                 logger.debug("uuid duplicati: nodi senza risposta %s", ", ".join(muti))
             duplicati = trova_uuid_duplicati(righe)
+            if duplicati:
+                # le repliche di Veeam portano l'identità della sorgente per scelta di Veeam
+                duplicati = togli_repliche_veeam(duplicati, await raccogli_repliche_veeam(ssh_service, nodi))
             if not duplicati:
                 return
 

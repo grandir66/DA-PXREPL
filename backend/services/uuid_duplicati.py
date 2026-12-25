@@ -10,7 +10,8 @@ coppie; l'alert viaggia sul canale di «replica in ritardo».
 from __future__ import annotations
 
 import logging
-from typing import Dict, Iterable, List, Tuple
+import re
+from typing import Dict, Iterable, List, Set, Tuple
 
 from services.replica_identity import righe_smbios_da_grep, trova_uuid_duplicati
 
@@ -53,6 +54,49 @@ async def raccogli_smbios(ssh_service, nodi: Iterable) -> Tuple[List[Tuple[str, 
     return righe, muti
 
 
+# Repliche fatte da Veeam Backup for Proxmox: Veeam copia di proposito l'identità
+# della sorgente nella replica (spenta) e ne tiene i punti di ripristino come
+# sezioni `[VeeamRP-AAAAMMGG-hhmmss]`. Non è un nostro guasto e un `qm set` lo
+# rifarebbe Veeam al giro dopo (Domarc, 25/12/2026: VM 108 «DA-SNS-rp-veeam» su
+# PX-NAS con l'uuid della VM 423 «DA-MANAGER»; Riccardo: «deve essere gestito»).
+COMANDO_VEEAM = "grep -l '^\\[VeeamRP-' /etc/pve/nodes/*/qemu-server/*.conf 2>/dev/null || true"
+_PAT_CONF = re.compile(r"^/etc/pve/nodes/([^/]+)/qemu-server/(\d+)\.conf$")
+
+
+async def raccogli_repliche_veeam(ssh_service, nodi: Iterable) -> Set[Tuple[str, int]]:
+    """(nodo, vmid) delle VM che sono repliche di Veeam. Un nodo muto non toglie niente
+    (resta l'avviso): meglio un avviso in più che uno perso."""
+    fuori: Set[Tuple[str, int]] = set()
+    for nodo in nodi:
+        try:
+            esito = await ssh_service.execute(
+                hostname=nodo.hostname, command=COMANDO_VEEAM, port=nodo.ssh_port,
+                username=nodo.ssh_user, key_path=nodo.ssh_key_path, timeout=20,
+            )
+        except Exception as e:  # pragma: no cover - difensivo
+            logger.debug("repliche Veeam: %s non risponde (%s)", nodo.hostname, e)
+            continue
+        if not esito.success:
+            continue
+        for riga in (esito.stdout or "").splitlines():
+            m = _PAT_CONF.match(riga.strip())
+            if m:
+                fuori.add((m.group(1), int(m.group(2))))
+    return fuori
+
+
+def togli_repliche_veeam(duplicati: List[Dict[str, object]],
+                         veeam: Set[Tuple[str, int]]) -> List[Dict[str, object]]:
+    """Toglie dai gruppi le repliche di Veeam; resta un gruppo solo se ha ancora
+    almeno due VM che non lo sono (allora il doppione è vero)."""
+    out = []
+    for d in duplicati:
+        vere = [v for v in d["vms"] if tuple(v) not in veeam]  # type: ignore[union-attr]
+        if len(vere) > 1:
+            out.append({**d, "vms": vere})
+    return out
+
+
 def descrivi_duplicati(duplicati: List[Dict[str, object]]) -> str:
     """Testo dell'alert: una riga per uuid condiviso, con le VM che lo portano."""
     righe = []
@@ -77,5 +121,7 @@ __all__ = [
     "raccogli_smbios",
     "trova_uuid_duplicati",
     "descrivi_duplicati",
+    "raccogli_repliche_veeam",
+    "togli_repliche_veeam",
     "chiavi_duplicati",
 ]
