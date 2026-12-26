@@ -4,6 +4,7 @@
 
 - [x] Dischi di una VM con l'id intero (la 100 prendeva quelli della 1000), rollback solo a macchina spenta, ripristino PBS senza eliminare prima, rimozione di un nodo solo se il cluster si legge, `rsync` letto mentre lavora, job di recovery che arriva in fondo. Prove in `backend/tests/test_operazioni_distruttive_2026_12_26.py`, viste fallire sul codice di prima; comandi di lettura provati su DA-PX-01 (Proxmox 9.3.1).
 - [x] I 18 job di replica di Domarc passano tutti i controlli nuovi (letti il 26/12); a Domarc non ci sono job di recovery né di copia file con `rsync`.
+- [x] **3.62.0 rilasciata e installata a Domarc** (26/12, snapshot `pre-pxrepl-3620-20261226` del CT 332 su DA-PX-04): health a posto, stato delle macchine letto sui nodi veri, rollback su una accesa fermato.
 - [ ] Mai provato dal vivo: un ripristino vero sopra una macchina spenta (serve una VM di prova) e un job di recovery completo.
 - [ ] Ripristino dalla pagina VM (`qmrestore --force` in sottofondo, esito non seguito): da rifare come quello dal pannello PBS.
 - [ ] Esito di una replica dedotto dalla sola presenza del dataset: da provare con lo snapshot arrivato davvero.

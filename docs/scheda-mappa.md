@@ -20,6 +20,9 @@ invertiti, due tempi, disco vecchio messo da parte). In esercizio a Domarc e a D
 nell'interfaccia, utente per utente, con codici di recupero e obbligo
 generale facoltativo.
 
+**3.62.0**: rollback, ripristini e recovery leggono prima lo stato della
+macchina; se non si legge, non partono.
+
 **Trappola corrente**: il rilascio si fa solo da `main` e finisce alla
 release di GitHub (`.claude/rules/rilascio.md`): l'8 settembre una versione
 nata su un ramo 35 commit indietro non arrivò mai su `main`.
