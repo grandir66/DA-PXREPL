@@ -9,12 +9,13 @@ from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 import re
+import shlex
 import asyncio
 import logging
 
 from database import get_db, Node, SyncJob, JobLog, User, SyncMethod
 from services.syncoid_service import syncoid_service
-from services import argomenti_sicuri
+from services import argomenti_sicuri, stato_ospite
 from services.btrfs_service import btrfs_service
 from services.scheduler import scheduler_service
 from services.schedule_helpers import resolve_schedule_pair
@@ -299,6 +300,8 @@ async def create_sync_job(
         if job.dest_node_id not in user.allowed_nodes:
             raise HTTPException(status_code=403, detail="Accesso negato al nodo destinazione")
     
+    argomenti_sicuri.campi_job_replica(job.model_dump())
+
     # Genera nome automatico se non fornito o vuoto
     job_name = job.name.strip() if job.name else ""
     if not job_name:
@@ -773,6 +776,9 @@ async def update_sync_job(
         raise HTTPException(status_code=403, detail="Accesso negato")
     
     update_data = update.model_dump(exclude_unset=True)
+    argomenti_sicuri.campi_job_replica(
+        {k: v for k, v in update_data.items() if v != getattr(job, k, None)}
+    )
     changes = []
     
     # Valida e verifica accesso ai nuovi nodi se cambiati
@@ -1321,7 +1327,7 @@ async def list_job_snapshots(
         raise HTTPException(status_code=404, detail="Nodo destinazione non trovato")
     
     # Lista snapshot sul dataset destinazione (syncoid_, autosnap_, backup_, retention_)
-    cmd = f"zfs list -t snapshot -o name,creation,used,referenced -s creation -H {job.dest_dataset} 2>/dev/null | grep -E 'syncoid_|autosnap_|backup_|retention_' || true"
+    cmd = f"zfs list -t snapshot -o name,creation,used,referenced -s creation -H {shlex.quote(job.dest_dataset)} 2>/dev/null | grep -E 'syncoid_|autosnap_|backup_|retention_' || true"
     
     result = await ssh_service.execute(
         hostname=dest_node.hostname,
@@ -1406,6 +1412,9 @@ async def rollback_to_snapshot(
     if "EXISTS" not in check_result.stdout:
         raise HTTPException(status_code=404, detail=f"Snapshot {snapshot_name} non trovata")
     
+    # Una replica accesa (dopo un ripristino d'emergenza) non si riporta indietro.
+    await stato_ospite.esigi_dataset_fermo(dest_node, job.dest_dataset, job.dest_vm_id or job.vm_id)
+
     # Esegui rollback (con -r per eliminare snapshot più recenti)
     rollback_cmd = f"zfs rollback -r {full_snapshot}"
     

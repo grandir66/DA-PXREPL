@@ -214,6 +214,34 @@ class ClusterService:
         
         return nodes
     
+    async def _leggi_elenco(self, percorso: str, hostname: str, port: int, username: str, key_path: str) -> Optional[List[Dict]]:
+        """Un elenco JSON di `pvesh`. None = non letto, che non è «vuoto».
+
+        Prima passava da `jq`, che su un nodo Proxmox può non esserci: senza,
+        l'elenco delle macchine tornava vuoto e il nodo risultava libero."""
+        result = await ssh_service.execute(
+            hostname=hostname,
+            command=f"pvesh get {percorso} --output-format json 2>/dev/null",
+            port=port,
+            username=username,
+            key_path=key_path
+        )
+        if not result.success:
+            return None
+        try:
+            dati = json.loads(result.stdout or "")
+        except ValueError:
+            return None
+        return dati if isinstance(dati, list) else None
+
+    async def _stato_nodo(self, hostname: str, node_name: str, port: int, username: str, key_path: str) -> Optional[Dict]:
+        """La voce del nodo in `/cluster/status`; {} se non c'è, None se non si legge."""
+        nome = argomenti_sicuri.nome_nodo(node_name)
+        elenco = await self._leggi_elenco("/cluster/status", hostname, port, username, key_path)
+        if elenco is None:
+            return None
+        return next((v for v in elenco if v.get("type") == "node" and v.get("name") == nome), {})
+
     async def get_node_ip(
         self,
         hostname: str,
@@ -225,17 +253,8 @@ class ClusterService:
         """
         Ottiene l'IP di un nodo dal cluster.
         """
-        result = await ssh_service.execute(
-            hostname=hostname,
-            command=f"pvesh get /cluster/status --output-format json 2>/dev/null | jq -r '.[] | select(.name==\"{argomenti_sicuri.nome_nodo(node_name)}\") | .ip'",
-            port=port,
-            username=username,
-            key_path=key_path
-        )
-        
-        if result.success and result.stdout.strip():
-            return result.stdout.strip()
-        return None
+        voce = await self._stato_nodo(hostname, node_name, port, username, key_path)
+        return (voce or {}).get("ip") or None
     
     async def check_node_has_guests(
         self,
@@ -244,22 +263,15 @@ class ClusterService:
         port: int = 22,
         username: str = "root",
         key_path: str = "/root/.ssh/id_rsa"
-    ) -> Tuple[bool, List[str]]:
+    ) -> Tuple[Optional[bool], List[str]]:
         """
-        Verifica se un nodo ha VM/CT.
+        Verifica se un nodo ha VM/CT. Il primo valore è None se l'elenco non si legge.
         """
-        result = await ssh_service.execute(
-            hostname=hostname,
-            command=f"pvesh get /cluster/resources --type vm --output-format json 2>/dev/null | jq -r '.[] | select(.node==\"{argomenti_sicuri.nome_nodo(node_name)}\") | \"\\(.type) \\(.vmid)\"'",
-            port=port,
-            username=username,
-            key_path=key_path
-        )
-        
-        guests = []
-        if result.success and result.stdout.strip():
-            guests = result.stdout.strip().split('\n')
-        
+        nome = argomenti_sicuri.nome_nodo(node_name)
+        elenco = await self._leggi_elenco("/cluster/resources --type vm", hostname, port, username, key_path)
+        if elenco is None:
+            return None, []
+        guests = [f"{v.get('type')} {v.get('vmid')}" for v in elenco if v.get("node") == nome]
         return len(guests) > 0, guests
     
     async def add_node_to_cluster(
@@ -323,21 +335,32 @@ class ClusterService:
         # Verifica se il nodo ha VM (se non force)
         if not force:
             has_guests, guests = await self.check_node_has_guests(hostname, node_name, port, username, key_path)
+            if has_guests is None:
+                return False, f"Non riesco a leggere le VM/CT del nodo {argomenti_sicuri.nome_nodo(node_name)}: rimozione non eseguita"
             if has_guests:
                 return False, f"Il nodo {argomenti_sicuri.nome_nodo(node_name)} ha ancora {len(guests)} VM/CT. Migrale o usa force=True"
         
-        # Verifica se il nodo è online (dovrebbe essere offline)
-        node_ip = await self.get_node_ip(hostname, node_name, port, username, key_path)
+        # Verifica se il nodo è online (dovrebbe essere offline). Vale anche con
+        # force: togliere un nodo acceso rompe il cluster.
+        voce = await self._stato_nodo(hostname, node_name, port, username, key_path)
+        if voce is None:
+            return False, f"Non riesco a leggere lo stato del cluster da {hostname}: rimozione non eseguita"
+        node_ip = voce.get("ip")
+        acceso = f"Il nodo {argomenti_sicuri.nome_nodo(node_name)} ({node_ip or 'senza IP'}) è ancora online. Spegnilo prima della rimozione."
+        if voce.get("online"):
+            return False, acceso
         if node_ip:
             ping_result = await ssh_service.execute(
                 hostname=hostname,
-                command=f"ping -c 1 -W 2 {argomenti_sicuri.indirizzo_host(node_ip)} 2>/dev/null && echo 'ONLINE' || echo 'OFFLINE'",
+                command=f"ping -c 1 -W 2 {argomenti_sicuri.indirizzo_host(node_ip)} >/dev/null 2>&1 && echo 'ONLINE' || echo 'OFFLINE'",
                 port=port,
                 username=username,
                 key_path=key_path
             )
             if "ONLINE" in ping_result.stdout:
-                return False, f"Il nodo {argomenti_sicuri.nome_nodo(node_name)} ({node_ip}) è ancora online. Spegnilo prima della rimozione."
+                return False, acceso
+            if "OFFLINE" not in ping_result.stdout:
+                return False, f"Non riesco a sapere se il nodo {argomenti_sicuri.nome_nodo(node_name)} è spento: rimozione non eseguita"
         
         # Rimuovi nodo
         result = await ssh_service.execute(

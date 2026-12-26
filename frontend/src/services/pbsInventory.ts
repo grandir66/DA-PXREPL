@@ -45,6 +45,7 @@ export interface DirectRestoreRequest {
   dest_vmid?: number | null
   dest_storage?: string | null
   vm_type?: 'qemu' | 'lxc'
+  sovrascrivi?: boolean
 }
 
 export interface InventoryParams {

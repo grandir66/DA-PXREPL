@@ -16,6 +16,7 @@ import aiohttp
 import ssl
 import urllib.parse
 
+from services import stato_ospite
 from services.ssh_service import ssh_service
 
 logger = logging.getLogger(__name__)
@@ -1389,33 +1390,6 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
                     "duration": 0
                 }
         
-        # Se esiste già la VM e overwrite è True, rimuovila prima
-        if overwrite:
-            check_cmd = f"{'qm' if vm_type == 'qemu' else 'pct'} status {target_vmid} 2>/dev/null"
-            check_result = await ssh_service.execute(
-                hostname=dest_node_hostname,
-                command=check_cmd,
-                port=dest_node_port,
-                username=dest_node_user,
-                key_path=dest_node_key
-            )
-            
-            if check_result.success and ("running" in check_result.stdout or "stopped" in check_result.stdout):
-                # Stop e destroy VM esistente
-                destroy_cmd = f"""
-{'qm' if vm_type == 'qemu' else 'pct'} stop {target_vmid} 2>/dev/null || true
-sleep 2
-{'qm' if vm_type == 'qemu' else 'pct'} destroy {target_vmid} --purge 2>/dev/null || true
-"""
-                await ssh_service.execute(
-                    hostname=dest_node_hostname,
-                    command=destroy_cmd,
-                    port=dest_node_port,
-                    username=dest_node_user,
-                    key_path=dest_node_key,
-                    timeout=120
-                )
-        
         # Build restore command (tutti i token validati a inizio funzione).
         # Per LXC il comando e' `pct restore`. backup_id deve essere il
         # volid (storage:backup/...) per qmrestore/pct restore.
@@ -1428,6 +1402,31 @@ sleep 2
             restore_cmd = f"pct restore {target_vmid_int} {backup_id}"
         else:
             restore_cmd = f"qmrestore {backup_id} {target_vmid_int}"
+
+        # Se l'id è occupato non si distrugge niente prima: si chiede a Proxmox di
+        # scrivere sopra (`--force`), che legge il backup prima di toccare i
+        # dischi. Fino alla 3.61.2 la macchina veniva eliminata e poi si provava
+        # il ripristino: se falliva, non c'era più niente.
+        occupato, rifiuto = await self._id_da_sovrascrivere(
+            target_vmid_int, vm_type, backup_id, overwrite,
+            hostname=dest_node_hostname, port=dest_node_port, username=dest_node_user, key_path=dest_node_key,
+        )
+        if rifiuto:
+            return {
+                "success": False, "vm_id": target_vmid, "backup_id": backup_id,
+                "message": f"Restore non avviato: {rifiuto}", "output": "", "error": rifiuto, "duration": 0,
+            }
+        if occupato:
+            restore_cmd += " --force 1"
+            # Proxmox 9.3 confronta l'identità della macchina: una replica rifatta
+            # dal backup di un'altra VM va dichiarata, sulle versioni che lo sanno.
+            aiuto = await ssh_service.execute(
+                hostname=dest_node_hostname,
+                command=f"{'pct help restore' if vm_type == 'lxc' else 'qmrestore help'} 2>&1 | grep -c allow-identity-mismatch",
+                port=dest_node_port, username=dest_node_user, key_path=dest_node_key, timeout=30,
+            )
+            if (aiuto.stdout or "").strip() not in ("", "0"):
+                restore_cmd += " --allow-identity-mismatch 1"
 
         if dest_storage:
             restore_cmd += f" --storage {dest_storage}"
@@ -1512,6 +1511,29 @@ sleep 2
                 "duration": int(duration)
             }
     
+    async def _id_da_sovrascrivere(
+        self, vmid: int, vm_type: str, volid: str, overwrite: bool, **accesso
+    ) -> Tuple[bool, Optional[str]]:
+        """(l'id è occupato e si può scrivere sopra, motivo del rifiuto)."""
+        ospite = await stato_ospite.leggi_ospite(vmid, **accesso)
+        if ospite.stato == stato_ospite.ASSENTE:
+            return False, None
+        nodo = accesso["hostname"]
+        if ospite.stato == stato_ospite.SCONOSCIUTO:
+            return False, f"non riesco a leggere su {nodo} se l'id {vmid} è occupato"
+        if not overwrite:
+            return False, f"l'id {vmid} su {nodo} è già occupato"
+        if ospite.tipo != vm_type:
+            return False, f"l'id {vmid} su {nodo} è di una macchina di tipo diverso ({ospite.tipo})"
+        if ospite.stato != "stopped":
+            return False, f"la macchina {vmid} su {nodo} non è spenta ({ospite.stato}): va spenta prima"
+        letto = await ssh_service.execute(
+            command=f"pvesm extractconfig {volid} 2>/dev/null", timeout=120, **accesso
+        )
+        if not letto.success or not (letto.stdout or "").strip():
+            return False, f"il backup {volid} non si legge da {nodo}: la macchina {vmid} non è stata toccata"
+        return True, None
+
     async def run_full_recovery(
         self,
         source_node_hostname: str,

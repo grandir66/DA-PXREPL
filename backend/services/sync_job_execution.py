@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import shlex
 import logging
 from datetime import datetime
 from typing import Any, Dict, Optional
@@ -506,7 +507,7 @@ async def _finalize_sync_job(
 
         check = await ssh_service.execute(
             hostname=dest_node.hostname,
-            command=f"zfs list -H -o name {dest_dataset} 2>&1",
+            command=f"zfs list -H -o name {shlex.quote(dest_dataset)} 2>&1",
             port=dest_node.ssh_port,
             username=dest_node.ssh_user,
             key_path=dest_node.ssh_key_path,
@@ -938,7 +939,7 @@ async def execute_sync_job_task(
             if dest_parent:
                 check_result = await ssh_service.execute(
                     hostname=dest_node.hostname,
-                    command=f"zfs list -H -o name {dest_parent} 2>/dev/null || echo 'NOT_EXISTS'",
+                    command=f"zfs list -H -o name {shlex.quote(dest_parent)} 2>/dev/null || echo 'NOT_EXISTS'",
                     port=dest_node.ssh_port,
                     username=dest_node.ssh_user,
                     key_path=dest_node.ssh_key_path,
@@ -948,7 +949,7 @@ async def execute_sync_job_task(
                 if "NOT_EXISTS" in check_result.stdout or not check_result.success:
                     create_result = await ssh_service.execute(
                         hostname=dest_node.hostname,
-                        command=f"zfs create -p {dest_parent}",
+                        command=f"zfs create -p {shlex.quote(dest_parent)}",
                         port=dest_node.ssh_port,
                         username=dest_node.ssh_user,
                         key_path=dest_node.ssh_key_path,
@@ -1060,7 +1061,7 @@ async def execute_sync_job_task(
                     logger.warning(f"Errore creazione snapshot retention: {snap_result.stderr}")
                 
                 # Lista snapshot backup_* sulla destinazione e applica retention
-                list_cmd = f"zfs list -t snapshot -o name -s creation -H {job.dest_dataset} 2>/dev/null | grep '@backup_' || true"
+                list_cmd = f"zfs list -t snapshot -o name -s creation -H {shlex.quote(job.dest_dataset)} 2>/dev/null | grep '@backup_' || true"
                 list_result = await ssh_service.execute(
                     hostname=dest_node.hostname,
                     command=list_cmd,

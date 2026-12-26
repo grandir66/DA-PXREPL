@@ -5,6 +5,22 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.62.0] - 2026-12-26
+
+Revisione di fine anno: le operazioni che toccano i dischi leggono prima com'è la macchina, e un «non lo so» le ferma.
+
+### Modifiche
+- Ripristino da un backup PBS sopra un VMID occupato: la macchina che c'è non viene più eliminata prima. Si scrive sopra con `--force` solo se è spenta, è dello stesso tipo e il backup si legge; prima, se il ripristino falliva, non restava niente (`backend/services/pbs_service.py`). Dal pannello PBS, se l'id è occupato, la conferma dice quale macchina si sovrascrive e su quale nodo.
+- Job di recovery (backup + restore): scrive sopra solo alla copia che ha creato lui. Alla prima corsa, o dopo aver cambiato la destinazione, un id occupato ferma il job con il motivo.
+- Rollback ZFS (pagina VM, pagina Snapshot, copie di un job): parte solo se la macchina che usa il disco è spenta, riconosciuta dalla configurazione del nodo e non dal numero nel nome del disco. Se lo snapshot manca su un disco non se ne tocca nessuno; un disco che fallisce è un errore e non più «Rollback eseguito» (`backend/services/stato_ospite.py`).
+- Rimozione di un nodo dal cluster: se le macchine del nodo o il suo stato non si leggono, il nodo non si toglie. La lettura non passa più da `jq`, che su un nodo può mancare e faceva risultare il nodo vuoto.
+
+### Correzioni
+- Elenco dei dischi ZFS di una VM: la VM 100 comprendeva anche i dischi della 1000, 1001… se stavano nello stesso pool. Riguardava snapshot, clone, rollback ed eliminazione degli snapshot.
+- Job di recovery: non arrivava in fondo, mancavano degli import (`backend/services/recovery_job_execution.py`).
+- Replica file con `rsync`: gli avanzamenti riempivano il tubo di uscita e la copia restava «in corso» per sempre. Ora si leggono mentre arrivano, e se `rsync` tace per due ore viene fermato (`DAPX_RSYNC_SILENZIO_S`).
+- Job di replica: dataset e opzioni aggiuntive di `syncoid` si controllano quando il job si salva, con la frase che dice cosa non va, non alla prima corsa.
+
 ## [3.61.2] - 2026-12-25
 
 ### Correzioni

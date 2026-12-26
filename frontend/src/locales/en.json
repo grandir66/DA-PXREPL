@@ -1445,6 +1445,7 @@
     "segnStorage": "e.g. PBS-BACK",
     "titoloRipristino": "Restore from PBS — {nome}",
     "confRipristino": "Start the restore of {nome}?",
+    "confSovrascrivi": "{motivo}. Proceed?",
     "confRipristinoDel": "Start the restore of {nome} from {quando}?",
     "elencoDelle": "List read from the PBS on {quando}.",
     "staRileggendo": "reading again from the PBS, it may take a few minutes"

@@ -14,7 +14,7 @@ import logging
 from database import get_db, Node, VMRegistry, User, NodeType
 from services.proxmox_service import proxmox_service
 from services.ssh_service import ssh_service
-from services import argomenti_sicuri
+from services import argomenti_sicuri, stato_ospite
 from services.pbs_service import pbs_service
 from services.sanoid_config_service import sanoid_config_service
 from services.replica_identity import (
@@ -1237,6 +1237,12 @@ async def restore_zfs_snapshot(
     if not check_node_access(user, node):
         raise HTTPException(status_code=403, detail="Accesso negato")
 
+    if data.action == "rollback":
+        # Prima si guarda la macchina, poi si cercano i dischi: accesa o
+        # illeggibile, non parte niente. Il tipo lo dice il nodo.
+        await stato_ospite.esigi_spente(node, [vmid])
+        vm_type = (await stato_ospite.ospite_del_nodo(node, vmid)).tipo or vm_type
+
     datasets = await proxmox_service.find_vm_dataset(
         hostname=node.hostname,
         vmid=vmid,
@@ -1247,15 +1253,7 @@ async def restore_zfs_snapshot(
     )
 
     if data.action == "rollback":
-        results = []
-        for ds in datasets:
-            cmd = f"zfs rollback -r {ds}@{data.snapshot_name}"
-            res = await ssh_service.execute(node.hostname, cmd, node.ssh_port, node.ssh_user, node.ssh_key_path)
-            if res.success:
-                results.append(f"{ds}: OK")
-            else:
-                results.append(f"{ds}: Error {res.stderr}")
-        
+        results = await stato_ospite.riporta_dischi(node, datasets, data.snapshot_name)
         log_audit(db, user.id, "vm_zfs_rollback", "vm", resource_id=vmid, details=f"Rollback to {data.snapshot_name}")
         return {"message": "Rollback eseguito", "details": results}
         

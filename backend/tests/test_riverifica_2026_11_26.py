@@ -85,6 +85,8 @@ def test_ripristino_pbs_antepone_lo_storage_al_percorso_nudo():
 
     async def finto(hostname, command, **kw):
         comandi.append(command)
+        if " status 9802" in command:  # id libero (dal 26/12/2026 si chiede prima)
+            return SSHResult(success=False, stdout="9802.conf' does not exist", stderr="", exit_code=2)
         return SSHResult(success=True, stdout="", stderr="", exit_code=0 if "qmrestore" in command else 1)
 
     with patch("services.pbs_service.ssh_service.execute", finto), \

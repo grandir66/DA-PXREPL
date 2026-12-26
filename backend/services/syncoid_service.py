@@ -7,7 +7,9 @@ from datetime import datetime
 from typing import Optional, Dict, Tuple
 import logging
 import re
+import shlex
 
+from services import argomenti_sicuri
 from services.ssh_service import ssh_service, SSHResult
 
 logger = logging.getLogger(__name__)
@@ -94,10 +96,8 @@ class SyncoidService:
             raise ValueError(f"compress non valido: {compress!r}")
         if mbuffer_size and not _MBUFFER_RE.match(mbuffer_size):
             raise ValueError(f"mbuffer_size non valido: {mbuffer_size!r}")
-        # extra_args: rifiutiamo metacaratteri shell pericolosi.
-        if extra_args:
-            if any(c in extra_args for c in ";|&`$<>\n\r"):
-                raise ValueError(f"extra_args contiene metacaratteri non consentiti")
+        # extra_args: elenco chiuso di opzioni, non un elenco di caratteri vietati.
+        opzioni_extra = argomenti_sicuri.opzioni_syncoid(extra_args)
 
         cmd_parts = ["syncoid"]
 
@@ -134,8 +134,7 @@ class SyncoidService:
             if source_port != 22:
                 cmd_parts.append(f"--sshport={source_port}")
         
-        if extra_args:
-            cmd_parts.append(extra_args)
+        cmd_parts.extend(shlex.quote(o) for o in opzioni_extra)
         
         # Costruisci sorgente
         if source_host:
@@ -244,7 +243,7 @@ class SyncoidService:
         precheck_user = source_user if source_host else executor_user
         precheck = await ssh_service.execute(
             hostname=precheck_host,
-            command=f"zfs list -H -o name {source_dataset} 2>&1",
+            command=f"zfs list -H -o name {shlex.quote(source_dataset)} 2>&1",
             port=precheck_port,
             username=precheck_user,
             key_path=executor_key,
@@ -815,7 +814,7 @@ class SyncoidService:
         # Ottieni snapshot sorgente
         source_result = await ssh_service.execute(
             hostname=source_host,
-            command=f"zfs list -H -t snapshot -o name -s creation {source_dataset}",
+            command=f"zfs list -H -t snapshot -o name -s creation {shlex.quote(source_dataset)}",
             port=source_port,
             username=source_user,
             key_path=source_key
@@ -833,7 +832,7 @@ class SyncoidService:
         # Ottieni snapshot destinazione
         dest_result = await ssh_service.execute(
             hostname=dest_host,
-            command=f"zfs list -H -t snapshot -o name -s creation {dest_dataset}",
+            command=f"zfs list -H -t snapshot -o name -s creation {shlex.quote(dest_dataset)}",
             port=dest_port,
             username=dest_user,
             key_path=dest_key

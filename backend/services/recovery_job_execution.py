@@ -6,9 +6,17 @@ import logging
 from datetime import datetime
 from typing import Optional
 
+from database import JobLog, Node, RecoveryJob, RecoveryJobStatus
+from services.pbs_service import pbs_service
 from services.recovery_job_helpers import ensure_pbs_storage_registered
 
 logger = logging.getLogger(__name__)
+
+
+def puo_sovrascrivere(job) -> bool:
+    """Il job scrive sopra solo alla copia che ha creato lui: alla prima corsa
+    un id occupato è di qualcun altro, anche con «sovrascrivi» acceso."""
+    return bool(job.overwrite_existing and job.last_restore_time)
 
 
 async def execute_recovery_job_task(job_id: int, triggered_by: Optional[int] = None):
@@ -258,7 +266,7 @@ async def execute_recovery_job_task(job_id: int, triggered_by: Optional[int] = N
             vm_type=job.vm_type,
             start_vm=job.restore_start_vm,
             unique=job.restore_unique,
-            overwrite=job.overwrite_existing,
+            overwrite=puo_sovrascrivere(job),
             dest_node_port=dest_node.ssh_port,
             dest_node_user=dest_node.ssh_user,
             dest_node_key=dest_node.ssh_key_path

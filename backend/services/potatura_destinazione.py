@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import re
+import shlex
 from typing import Iterable, List, Tuple
 
 logger = logging.getLogger("dapx.potatura_destinazione")
@@ -43,7 +44,7 @@ def _nomi(stdout: str) -> List[str]:
 async def _elenco(ssh_service, node, dataset: str) -> Tuple[bool, List[str]]:
     r = await ssh_service.execute(
         hostname=node.hostname,
-        command=f"zfs list -H -t snapshot -o name -s creation -d 1 {dataset}",
+        command=f"zfs list -H -t snapshot -o name -s creation -d 1 {shlex.quote(dataset)}",
         port=node.ssh_port, username=node.ssh_user, key_path=node.ssh_key_path, timeout=60,
     )
     return bool(r.success), _nomi(r.stdout)
@@ -68,7 +69,7 @@ async def pota_replicate_orfani(ssh_service, source_node, dest_node,
             blocco = orfani[i:i + _A_BLOCCHI_DI]
             r = await ssh_service.execute(
                 hostname=dest_node.hostname,
-                command=f"zfs destroy {dest_dataset}@{','.join(blocco)}",
+                command=f"zfs destroy {shlex.quote(dest_dataset)}@{','.join(blocco)}",
                 port=dest_node.ssh_port, username=dest_node.ssh_user,
                 key_path=dest_node.ssh_key_path, timeout=600,
             )

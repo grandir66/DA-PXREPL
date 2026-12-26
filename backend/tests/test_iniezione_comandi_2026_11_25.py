@@ -69,8 +69,11 @@ def comandi(monkeypatch):
     partiti = []
 
     async def finto_execute(*args, **kwargs):
-        partiti.append(kwargs.get("command") or (args[1] if len(args) > 1 else args))
-        return SSHResult(success=True, stdout="", stderr="", exit_code=0)
+        comando = kwargs.get("command") or (args[1] if len(args) > 1 else args)
+        partiti.append(comando)
+        # Dal 26/12/2026 il rollback legge prima se la VM è spenta.
+        stato = "status: stopped\n" if " status " in str(comando) else ""
+        return SSHResult(success=True, stdout=stato, stderr="", exit_code=0)
 
     async def finto_dataset(*args, **kwargs):
         return ["rpool/data/vm-100-disk-0"]
@@ -113,4 +116,4 @@ def test_rollback_buono_passa(client, auth_headers, sample_node, comandi):
         json={"snapshot_name": "autosnap_2026-11-25_05:00:01_hourly", "action": "rollback"},
     )
     assert r.status_code == 200, r.text
-    assert comandi == ["zfs rollback -r rpool/data/vm-100-disk-0@autosnap_2026-11-25_05:00:01_hourly"]
+    assert [c for c in comandi if "rollback" in c] == ["zfs rollback -r rpool/data/vm-100-disk-0@autosnap_2026-11-25_05:00:01_hourly"]

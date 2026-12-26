@@ -1,5 +1,13 @@
 # TASKS — DA-PXREPL
 
+## 2026-12-26 — Revisione di fine anno: operazioni sui dischi (3.62.0)
+
+- [x] Dischi di una VM con l'id intero (la 100 prendeva quelli della 1000), rollback solo a macchina spenta, ripristino PBS senza eliminare prima, rimozione di un nodo solo se il cluster si legge, `rsync` letto mentre lavora, job di recovery che arriva in fondo. Prove in `backend/tests/test_operazioni_distruttive_2026_12_26.py`, viste fallire sul codice di prima; comandi di lettura provati su DA-PX-01 (Proxmox 9.3.1).
+- [x] I 18 job di replica di Domarc passano tutti i controlli nuovi (letti il 26/12); a Domarc non ci sono job di recovery né di copia file con `rsync`.
+- [ ] Mai provato dal vivo: un ripristino vero sopra una macchina spenta (serve una VM di prova) e un job di recovery completo.
+- [ ] Ripristino dalla pagina VM (`qmrestore --force` in sottofondo, esito non seguito): da rifare come quello dal pannello PBS.
+- [ ] Esito di una replica dedotto dalla sola presenza del dataset: da provare con lo snapshot arrivato davvero.
+
 ## 2026-12-21 — Le repliche di VM UEFI non partono: disco EFI non replicato (Riccardo, 21/12)
 
 Riccardo, da DTS: «dopo dovremo correggere da-pxrepl». Trovato a DTS (3.58.3) su tre repliche di VM UEFI (quali: area clienti): il `.conf` della replica cita `efidisk0`, nessun job lo copia, `qm showcmd` rifiuta l'avvio («no zvol device link»). Chiude la questione lasciata aperta il 09/12 (tappa C, Domarc 20009).
