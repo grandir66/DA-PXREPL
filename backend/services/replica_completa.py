@@ -47,6 +47,11 @@ def e_vecchia(dataset: str) -> bool:
     return bool(_VECCHIA.search(dataset or ""))
 
 
+def quando_vecchia(dataset: str) -> datetime:
+    """L'ora (UTC) in cui è stata messa da parte, scritta nel suo nome."""
+    return datetime.strptime(_VECCHIA.search(dataset).group(0), "-dapx-vecchio-%Y%m%d-%H%M%S")
+
+
 def spazio_basta(libero: Optional[int], serve: Optional[int]) -> bool:
     """«Non so» non è «basta»."""
     if libero is None or serve is None:

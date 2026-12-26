@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from services.scheduler import scheduler_service
 from services.syncoid_service import syncoid_service
 from services.sync_job_execution import (
+    ATTESA_ESITO_IGNOTO,
     _finalize_sync_job,
     _monitor_sync_job_completion,
     _try_register_vm_after_sync,
@@ -176,23 +177,30 @@ async def _reconcile_running_sync_jobs_once() -> None:
             dest = db.query(Node).filter(Node.id == job.dest_node_id).first()
             if not source or not dest:
                 continue
-            try:
-                active = await syncoid_service.is_replication_active(
-                    executor_host=source.hostname,
-                    executor_port=source.ssh_port,
-                    executor_user=source.ssh_user,
-                    executor_key=source.ssh_key_path,
-                    source_dataset=job.source_dataset,
-                    dest_host=dest.hostname,
-                    dest_port=dest.ssh_port,
-                    dest_user=dest.ssh_user,
-                    dest_key=dest.ssh_key_path,
-                    dest_dataset=job.dest_dataset,
-                )
-            except Exception:
-                active = False
-
             job_key = f"sync_{job.id}"
+            # Una corsa che questo processo sta seguendo la chiude chi la segue:
+            # mentre aspetta il suo turno o prepara la destinazione syncoid non
+            # c'è ancora, e da qui sembrerebbe finita.
+            if scheduler_service.is_running(job_key):
+                continue
+            active = await syncoid_service.stato_replica(
+                executor_host=source.hostname,
+                executor_port=source.ssh_port,
+                executor_user=source.ssh_user,
+                executor_key=source.ssh_key_path,
+                source_dataset=job.source_dataset,
+                dest_host=dest.hostname,
+                dest_port=dest.ssh_port,
+                dest_user=dest.ssh_user,
+                dest_key=dest.ssh_key_path,
+                dest_dataset=job.dest_dataset,
+            )
+            if (
+                active is None and not log.completed_at
+                and datetime.utcnow() - (log.started_at or datetime.utcnow()) < ATTESA_ESITO_IGNOTO
+            ):
+                continue  # un nodo non risponde: si riprova al prossimo giro
+
             if not active:
                 if not log.completed_at:
                     await _finalize_sync_job(
@@ -207,9 +215,6 @@ async def _reconcile_running_sync_jobs_once() -> None:
                             except Exception:
                                 pass
                         db.commit()
-                continue
-
-            if scheduler_service.is_running(job_key):
                 continue
 
             scheduler_service.mark_running(job_key)

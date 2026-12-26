@@ -923,6 +923,7 @@
     "errSnapshot": "Errore nello snapshot",
     "confRipristino": "Confermi l’avvio del ripristino?",
     "ripristinoAvviato": "Ripristino avviato",
+    "ripristinoAvviatoNota": "L’esito compare nel registro dei job quando finisce.",
     "errRipristino": "Errore nel ripristino",
     "raggruppa": "Per nodo",
     "raggruppaAiuto": "Raggruppa le macchine per nodo",

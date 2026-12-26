@@ -923,6 +923,7 @@
     "errSnapshot": "Snapshot failed",
     "confRipristino": "Start the restore?",
     "ripristinoAvviato": "Restore started",
+    "ripristinoAvviatoNota": "The outcome appears in the job log when it finishes.",
     "errRipristino": "Restore failed",
     "raggruppa": "By node",
     "raggruppaAiuto": "Group machines by node",

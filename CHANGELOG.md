@@ -5,6 +5,23 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.63.0] - 2026-12-26
+
+Seconda parte della revisione di fine anno: una replica è riuscita se la copia è arrivata, e il ripristino dalla pagina VM guarda dove scrive.
+
+### Modifiche
+- Esito di una replica seguita in sottofondo (ssh caduto, tempo massimo superato, servizio riavviato): si legge se lo snapshot di quella corsa è arrivato a destinazione, confrontando il guid sui due nodi. Prima bastava che il dataset esistesse, quindi una corsa interrotta a metà risultava «Riuscita» (`backend/services/prova_replica.py`).
+- Se un nodo non risponde l'esito non si deduce: la corsa resta aperta e si riprova, e dopo 12 ore si chiude come fallita con il motivo. Prima «non risponde» valeva «ha finito».
+- Replica completa con la copia vecchia messa da parte: la vecchia si toglie solo dopo aver letto sui nodi che la nuova è arrivata. Se non si riesce a sapere, non si tocca nessuna delle due e il job lo dice.
+- Una corsa in attesa del suo turno non viene più chiusa dal controllo periodico.
+- Una replica chiusa in sottofondo come fallita manda l'avviso come le altre.
+- Ripristino dalla pagina VM: legge com'è l'id di arrivo. Se è di un'altra macchina rifiuta; se è della macchina del backup chiede conferma nominandola, e solo a macchina spenta. L'esito va nel registro dei job (`POST /api/vms/node/{id}/vm/{vmid}/restore`).
+
+### Correzioni
+- Ripristino di una VM con «avvia dopo il ripristino»: `qmrestore` non ha l'opzione `--start` e si fermava senza ripristinare. Ora la VM si avvia dopo, con `qm start`; se non parte, il ripristino resta riuscito e lo si dice.
+- Ripristino di un container dalla pagina VM: usava il comando delle VM e falliva sempre. Il tipo ora si legge dal backup.
+- Una replica completa durata più del tempo massimo dell'ssh ripartiva da capo a ogni corsa.
+
 ## [3.62.0] - 2026-12-26
 
 Revisione di fine anno: le operazioni che toccano i dischi leggono prima com'è la macchina, e un «non lo so» le ferma.

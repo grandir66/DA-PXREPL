@@ -6,8 +6,9 @@
 - [x] I 18 job di replica di Domarc passano tutti i controlli nuovi (letti il 26/12); a Domarc non ci sono job di recovery né di copia file con `rsync`.
 - [x] **3.62.0 rilasciata e installata a Domarc** (26/12, snapshot `pre-pxrepl-3620-20261226` del CT 332 su DA-PX-04): health a posto, stato delle macchine letto sui nodi veri, rollback su una accesa fermato.
 - [ ] Mai provato dal vivo: un ripristino vero sopra una macchina spenta (serve una VM di prova) e un job di recovery completo.
-- [ ] Ripristino dalla pagina VM (`qmrestore --force` in sottofondo, esito non seguito): da rifare come quello dal pannello PBS.
-- [ ] Esito di una replica dedotto dalla sola presenza del dataset: da provare con lo snapshot arrivato davvero.
+- [x] (26/12, 3.63.0) Ripristino dalla pagina VM: id di arrivo letto prima, conferma solo per la macchina del backup e spenta, esito nel registro dei job. Trovato rifacendolo: `qmrestore` non ha `--start`, quindi «avvia dopo il ripristino» non ripristinava niente.
+- [x] (26/12, 3.63.0) Esito di una replica provato con lo snapshot arrivato (guid uguale sui due nodi), tre esiti compreso «non si sa». Prove in `backend/tests/test_replica_provata_2026_12_26.py`, 11 viste fallire sul codice di prima.
+- [ ] Ripristino dalla pagina VM: il campo «Nome della VM» del pannello non viene mai mandato al server. O si collega o si toglie.
 
 ## 2026-12-21 — Le repliche di VM UEFI non partono: disco EFI non replicato (Riccardo, 21/12)
 

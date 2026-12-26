@@ -367,7 +367,7 @@ class SyncoidService:
 
         still_running = False
         if not result.success and dest_host:
-            still_running = await self.is_replication_active(
+            stato = await self.stato_replica(
                 executor_host=executor_host,
                 executor_port=executor_port,
                 executor_user=executor_user,
@@ -379,9 +379,14 @@ class SyncoidService:
                 dest_key=dest_key,
                 dest_dataset=dest_dataset,
             )
+            # Se syncoid è uscito con un suo codice la corsa è finita, anche se la
+            # destinazione è muta. Se invece si è perso l'ssh (-1) non se ne sa
+            # niente, nemmeno se è finita bene: decide il controllo in sottofondo,
+            # che guarda se lo snapshot è arrivato e riprova finché i nodi rispondono.
+            still_running = stato is True or result.exit_code == -1
             if still_running:
                 logger.info(
-                    f"Syncoid fallito lato SSH ma replica ancora attiva su "
+                    f"Syncoid fallito lato SSH, replica {'ancora attiva' if stato else 'dall’esito da accertare'} su "
                     f"{executor_host} -> {dest_host}:{dest_dataset}; "
                     f"non segnalare come failed"
                 )
@@ -613,7 +618,12 @@ class SyncoidService:
             return True
         return False
 
-    async def is_replication_active(
+    async def is_replication_active(self, **nodi) -> bool:
+        """Per le pagine: True solo se la replica si vede. Chi deve decidere
+        se una corsa è finita usa `stato_replica`, che sa dire «non so»."""
+        return bool(await self.stato_replica(**nodi))
+
+    async def stato_replica(
         self,
         executor_host: str,
         executor_port: int,
@@ -625,10 +635,11 @@ class SyncoidService:
         dest_user: str,
         dest_key: str,
         dest_dataset: str,
-    ) -> bool:
+    ) -> Optional[bool]:
         """
         True se syncoid/zfs send/receive per questo job e' ancora in esecuzione
         sui nodi (es. timeout SSH lato dapx mentre il transfer prosegue).
+        None se un nodo non ha risposto: non è «finita» (26/12/2026).
         """
         ds = source_dataset.replace("'", "").replace('"', "")
         dest_ds = dest_dataset.replace("'", "").replace('"', "")
@@ -661,10 +672,14 @@ class SyncoidService:
                 key_path=dest_key,
                 timeout=15,
             )
-            return bool((on_dest.stdout or "").strip())
+            if (on_dest.stdout or "").strip():
+                return True
+            # La pipeline finisce con `head`, che dà 0 anche senza righe: ogni
+            # altro codice è il trasporto o la shell che non ha risposto.
+            return False if on_executor.exit_code == 0 and on_dest.exit_code == 0 else None
         except Exception as e:
-            logger.warning(f"is_replication_active fallito: {e}")
-            return False
+            logger.warning(f"stato_replica fallito: {e}")
+            return None
 
     async def _unstick_dest(
         self,

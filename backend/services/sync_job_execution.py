@@ -6,7 +6,7 @@ import asyncio
 import re
 import shlex
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
 
 from database import SyncJob
@@ -21,6 +21,11 @@ from services.vm_group_sync_service import (
 logger = logging.getLogger(__name__)
 
 _vm_register_inflight: set[str] = set()
+
+# Una corsa di cui non si riesce a leggere l'esito (nodo muto) resta aperta e si
+# riprova; dopo questo tempo dalla partenza si chiude come fallita.
+ATTESA_ESITO_IGNOTO = timedelta(hours=12)
+_chiusure_in_corso: set[int] = set()
 
 
 async def send_job_notification_helper(
@@ -481,11 +486,20 @@ async def _finalize_sync_job(
     dest_node,
     dest_dataset: str,
     job_key: str,
-) -> bool:
-    """Chiude job/log quando la replica non è più attiva sui nodi."""
-    from database import SessionLocal, SyncJob, JobLog
-    from services.ssh_service import ssh_service
+) -> Optional[bool]:
+    """Chiude job/log quando la replica non è più attiva sui nodi.
 
+    True riuscita, False fallita, None non si sa (un nodo non risponde): in
+    quel caso la corsa resta aperta e chi chiama riprova. «Riuscita» si prova
+    con lo snapshot arrivato, non con il dataset che esiste."""
+    from database import SessionLocal, SyncJob, JobLog, Node
+    from services.prova_replica import Prova, prova_replica
+
+    # Due controlli sulla stessa corsa (quello rimasto e quello riavviato dalla
+    # riconciliazione) non la chiudono due volte.
+    if log_entry_id in _chiusure_in_corso:
+        return None
+    _chiusure_in_corso.add(log_entry_id)
     db = SessionLocal()
     try:
         job = db.query(SyncJob).filter(SyncJob.id == job_id).first()
@@ -501,19 +515,21 @@ async def _finalize_sync_job(
                     pass
             if (job.last_status or "").lower() == "running":
                 ls = (log.status or "").lower()
-                job.last_status = ls if ls in ("success", "failed") else "success"
+                job.last_status = ls if ls in ("success", "failed") else "failed"
             db.commit()
             return (log.status or "").lower() == "success"
 
-        check = await ssh_service.execute(
-            hostname=dest_node.hostname,
-            command=f"zfs list -H -o name {shlex.quote(dest_dataset)} 2>&1",
-            port=dest_node.ssh_port,
-            username=dest_node.ssh_user,
-            key_path=dest_node.ssh_key_path,
-            timeout=20,
-        )
-        ok = check.success and dest_dataset in (check.stdout or "")
+        source_node = db.query(Node).filter(Node.id == job.source_node_id).first()
+        prova = await prova_replica(
+            source_node, dest_node, job.source_dataset, dest_dataset,
+            avviata=log.started_at, ricorsivo=bool(job.recursive), senza_snapshot_suo=bool(job.no_sync_snap),
+        ) if source_node else Prova(False, "il nodo sorgente non è più censito")
+        if prova.riuscita is None:
+            eta = datetime.utcnow() - (log.started_at or datetime.utcnow())
+            if eta < ATTESA_ESITO_IGNOTO:
+                logger.info("Job %s: esito non ancora noto, %s", job_id, prova.motivo)
+                return None
+        ok = prova.riuscita is True
         job.last_status = "success" if ok else "failed"
         if hasattr(job, "current_status"):
             try:
@@ -526,16 +542,28 @@ async def _finalize_sync_job(
         else:
             job.consecutive_failures = 0
             job.run_count += 1
+            # Come a fine corsa normale: senza, la replica completa ripartirebbe
+            # da capo ogni volta che dura più del tempo massimo dell'ssh.
+            job.richiede_replica_completa = False
+            job.da_riallineare = False
         job.last_run = datetime.utcnow()
         log.status = "success" if ok else "failed"
         log.completed_at = datetime.utcnow()
         log.message = (
             (log.message or "")
-            + (" | Replica completata" if ok else " | Replica terminata — verifica dataset/log syncoid")
+            + (" | Replica completata" if ok else " | Replica interrotta: la copia di questa corsa non è arrivata in fondo")
         )
         if not ok:
-            log.error = (log.error or "") + (check.stderr or check.stdout or "")
+            log.error = (log.error or "") + (
+                prova.motivo if prova.riuscita is False
+                else f"Esito mai accertato: {prova.motivo}"
+            )
+        if job.dest_vecchia and prova.riuscita is not None:
+            _, nota = await _chiudi_vecchia(job, dest_node, riuscita=ok)
+            log.message += f" | Replica completa: {nota}"
         db.commit()
+        if not ok:
+            await _avvisa_interrotta(job, source_node, dest_node, log.error)
         if ok:
             await _try_register_vm_after_sync(job_id, log_entry_id)
             db2 = SessionLocal()
@@ -547,15 +575,46 @@ async def _finalize_sync_job(
                 db2.close()
         return ok
     except Exception as e:
-        logger.warning(f"Finalize job {job_id} fallito: {e}")
+        logger.warning(f"Finalize job {job_id} fallito: {e}", exc_info=True)
         try:
             db.rollback()
         except Exception:
             pass
-        return False
+        return None
     finally:
+        _chiusure_in_corso.discard(log_entry_id)
         db.close()
-        scheduler_service.mark_done(job_key)
+
+
+async def _chiudi_vecchia(job, dest_node, *, riuscita: bool) -> tuple[bool, str]:
+    """Chiude la replica messa da parte e aggiorna il job: (non c'è più niente in sospeso, nota).
+
+    Se la copia nuova è fallita e la vecchia non è tornata al suo posto, il job
+    continua a ricordarla: dimenticarla la lascerebbe orfana sul nodo."""
+    from services import replica_completa as _rc
+    from services.ssh_service import ssh_service
+
+    ok, nota = await _rc.chiudi(ssh_service, dest_node, job.dest_dataset, job.dest_vecchia, riuscita=riuscita)
+    logger.info("Job %s: %s", job.id, nota)
+    if ok or riuscita or await _rc._esiste(ssh_service, dest_node, job.dest_vecchia) is False:
+        job.dest_vecchia = None
+    return job.dest_vecchia is None, nota
+
+
+async def _avvisa_interrotta(job, source_node, dest_node, motivo: str) -> None:
+    """La corsa chiusa in sottofondo come fallita avvisa come le altre."""
+    try:
+        await send_job_notification_helper(
+            job_id=job.id, job_name=job.name, status="failed",
+            source=f"{source_node.name}:{job.source_dataset}",
+            destination=f"{dest_node.name}:{job.dest_dataset}",
+            duration=None, error=motivo, details=None, is_scheduled=False,
+            notify_mode=job.notify_mode or "daily",
+            source_node_name=source_node.name, dest_node_name=dest_node.name,
+            vm_name=getattr(job, "vm_name", None), vm_id=getattr(job, "vm_id", None),
+        )
+    except Exception as e:
+        logger.warning("Notifica «replica interrotta» job %s: %s", job.id, e)
 
 
 async def _monitor_sync_job_completion(
@@ -595,7 +654,7 @@ async def _monitor_sync_job_completion(
 
     try:
         for _ in range(720):  # max ~6h @ 30s
-            active = await syncoid_service.is_replication_active(
+            active = await syncoid_service.stato_replica(
                 executor_host=source_node.hostname,
                 executor_port=source_node.ssh_port,
                 executor_user=source_node.ssh_user,
@@ -607,6 +666,9 @@ async def _monitor_sync_job_completion(
                 dest_key=dest_node.ssh_key_path,
                 dest_dataset=dest_dataset,
             )
+            if active is None:
+                await _asyncio.sleep(30)
+                continue
             if active:
                 progress = await syncoid_service.get_replication_progress(
                     executor_host=source_node.hostname,
@@ -625,9 +687,12 @@ async def _monitor_sync_job_completion(
                 await _asyncio.sleep(30)
                 continue
 
-            await _finalize_sync_job(
+            esito = await _finalize_sync_job(
                 job_id, log_entry_id, dest_node, dest_dataset, job_key
             )
+            if esito is None:
+                await _asyncio.sleep(30)
+                continue
             return
 
         still_active = await syncoid_service.is_replication_active(
@@ -642,12 +707,10 @@ async def _monitor_sync_job_completion(
             dest_key=dest_node.ssh_key_path,
             dest_dataset=dest_dataset,
         )
-        if still_active:
-            await _apply_sync_monitor_timeout(job_id, log_entry_id, still_active=True)
-        else:
-            await _finalize_sync_job(
-                job_id, log_entry_id, dest_node, dest_dataset, job_key
-            )
+        if still_active or await _finalize_sync_job(
+            job_id, log_entry_id, dest_node, dest_dataset, job_key
+        ) is None:
+            await _apply_sync_monitor_timeout(job_id, log_entry_id, still_active=bool(still_active))
     except Exception as e:
         logger.warning(f"Monitor job {job_id} interrotto: {e}")
     finally:
@@ -773,13 +836,39 @@ async def execute_sync_job_task(
             and getattr(job, "dest_vecchia", None)
             and (job.last_status or "") in ("success", "failed")
         ):
-            _ok, _nota = await _rc.chiudi(
-                ssh_service, dest_node, job.dest_dataset, job.dest_vecchia,
-                riuscita=(job.last_status == "success"),
+            # La vecchia si toglie solo se la nuova è arrivata davvero, letto
+            # adesso sui nodi: lo stato scritto può essere stato dedotto.
+            from services import prova_replica as _pr
+            _sospesa = job.dest_vecchia
+            _attiva = await syncoid_service.stato_replica(
+                executor_host=source_node.hostname, executor_port=source_node.ssh_port,
+                executor_user=source_node.ssh_user, executor_key=source_node.ssh_key_path,
+                source_dataset=job.source_dataset,
+                dest_host=dest_node.hostname, dest_port=dest_node.ssh_port,
+                dest_user=dest_node.ssh_user, dest_key=dest_node.ssh_key_path,
+                dest_dataset=job.dest_dataset,
             )
-            logger.info("Job %s: %s", job_id, _nota)
-            job.dest_vecchia = None
-            db_session.commit()
+            _prova = await _pr.prova_replica(
+                source_node, dest_node, job.source_dataset, job.dest_dataset,
+                avviata=_rc.quando_vecchia(_sospesa), senza_snapshot_suo=bool(job.no_sync_snap),
+            ) if _attiva is False else _pr.Prova(
+                None, "la copia è ancora in corso" if _attiva else "un nodo non risponde"
+            )
+            _fermo = None
+            if _prova.riuscita is None:
+                _fermo = f"non si sa se quella nuova è completa ({_prova.motivo}). Nessuna delle due è stata toccata"
+            else:
+                _chiusa, _nota = await _chiudi_vecchia(job, dest_node, riuscita=_prova.riuscita)
+                db_session.commit()
+                if not _chiusa:
+                    _fermo = _nota
+            if _fermo:
+                await _fallisci_prima_di_partire(
+                    db_session, job, source_node, dest_node, job_type,
+                    f"C'è ancora la replica messa da parte {_sospesa}: {_fermo}.",
+                    tentativo, triggered_by_user_id,
+                )
+                return False
 
         # Dopo uno spostamento senza snapshot in comune la replica completa
         # parte da sola (decisione di Riccardo del 09/12/2026): alla corsa
@@ -1031,12 +1120,9 @@ async def execute_sync_job_task(
                 if _preso:
                     _rc.SEMAFORO_COMPLETE.release()
             if _da_parte and not result.get("still_running"):
-                _ok, _nota = await _rc.chiudi(
-                    ssh_service, dest_node, job.dest_dataset, _da_parte,
-                    riuscita=bool(result.get("success")),
+                _, result["nota_completa"] = await _chiudi_vecchia(
+                    job_record, dest_node, riuscita=bool(result.get("success"))
                 )
-                job_record.dest_vecchia = None
-                result["nota_completa"] = _nota
 
             # Se retention configurata, crea snapshot backup_* sulla destinazione DOPO il sync
             use_retention = job.keep_snapshots and job.keep_snapshots > 0

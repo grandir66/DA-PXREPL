@@ -1434,7 +1434,9 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
         if unique:
             restore_cmd += " --unique"
 
-        if start_vm:
+        # `qmrestore` non ha `--start` (ce l'ha solo `pct restore`): il comando si
+        # fermava su «Unknown option» e non ripristinava niente. La VM si avvia dopo.
+        if start_vm and vm_type == "lxc":
             restore_cmd += " --start"
         
         # Esegui restore
@@ -1491,8 +1493,19 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
                         # Don't fail the whole restore, just log the warning
                         new_vm_name = None
             
+            avviso = None
+            if start_vm and vm_type != "lxc":
+                avvio = await ssh_service.execute(
+                    hostname=dest_node_hostname, command=f"qm start {target_vmid_int} 2>&1",
+                    port=dest_node_port, username=dest_node_user, key_path=dest_node_key, timeout=120,
+                )
+                if not avvio.success:
+                    avviso = f"ripristinata ma non avviata: {(avvio.stdout or avvio.stderr or '').strip()[:300]}"
+                    logger.warning(f"Restore VM {target_vmid}: {avviso}")
+
             return {
                 "success": True,
+                "avviso": avviso,
                 "vm_id": target_vmid,
                 "vm_name": new_vm_name,
                 "backup_id": backup_id,

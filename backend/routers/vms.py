@@ -10,8 +10,10 @@ from pydantic import BaseModel
 import json # Missing import
 import asyncio
 import logging
+import re
+from datetime import datetime
 
-from database import get_db, Node, VMRegistry, User, NodeType
+from database import get_db, JobLog, Node, VMRegistry, User, NodeType
 from services.proxmox_service import proxmox_service
 from services.ssh_service import ssh_service
 from services import argomenti_sicuri, stato_ospite
@@ -77,6 +79,7 @@ class RestoreRequest(BaseModel):
     dest_storage: Optional[str] = None
     start_vm: bool = False
     target_node_id: Optional[int] = None # New for cross-node restore
+    sovrascrivi: bool = False  # il sì a perdere la macchina che ha già questo id
 
 
 # ============== Helper Functions ==============
@@ -1478,69 +1481,136 @@ async def get_vm_backups(
     all_backups.sort(key=lambda x: x.get("backup-time", 0), reverse=True)
     return all_backups
 
+_PERCORSO_BACKUP = re.compile(r"^(?:([A-Za-z][A-Za-z0-9_.\-]*):)?(?:backup/)?((vm|ct)/(\d+)/[0-9TZ:.\-]+)$")
+_ripristini: set = set()  # i compiti in corso: senza un riferimento il giro degli eventi può scartarli
+
+
 @router.post("/node/{node_id}/vm/{vmid}/restore")
 async def restore_vm_backup(
     node_id: int,
     vmid: int,
     data: RestoreRequest,
-    vm_type: str = "qemu",
+    request: Request,
     user: User = Depends(require_operator),
     db: Session = Depends(get_db)
 ):
-    """Ripristina un backup. Sovrascrive la VM esistente (comportamento distruttivo!)"""
+    """Ripristina un backup PBS su `vmid`, che può essere l'id del backup o uno nuovo.
+
+    Un id diverso da quello del backup deve essere libero. Lo stesso id può
+    essere occupato: serve la macchina spenta e un sì esplicito (`sovrascrivi`,
+    altrimenti 409 col nome di chi si perde). L'esito va nel registro dei job:
+    fino alla 3.62.0 si scriveva sopra a qualunque id senza guardare e la
+    risposta era «avviato» anche per ciò che falliva (i container sempre)."""
     argomenti_sicuri.id_storage(data.pbs_storage)
     argomenti_sicuri.volume_backup(data.backup_id)
     if data.dest_storage:
         argomenti_sicuri.id_storage(data.dest_storage)
-    # Determina nodo di esecuzione (Target Node)
-    target_node_id = data.target_node_id if data.target_node_id else node_id
-    
-    node = db.query(Node).filter(Node.id == target_node_id).first()
+    pezzi = _PERCORSO_BACKUP.match(data.backup_id)
+    if not pezzi:
+        raise HTTPException(status_code=400, detail="Identificativo del backup non valido")
+    storage_pbs = pezzi.group(1) or data.pbs_storage
+    tipo = "lxc" if pezzi.group(3) == "ct" else "qemu"
+    stesso_id = int(pezzi.group(4)) == int(vmid)
+
+    node = db.query(Node).filter(Node.id == (data.target_node_id or node_id)).first()
     if not node:
         raise HTTPException(status_code=404, detail="Nodo target non trovato")
-    
     if not check_node_access(user, node):
         raise HTTPException(status_code=403, detail="Accesso negato al nodo target")
 
-    # Verifica se l'ID VM è libero sul nodo target (se diverso da origine)
-    # Se ripristiniamo su stesso nodo/vmid, è un overwrite.
-    # Se ripristiniamo su altro nodo, dobbiamo garantire che l'ID sia libero o gestire conflitti?
-    # Proxmox qmrestore fallisce se ID esiste? Sì, chiede --force.
-    # Qui usiamo --force.
-    
-    # Costruisci comando qmrestore
-    # qmrestore <storage>:<backup> <vmid> --storage <dest_storage> --force
-    # data.backup_id deve essere completo (es: backup/vm/100/2023...)
-    # ma qmrestore vuole storage:volume. 
-    # data.backup_id che arriva dal frontend è di solito solo l'ID del backup (volid)?
-    # Il frontend manda bak.volid che è "backup/vm/100/..."
-    # qmrestore vuole "pbs-storage:backup/..."
-    
-    # Se il nodo target non ha lo storage PBS con lo stesso nome, fallirà.
-    # Assumiamo configurazione coerente.
-    
-    cmd = f"qmrestore {data.pbs_storage}:{data.backup_id} {int(vmid)} --force"
-    if data.dest_storage:
-        cmd += f" --storage {data.dest_storage}"
-    if data.start_vm:
-        cmd += " --start"
-        
-    cmd_bg = f"nohup {cmd} > /tmp/restore_{int(vmid)}.log 2>&1 &"
-    
-    result = await ssh_service.execute(
-        hostname=node.hostname,
-        command=cmd_bg,
-        port=node.ssh_port,
-        username=node.ssh_user,
-        key_path=node.ssh_key_path
+    ospite = await stato_ospite.ospite_del_nodo(node, vmid)
+    if ospite.stato == stato_ospite.SCONOSCIUTO:
+        raise HTTPException(status_code=502, detail=f"Il nodo {node.name} non risponde: niente è stato ripristinato")
+    occupato = ospite.stato != stato_ospite.ASSENTE
+    if occupato:
+        nome = await stato_ospite.nome_ospite(node, vmid, ospite.tipo)
+        chi = f"{vmid} «{nome}»" if nome else str(vmid)
+        if not stesso_id:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Su {node.name} il VMID {chi} è già di un'altra macchina: scegliere un id libero",
+            )
+        if ospite.tipo != tipo:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Su {node.name} la macchina {chi} è di un altro tipo ({ospite.tipo}) rispetto al backup ({tipo})",
+            )
+        if ospite.stato != "stopped":
+            raise HTTPException(
+                status_code=400,
+                detail=f"Su {node.name} la macchina {chi} non è spenta: va spenta prima, oppure si sceglie un altro VMID",
+            )
+        if not data.sovrascrivi:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Su {node.name} c'è già la macchina {chi}, spenta. Il ripristino la sovrascrive e i suoi dischi attuali si perdono",
+            )
+
+    registro = JobLog(
+        job_type="restore", node_name=node.name, status="running",
+        message=f"Ripristino di {pezzi.group(2)} come {vmid} su {node.name}",
+        started_at=datetime.utcnow(), triggered_by=user.id, trigger_source="manual",
     )
-    
-    if result.success:
-        actions_details = f"Started restore of {data.backup_id} on {node.name}"
-        if target_node_id != node_id:
-            actions_details += f" (Cross-node from {node_id})"
-            
-        log_audit(db, user.id, "vm_restore", "vm", resource_id=vmid, details=actions_details)
-        return {"message": "Restore avviato in background. Controlla lo stato della VM sul nodo destinazione."}
-    else:
-        raise HTTPException(status_code=500, detail=f"Errore avvio restore: {result.stderr}")
+    db.add(registro)
+    db.commit()
+    db.refresh(registro)
+    log_audit(
+        db, user.id, "vm_restore", "vm", resource_id=vmid,
+        details=f"Ripristino di {data.backup_id} su {node.name} avviato",
+        ip_address=request.client.host if request.client else None,
+    )
+    compito = asyncio.create_task(_ripristina_e_registra(
+        registro.id,
+        dest_node_hostname=node.hostname,
+        vm_id=int(pezzi.group(4)),
+        # Lo storage c'è già sul nodo: server e datastore servono solo per crearne uno.
+        pbs_hostname="non-serve", datastore="non-serve",
+        pbs_storage_id=storage_pbs,
+        backup_id=f"{storage_pbs}:backup/{pezzi.group(2)}",
+        dest_vm_id=int(vmid),
+        dest_storage=data.dest_storage,
+        vm_type=tipo,
+        start_vm=data.start_vm,
+        # Una copia accanto all'originale non può tenerne gli indirizzi di rete.
+        unique=not stesso_id,
+        overwrite=occupato,
+        dest_node_port=node.ssh_port,
+        dest_node_user=node.ssh_user,
+        dest_node_key=node.ssh_key_path or "/root/.ssh/id_rsa",
+    ))
+    _ripristini.add(compito)
+    compito.add_done_callback(_ripristini.discard)
+    return {
+        "message": "Ripristino avviato: l'esito compare nel registro dei job",
+        "log_id": registro.id,
+    }
+
+
+async def _ripristina_e_registra(log_id: int, **argomenti) -> None:
+    """Il ripristino vero, fino in fondo, con l'esito scritto nel registro."""
+    import database
+
+    inizio = datetime.utcnow()
+    try:
+        esito = await pbs_service.run_restore(**argomenti)
+    except Exception as e:
+        logger.error("Ripristino %s interrotto", log_id, exc_info=True)
+        esito = {"success": False, "error": str(e)}
+    db = database.SessionLocal()
+    try:
+        registro = db.query(JobLog).filter(JobLog.id == log_id).first()
+        if not registro:
+            return
+        fine = datetime.utcnow()
+        registro.status = "success" if esito.get("success") else "failed"
+        registro.message = f"{registro.message}: {'completato' if esito.get('success') else 'fallito'}"
+        if esito.get("avviso"):
+            registro.message += f", {esito['avviso']}"
+        registro.output = (esito.get("output") or "")[-20000:]
+        if not esito.get("success"):
+            registro.error = (esito.get("error") or esito.get("message") or "Errore sconosciuto")[-4000:]
+        registro.completed_at = fine
+        registro.duration = int((fine - inizio).total_seconds())
+        db.commit()
+    finally:
+        db.close()
