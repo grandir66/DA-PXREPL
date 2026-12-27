@@ -13,6 +13,8 @@ caratteri vietati: ciò che non è previsto è rifiutato.
 from __future__ import annotations
 
 import re
+import shlex
+from typing import List, Optional
 
 from fastapi import HTTPException
 
@@ -32,7 +34,7 @@ _MAX = 255
 
 
 def _controlla(valore, modello: re.Pattern, messaggio: str) -> str:
-    if not isinstance(valore, str) or not valore or len(valore) > _MAX or not modello.match(valore):
+    if not isinstance(valore, str) or not valore or len(valore) > _MAX or not modello.fullmatch(valore):
         raise HTTPException(status_code=400, detail=messaggio)
     return valore
 
@@ -169,3 +171,51 @@ def config_hardware(valore, _livello: int = 0):
     if isinstance(valore, str) and _VALORE_HW.match(valore):
         return valore
     raise errore
+
+
+# ---- job di replica (26/12/2026): dataset e opzioni aggiuntive di syncoid si
+# controllano quando il job si salva, non alla prima corsa.
+
+# Opzioni che un job può aggiungere. Fuori di proposito `--sshoption`,
+# `--sshconfig`, `--sshkey` e `--sshcmd`: fanno eseguire altro.
+_OPZIONI_SYNCOID = {
+    "--no-stream", "--skip-parent", "--no-resume", "--no-clone-handling", "--no-privilege-elevation",
+    "--no-rollback", "--create-bookmark", "--use-hold", "--preserve-recordsize", "--preserve-properties",
+    "--delete-target-snapshots", "--keep-sync-snap", "--no-sync-snap", "--quiet", "--debug", "--dumpsnaps",
+}
+_OPZIONI_SYNCOID_CON_VALORE = {
+    "--source-bwlimit", "--target-bwlimit", "--sendoptions", "--recvoptions", "--identifier", "--pv-options",
+    "--exclude", "--exclude-datasets", "--exclude-snaps", "--include-snaps", "--mbuffer-size", "--compress",
+}
+_VALORE_OPZIONE = re.compile(r"^[A-Za-z0-9_.:,=/%+@^\- ]{1,120}$")
+
+
+def opzioni_syncoid(testo: Optional[str]) -> List[str]:
+    """Le opzioni aggiuntive di un job, una per elemento. ValueError se una non è ammessa."""
+    try:
+        pezzi = shlex.split(testo or "")
+    except ValueError:
+        raise ValueError("extra_args non leggibile: virgolette non chiuse") from None
+    for pezzo in pezzi:
+        nome, uguale, valore = pezzo.partition("=")
+        ammessa = (not uguale and nome in _OPZIONI_SYNCOID) or (
+            nome in _OPZIONI_SYNCOID_CON_VALORE and _VALORE_OPZIONE.fullmatch(valore)
+        )
+        if not ammessa:
+            raise ValueError(f"extra_args: opzione non ammessa {nome!r}")
+    return pezzi
+
+
+def campi_job_replica(campi: dict) -> None:
+    """I campi di un job di replica che finiscono in un comando. 400 se uno non va."""
+    for nome in ("source_dataset", "dest_dataset"):
+        valore = campi.get(nome)
+        if valore is None:
+            continue
+        # I job BTRFS indicano una cartella, quelli ZFS un dataset.
+        (percorso_cartella if str(valore).startswith("/") else nome_dataset)(valore)
+    if campi.get("extra_args"):
+        try:
+            opzioni_syncoid(campi["extra_args"])
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from None

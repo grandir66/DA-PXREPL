@@ -89,7 +89,7 @@ async def test_check_uuid_duplicati_manda_un_alert_con_la_coppia(db):
         comandi.append(hostname)
         return SSHResult(success=True, stdout=GREP_CON_DOPPIONE, stderr="", exit_code=0)
 
-    invio = AsyncMock(return_value={"sent": True, "channels": {"smtp": True}})
+    invio = AsyncMock(return_value={"sent": True, "channels": {"email": {"success": True}}})
     with patch("services.scheduler.SessionLocal", return_value=db), \
          patch("services.ssh_service.ssh_service.execute", AsyncMock(side_effect=execute)), \
          patch("services.scheduler.notification_service.send_uuid_duplicati_alert", invio):

@@ -112,6 +112,7 @@
   "Namespace non valido: lettere minuscole, cifre e trattino, al massimo 31": "Invalid namespace: lowercase letters, digits and hyphen, at most 31",
   "Nessun canale di notifica abilitato": "No notification channel enabled",
   "Nessun dataset ZFS trovato per questa VM": "No ZFS dataset found for this VM",
+  "Nessun disco ZFS trovato per questa VM": "No ZFS disk found for this VM",
   "Nessun disco trovato per questa VM": "No disk found for this VM",
   "Nessun job accessibile nel gruppo": "No accessible job in the group",
   "Nessun job di replica collegato: impossibile verificare se la sorgente e' accesa. ": "No linked replication job: cannot check whether the source is running.",
