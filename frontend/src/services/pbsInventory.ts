@@ -21,9 +21,18 @@ export interface PBSVmSummary {
   latest_size: number
 }
 
+/** Backup di file di un PC o server (gruppo `host/<nome>` sul PBS): non è una VM. */
+export interface PBSHostSummary {
+  host_id: string
+  backup_count: number
+  latest_backup_time: number
+  latest_size: number
+}
+
 export interface PBSVmListResponse {
   datastore: string
   vms: PBSVmSummary[]
+  hosts?: PBSHostSummary[]
   vm_count: number
   total_versions: number
   /** quando è stato letto dal PBS l'elenco servito (secondi) */

@@ -69,12 +69,12 @@
         <div v-if="!filters.pbsNodeId" class="empty-state">{{ t('pbsInv.pSelNodo') }}</div>
         <div v-else-if="loading" class="empty-state">{{ t('comune.caricamento') }}</div>
         <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
-        <div v-else-if="vmSummaries.length === 0" class="empty-state">{{ t('pbsInv.pNessuno') }}</div>
+        <div v-else-if="vmSummaries.length === 0 && hosts.length === 0" class="empty-state">{{ t('pbsInv.pNessuno') }}</div>
         <template v-else>
           <div class="mb-4">
             <input v-model="search" class="form-input" :placeholder="t('pbsInv.pCerca')" />
           </div>
-          <div v-if="filteredVmSummaries.length === 0" class="empty-state">{{ t('pbsInv.pNessunaCorr') }}</div>
+          <div v-if="filteredVmSummaries.length === 0 && filteredHosts.length === 0" class="empty-state">{{ t('pbsInv.pNessunaCorr') }}</div>
           <div v-else class="vm-groups">
             <section
               v-for="group in filteredVmSummaries"
@@ -121,6 +121,30 @@
               </div>
             </section>
           </div>
+          <section v-if="filteredHosts.length" class="host-sez">
+            <h4>{{ t('pbsInv.hostTitolo') }}</h4>
+            <p class="text-secondary text-sm">{{ t('pbsInv.hostNota') }}</p>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ t('comune.nome') }}</th>
+                  <th>{{ t('comune.tipo') }}</th>
+                  <th>{{ t('pbs.ultimo') }}</th>
+                  <th>{{ t('pbsInv.hostDimensione') }}</th>
+                  <th>{{ t('pbsInv.hostVersioni') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="h in filteredHosts" :key="h.host_id">
+                  <td>{{ h.host_id }}</td>
+                  <td><span class="badge badge-outline">{{ t('pbsInv.hostEtichetta') }}</span></td>
+                  <td>{{ formatBackupTime(h.latest_backup_time) }}</td>
+                  <td>{{ formatSize(h.latest_size) }}</td>
+                  <td>{{ h.backup_count }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
         </template>
       </div>
     </div>
@@ -174,7 +198,7 @@ import pbsStato, { type EsitoTask } from '../../services/pbsStato'
 import Icon from '../ui/Icon.vue'
 import ModalDialog from '../ModalDialog.vue'
 import nodesService, { type Node, type NodeStorage } from '../../services/nodes'
-import pbsInventoryService, { type PBSBackupEntry, type PBSVmSummary } from '../../services/pbsInventory'
+import pbsInventoryService, { type PBSBackupEntry, type PBSHostSummary, type PBSVmSummary } from '../../services/pbsInventory'
 import { useToast, errorMessage } from '../../stores/toast'
 import { confirmDangerous } from '../../stores/confirm'
 import { useI18n } from 'vue-i18n'
@@ -204,6 +228,7 @@ const toast = useToast()
 const pbsNodes = ref<Node[]>([])
 const pveNodes = ref<Node[]>([])
 const vmSummaries = ref<PBSVmSummary[]>([])
+const hosts = ref<PBSHostSummary[]>([])
 const vmVersions = ref<Record<number, PBSBackupEntry[]>>({})
 const vmVersionsErrors = ref<Record<number, string>>({})
 const loadingVmids = ref<Set<number>>(new Set())
@@ -243,6 +268,11 @@ const filteredVmSummaries = computed(() => {
   return vmSummaries.value.filter(v => {
     return (v.vm_name || '').toLowerCase().includes(q) || String(v.vmid ?? '').includes(q)
   })
+})
+
+const filteredHosts = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return q ? hosts.value.filter(h => h.host_id.toLowerCase().includes(q)) : hosts.value
 })
 
 function inventoryParams(forceRefresh = false): Record<string, string | number | boolean> {
@@ -287,6 +317,7 @@ function onPbsChange() {
   const pbs = selectedPbs.value
   if (pbs?.pbs_datastore && !filters.datastore) filters.datastore = pbs.pbs_datastore
   vmSummaries.value = []
+  hosts.value = []
   vmVersions.value = {}
   expandedVmids.value = new Set()
   totalVersions.value = 0
@@ -332,6 +363,7 @@ async function loadBackups(silenzioso = false) {
   try {
     const res = await pbsInventoryService.listVmSummaries(filters.pbsNodeId, inventoryParams(!silenzioso))
     vmSummaries.value = res.data.vms || []
+    hosts.value = res.data.hosts || []
     totalVersions.value = res.data.total_versions || 0
     datastoreLabel.value = res.data.datastore || filters.datastore || ''
     lettoIl.value = res.data.letto_il ?? null
@@ -343,7 +375,7 @@ async function loadBackups(silenzioso = false) {
     }
     if (inAggiornamento.value) ritenta = setTimeout(() => loadBackups(true), 15000)
   } catch (e) {
-    if (!silenzioso) { error.value = errorMessage(e); vmSummaries.value = [] }
+    if (!silenzioso) { error.value = errorMessage(e); vmSummaries.value = []; hosts.value = [] }
   } finally {
     if (!silenzioso) loading.value = false
   }
@@ -445,5 +477,6 @@ async function executeRestore() {
 }
 .date-chain-item.latest { background: var(--color-success-dim); }
 .restore-form .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.host-sez { margin-top: 1.5rem; }
 .vm-group-stato { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-right: 16px; }
 </style>

@@ -109,6 +109,22 @@ def summarize_inventory_entries(entries: List[Dict]) -> List[Dict]:
     )
 
 
+def summarize_host_entries(entries: List[Dict]) -> List[Dict]:
+    """Backup di file di PC e server (gruppi `host/<nome>`): una riga per computer."""
+    gruppi: Dict[str, Dict] = {}
+    for entry in entries:
+        nome = entry.get("host_id") or _host_del_percorso(entry.get("restore_path"))
+        if not nome:
+            continue
+        g = gruppi.setdefault(nome, {"host_id": nome, "backup_count": 0, "latest_backup_time": 0, "latest_size": 0})
+        g["backup_count"] += 1
+        quando = int(entry.get("backup_time") or 0)
+        if quando >= g["latest_backup_time"]:
+            g["latest_backup_time"] = quando
+            g["latest_size"] = entry.get("size") or 0
+    return sorted(gruppi.values(), key=lambda g: g["latest_backup_time"], reverse=True)
+
+
 def filter_inventory_by_vmid(entries: List[Dict], vm_id: int) -> List[Dict]:
     return [e for e in entries if e.get("vmid") == vm_id]
 
@@ -148,9 +164,25 @@ def _check_int(value, label: str, lo: int = 100, hi: int = 999_999_999) -> int:
     return n
 
 
+RIFIUTO_HOST = (
+    "Questo è il backup dei file di un PC o server, non di una VM: non si ripristina come macchina. "
+    "I file si riprendono dal client del PC o dal «File Restore» del PBS"
+)
+
+
+def _host_del_percorso(percorso: Optional[str]) -> Optional[str]:
+    """`host/PC-01/2026-…` (anche con lo storage davanti) → `PC-01`; None se non è un host."""
+    m = re.match(r"^(?:[^:/]+:backup/|backup/)?host/([^/]+)(?:/|$)", str(percorso or ""))
+    return m.group(1) if m else None
+
+
+def e_backup_host(backup_id: Optional[str]) -> bool:
+    return _host_del_percorso(backup_id) is not None
+
+
 def pbs_snapshot_restore_path(backup_type: str, backup_id, backup_time: int) -> str:
     """Da campi API PBS → path restore `vm/100/2024-01-01T00:00:00Z`."""
-    prefix = "ct" if backup_type in ("ct", "lxc") else "vm"
+    prefix = "host" if backup_type == "host" else "ct" if backup_type in ("ct", "lxc") else "vm"
     bid_raw = str(backup_id or "")
     if "/" in bid_raw:
         # già vm/100/2024-... o ct/101/...
@@ -168,6 +200,14 @@ def normalize_pbs_api_snapshot(snap: Dict, pbs_storage: Optional[str] = None) ->
     bid = snap.get("backup-id")
     btime = snap.get("backup-time") or snap.get("backup_time") or 0
     restore_path = pbs_snapshot_restore_path(btype, bid, btime)
+    if btype == "host":
+        return {
+            "backup-id": restore_path, "backup_id": restore_path, "restore_path": restore_path,
+            "volid": snap.get("volid") or restore_path,
+            "vmid": None, "host_id": str(bid or ""), "vm_name": str(bid or ""), "vm_type": "host",
+            "backup_time": int(btime) * 1000 if btime else 0,
+            "size": snap.get("size", 0),
+        }
     vmid = None
     if bid is not None and str(bid).isdigit():
         vmid = int(bid)
@@ -201,7 +241,16 @@ def normalize_pvesh_backup_entry(entry: Dict, pbs_storage: Optional[str] = None)
         restore_path = volid.split(":backup/", 1)[1]
     elif volid.startswith("backup/"):
         restore_path = volid[len("backup/"):]
-    vm_type = "lxc" if "/ct/" in restore_path or entry.get("subtype") == "lxc" else "qemu"
+    host = _host_del_percorso(restore_path)
+    if host:
+        ctime = entry.get("ctime", 0) or 0
+        return {
+            "backup-id": restore_path, "backup_id": restore_path, "restore_path": restore_path,
+            "volid": volid, "vmid": None, "host_id": host, "vm_name": host, "vm_type": "host",
+            "backup_time": int(ctime) * 1000 if ctime else 0,
+            "size": entry.get("size", 0),
+        }
+    vm_type = "lxc" if restore_path.startswith("ct/") or entry.get("subtype") == "lxc" else "qemu"
     vmid = entry.get("vmid")
     if vmid is None:
         m = re.search(r"(?:vm|ct)/(\d+)/", restore_path)
@@ -404,7 +453,7 @@ class PBSService:
                         for snap in snapshots:
                             if vm_id is not None:
                                 snap_vmid = snap.get("backup-id")
-                                if str(snap_vmid) != str(vm_id):
+                                if snap.get("backup-type") == "host" or str(snap_vmid) != str(vm_id):
                                     continue
                             results.append(normalize_pbs_api_snapshot(snap))
                         return results
@@ -449,7 +498,7 @@ class PBSService:
             except Exception as e:
                 logger.warning(f"API list backups failed, trying SSH fallback: {e}")
 
-        raw = await self.list_backups(
+        return await self.list_backups(
             pbs_hostname=pbs_node.hostname,
             datastore=datastore,
             pbs_user=pbs_node.pbs_username or "root@pam",
@@ -457,7 +506,6 @@ class PBSService:
             pbs_fingerprint=pbs_node.pbs_fingerprint,
             vm_id=vm_id,
         )
-        return [normalize_pbs_api_snapshot(b) for b in raw]
 
     async def list_inventory_backups(
         self,
@@ -625,6 +673,18 @@ class PBSService:
             force_refresh=force_refresh,
         )
         return summarize_inventory_entries(entries)
+
+    async def list_inventory_hosts(
+        self,
+        pbs_node: Any,
+        datastore: str,
+        pve_node: Any = None,
+        pbs_storage: Optional[str] = None,
+    ) -> List[Dict]:
+        """PC e server con backup di file, dallo stesso elenco già in memoria."""
+        return summarize_host_entries(await self.get_cached_inventory_entries(
+            pbs_node=pbs_node, datastore=datastore, pve_node=pve_node, pbs_storage=pbs_storage,
+        ))
 
     async def list_inventory_vm_versions(
         self,
@@ -882,6 +942,8 @@ class PBSService:
                 # Filter by VM ID if specified
                 if vm_id is not None:
                     for backup in all_backups:
+                        if backup.get("backup-type") == "host":
+                            continue
                         bid = str(backup.get("backup-id", ""))
                         if bid == str(vm_id) or f"/{vm_id}/" in bid:
                             backups.append(normalize_pbs_api_snapshot(backup))
@@ -925,7 +987,7 @@ class PBSService:
             return None
         
         # Sort by backup time and return latest
-        sorted_backups = sorted(backups, key=lambda x: x.get("backup-time", ""), reverse=True)
+        sorted_backups = sorted(backups, key=lambda x: x.get("backup_time") or 0, reverse=True)
         return sorted_backups[0] if sorted_backups else None
     
     async def _ensure_pbs_storage(
@@ -1270,6 +1332,12 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
 
         target_vmid = dest_vm_id or vm_id
 
+        if e_backup_host(backup_id):
+            return {
+                "success": False, "vm_id": target_vmid, "message": RIFIUTO_HOST,
+                "output": "", "error": RIFIUTO_HOST, "duration": 0, "non_valido": True,
+            }
+
         # Validazione difensiva: tutti gli input finiscono in qmrestore /
         # qm / pct / pvesm via SSH come root. Senza questi check siamo
         # vulnerabili a command injection da DB compromesso.
@@ -1305,7 +1373,7 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
             return {
                 "success": False, "vm_id": target_vmid,
                 "message": f"Validazione input PBS fallita: {e}",
-                "output": "", "error": str(e), "duration": 0,
+                "output": "", "error": str(e), "duration": 0, "non_valido": True,
             }
 
         # Se è specificato uno storage esistente, usalo; altrimenti crea/usa uno standard
