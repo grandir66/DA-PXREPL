@@ -35,7 +35,8 @@ from services.recovery_job_helpers import (
     build_vm_name_map,
     require_recovery_node as _require_recovery_node,
 )
-from services.recovery_job_execution import execute_recovery_job_task
+from services import stato_ospite
+from services.recovery_job_execution import execute_recovery_job_task, puo_sovrascrivere
 from services.scheduler import scheduler_service
 from services.recovery_pbs_inventory import resolve_pbs_inventory_context
 
@@ -448,6 +449,24 @@ async def direct_restore(
         else:
             raise HTTPException(status_code=400, detail="VMID non specificato e non estraibile dal backup_id")
     
+    # Se l'id è occupato si dice di chi è, e si riparte solo con un sì.
+    ospite = await stato_ospite.ospite_del_nodo(dest_node, vmid)
+    if ospite.stato == stato_ospite.SCONOSCIUTO:
+        raise HTTPException(status_code=502, detail="Il nodo di destinazione non risponde")
+    if ospite.stato != stato_ospite.ASSENTE:
+        nome = await stato_ospite.nome_ospite(dest_node, vmid, ospite.tipo)
+        chi = f"{vmid} «{nome}»" if nome else str(vmid)
+        if ospite.stato != "stopped":
+            raise HTTPException(
+                status_code=400,
+                detail=f"Su {dest_node.name} la macchina {chi} non è spenta: va spenta prima, oppure si sceglie un altro VMID",
+            )
+        if not request.sovrascrivi:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Su {dest_node.name} c'è già la macchina {chi}, spenta. Il ripristino la sovrascrive e i suoi dischi attuali si perdono",
+            )
+
     # Log dell'operazione
     log_audit(db, user.id, "restore_started", "restore", 
               resource_id=vmid, details=f"Restore da PBS {pbs_node.name} verso {dest_node.name}")
@@ -486,7 +505,7 @@ async def direct_restore(
         vm_type=request.vm_type,
         start_vm=False,
         unique=True,
-        overwrite=True,
+        overwrite=request.sovrascrivi,
         dest_node_port=dest_node.ssh_port,
         dest_node_user=dest_node.ssh_user,
         dest_node_key=dest_node.ssh_key_path or "/root/.ssh/id_rsa"
@@ -909,6 +928,10 @@ async def update_recovery_job(
         )
         update_data["schedule"] = new_cron
         update_data["schedule_config"] = new_cfg
+    # Destinazione nuova = lì il job non ha ancora ripristinato niente: alla
+    # prossima corsa non può scrivere sopra a chi occupa quell'id.
+    if any(k in update_data and update_data[k] != getattr(job, k) for k in ("dest_vm_id", "dest_node_id")):
+        job.last_restore_time = None
     for key, value in update_data.items():
         setattr(job, key, value)
 
@@ -1082,7 +1105,7 @@ async def run_restore_only(
         vm_type=job.vm_type,
         start_vm=job.restore_start_vm,
         unique=job.restore_unique,
-        overwrite=job.overwrite_existing,
+        overwrite=puo_sovrascrivere(job),
         dest_node_port=dest_node.ssh_port,
         dest_node_user=dest_node.ssh_user,
         dest_node_key=dest_node.ssh_key_path

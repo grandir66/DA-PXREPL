@@ -6,6 +6,7 @@ Esegue il backup dei file di configurazione critici per il disaster recovery.
 """
 
 import os
+import re
 import shlex
 import tarfile
 import tempfile
@@ -59,6 +60,19 @@ PBS_BACKUP_PATHS = [
     "/var/spool/cron/crontabs/root",     # Cron jobs root
     "/etc/cron.d",                        # Cron jobs di sistema
 ]
+
+
+# «DA-PX-01-pve-config-20261227_000001.tar.gz»: nodo, tipo e ora li scrive create_host_backup.
+# Fino al 27/12/2026 elenco e conservazione cercavano `proxmox-*`, il nome senza
+# nodo: gli archivi col nome del nodo non si vedevano e non si toglievano mai.
+_ARCHIVIO = re.compile(
+    r"^(?P<nodo>[A-Za-z0-9][A-Za-z0-9_\-]*)-(?P<tipo>pve|pbs)-config-(?P<quando>\d{8}_\d{6})\.tar(\.gz)?(\.enc)?$"
+)
+
+
+def nome_nel_file(node_name: str) -> str:
+    """Il nome del nodo come sta nel nome dell'archivio."""
+    return "".join(c if (c.isascii() and c.isalnum()) or c in '-_' else '-' for c in node_name)
 
 
 class HostBackupService:
@@ -182,7 +196,7 @@ class HostBackupService:
         # Include node name in filename if provided, sanitize for filesystem
         if node_name:
             # Sanitize node name for safe filename
-            safe_node_name = "".join(c if c.isalnum() or c in '-_' else '-' for c in node_name)
+            safe_node_name = nome_nel_file(node_name)
             backup_name = f"{safe_node_name}-{host_type}-config-{timestamp}"
         else:
             backup_name = f"proxmox-{host_type}-config-{timestamp}"
@@ -327,13 +341,16 @@ class HostBackupService:
         port: int = 22,
         username: str = "root",
         key_path: Optional[str] = None,
-        backup_path: str = "/var/backups/proxmox-config"
+        backup_path: str = "/var/backups/proxmox-config",
+        node_name: Optional[str] = None
     ) -> List[Dict]:
         """
-        Elenca i backup esistenti sull'host.
+        Elenca i backup esistenti sull'host: quelli col nome del nodo e quelli
+        di prima, senza nome (`proxmox-…`). In una cartella condivisa gli
+        archivi degli altri nodi restano fuori.
         """
         backup_path = argomenti_sicuri.percorso_cartella(backup_path)
-        cmd = f"ls -la {shlex.quote(backup_path)}/proxmox-*.tar* 2>/dev/null | awk '{{print $5, $6, $7, $8, $9}}'"
+        cmd = f"ls -la {shlex.quote(backup_path)}/*-config-*.tar* 2>/dev/null | awk '{{print $5, $6, $7, $8, $9}}'"
         result = await ssh_service.execute(
             hostname=hostname,
             command=cmd,
@@ -348,6 +365,9 @@ class HostBackupService:
                 if line:
                     parts = line.split()
                     if len(parts) >= 5:
+                        archivio = _ARCHIVIO.match(os.path.basename(parts[-1]))
+                        if not archivio or archivio["nodo"] not in ("proxmox", nome_nel_file(node_name or "")):
+                            continue
                         try:
                             size = int(parts[0])
                             filename = parts[-1]
@@ -359,12 +379,15 @@ class HostBackupService:
                                 "size": size,
                                 "size_human": self._format_size(size),
                                 "date": date_str,
+                                "nodo": archivio["nodo"],
+                                "host_type": archivio["tipo"],
+                                "quando": archivio["quando"],
                                 "encrypted": filename.endswith('.enc')
                             })
                         except (ValueError, IndexError):
                             pass
         
-        return sorted(backups, key=lambda x: x.get('filename', ''), reverse=True)
+        return sorted(backups, key=lambda x: (x['quando'], x['filename']), reverse=True)
 
     async def delete_host_backup(
         self,
@@ -372,13 +395,21 @@ class HostBackupService:
         backup_path: str,
         port: int = 22,
         username: str = "root",
-        key_path: Optional[str] = None
+        key_path: Optional[str] = None,
+        cartella: Optional[str] = None
     ) -> Dict:
         """
-        Elimina un backup esistente.
+        Elimina un backup esistente: sotto /var/backups, oppure un archivio
+        che sta proprio in `cartella` (la destinazione del job, già verificata
+        da chi chiama).
         """
-        # Verifica che il path sia valido
-        if not backup_path.startswith('/var/backups/') or '..' in backup_path:
+        sotto_backup = backup_path.startswith('/var/backups/') and '..' not in backup_path
+        in_cartella = (
+            cartella is not None
+            and os.path.dirname(backup_path) == argomenti_sicuri.percorso_cartella(cartella)
+            and _ARCHIVIO.match(os.path.basename(backup_path)) is not None
+        )
+        if not (sotto_backup or in_cartella):
             return {"success": False, "error": "Percorso non valido"}
         
         result = await ssh_service.execute(
@@ -394,6 +425,12 @@ class HostBackupService:
             "error": result.stderr if not result.success else None
         }
 
+    @staticmethod
+    def frase_conservazione(esito: Optional[Dict]) -> str:
+        """In coda al messaggio del job: solo se qualche archivio vecchio è rimasto."""
+        errori = (esito or {}).get("errors") or []
+        return f" — conservazione: {len(errori)} archivi non cancellati ({errori[0]})" if errori else ""
+
     async def apply_retention(
         self,
         hostname: str,
@@ -401,24 +438,35 @@ class HostBackupService:
         username: str = "root",
         key_path: Optional[str] = None,
         backup_path: str = "/var/backups/proxmox-config",
-        keep_last: int = 7
+        keep_last: int = 7,
+        node_name: Optional[str] = None
     ) -> Dict:
         """
         Applica retention policy eliminando backup vecchi.
+
+        Si contano a parte PVE e PBS, e a parte gli archivi col nome del nodo e
+        quelli senza (`proxmox-…`); questi si tolgono solo sotto /var/backups,
+        perché in una cartella condivisa possono essere di un altro nodo.
         """
         backups = await self.list_host_backups(
             hostname=hostname,
             port=port,
             username=username,
             key_path=key_path,
-            backup_path=backup_path
+            backup_path=backup_path,
+            node_name=node_name
         )
         
         deleted = []
         kept = []
+        errori = []
+        visti: Dict[tuple, int] = {}
         
-        for i, backup in enumerate(backups):
-            if i < keep_last:
+        for backup in backups:
+            gruppo = (backup['nodo'], backup['host_type'])
+            posto = visti[gruppo] = visti.get(gruppo, 0) + 1
+            incerto = backup['nodo'] == "proxmox" and not backup['path'].startswith('/var/backups/')
+            if posto <= keep_last or incerto:
                 kept.append(backup['filename'])
             else:
                 result = await self.delete_host_backup(
@@ -426,13 +474,22 @@ class HostBackupService:
                     backup_path=backup['path'],
                     port=port,
                     username=username,
-                    key_path=key_path
+                    key_path=key_path,
+                    cartella=backup_path
                 )
                 if result['success']:
                     deleted.append(backup['filename'])
+                else:
+                    errori.append(f"{backup['filename']}: {(result.get('error') or 'non riuscito').strip()[:200]}")
         
+        if errori:
+            logger.warning(
+                "Conservazione dei backup di %s in %s: %s archivi non cancellati (%s)",
+                hostname, backup_path, len(errori), errori[0],
+            )
         return {
-            "success": True,
+            "success": not errori,
+            "errors": errori,
             "kept": kept,
             "deleted": deleted,
             "kept_count": len(kept),

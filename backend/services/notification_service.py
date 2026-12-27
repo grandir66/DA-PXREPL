@@ -24,6 +24,46 @@ from database import (
 logger = logging.getLogger(__name__)
 
 
+def consegnato(result: dict) -> Optional[bool]:
+    """L'avviso è arrivato a qualcuno?
+
+    Tre risposte, non due, ed è la ragione per cui questa funzione esiste:
+
+    * ``True``  — almeno un canale l'ha accettato.
+    * ``False`` — si è provato e nessun canale l'ha preso (SMTP giù, token
+      Telegram scaduto): vale la pena ritentare.
+    * ``None``  — non c'era niente da mandare (notifiche non configurate,
+      nessun canale acceso, nessun job): ritentare non cambierebbe nulla.
+
+    I metodi ``send_*`` mettono ``sent: True`` appena decidono di provarci; se
+    l'invio poi fallisce lo dicono solo dentro ``channels``. Leggere il primo e
+    non i secondi è l'errore che faceva perdere il riepilogo e, fino al
+    27/12/2026, anche gli allarmi: segnati come mandati, tacevano per un giorno.
+    """
+    if not result.get("sent"):
+        return None
+    canali = result.get("channels") or {}
+    if not canali:
+        return None
+    return any(bool(c.get("success")) for c in canali.values())
+
+
+def avviso_partito(result: dict, cosa: str) -> bool:
+    """Se un avviso si può segnare come mandato, e quindi tacere fino alla
+    prossima scadenza. No se nessun canale l'ha preso: si riprova al controllo
+    dopo, invece di perderlo per un giorno."""
+    if not result.get("sent"):
+        logger.debug("%s: avviso non inviato (%s)", cosa, result.get("reason"))
+        return False
+    if consegnato(result) is False:
+        logger.warning(
+            "%s: nessun canale ha preso l'avviso (%s), riprovo al prossimo controllo",
+            cosa, result.get("channels"),
+        )
+        return False
+    return True
+
+
 def _in_ritardo(job) -> bool:
     """Il cron si aspettava una corsa che non c'è stata?
 

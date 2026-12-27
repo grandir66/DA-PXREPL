@@ -1324,41 +1324,29 @@ const executeRestore = async () => {
  
  if(!await confirmDangerous(t('vm.confRipristino'))) return;
  
- // Logic override if new VMID provided? Not supported by current restoreBackup signature fully in backend?
- // Wait, backend restore uses 'vmid' path param. If we want new VMID, we need to pass it? 
- // Backend qmrestore command `qmrestore backup vmid`.
- // My backend `restore_vm_backup` uses `vmid` from URL path!
- // Issue: If I want to restore to a NEW VMID, I need to call the endpoint on the TARGET NODE but with WHICH VMID?
- // The endpoint is `/node/{node_id}/vm/{vmid}/restore`.
- // If I want a NEW VMID, I should probably use `vmid` param as the TARGET vmid? 
- // BUT the backend endpoint assumes `vmid` is the EXISTING VM unless I change logic.
- // Actually `qmrestore backup vmid` creates `vmid` if it doesn't exist? Yes.
- // So I should call the endpoint with the *TARGET* VMID in the URL path?
- // But `vmid` in URL checks if VM exists for access control?
- // My backend check: `node = db.query(Node)... check_node_access...`
- // It doesn't check if VM exists in DB for this endpoint specifically unless I look at `get_vm_details`.
- // `restore_vm_backup` uses `vmid` argument for the command.
- 
- // So:
- // If user wants NEW VMID, I should call endpoint `/node/{TARGET}/vm/{NEWID}/restore`.
- // But does NEWID exist in DB? No.
- // Does backend require VM to exist in DB?
- // `restore_vm_backup` checks node. It does NOT query VMRegistry. It just uses `vmid` int.
- // So it should work!
- 
- const targetVmid = restoreOptions.value.newVmid || selectedVM.value.vmid;
- 
- try {
- await vmsService.restoreBackup(
- restoreOptions.value.targetNodeId, 
- Number(targetVmid),
- restoreSelection.value.volid,
- restoreSelection.value.storage_id || 'pbs', 
+ // L'id nell'indirizzo è quello di arrivo: lo stesso del backup, o uno nuovo e libero.
+ const targetVmid = Number(restoreOptions.value.newVmid || selectedVM.value.vmid);
+ const ripristina = (sovrascrivi: boolean) => vmsService.restoreBackup(
+ restoreOptions.value.targetNodeId,
+ targetVmid,
+ restoreSelection.value!.volid,
+ restoreSelection.value!.storage_id || 'pbs',
  restoreOptions.value.storage || null,
  restoreOptions.value.start,
- restoreOptions.value.targetNodeId // Pass target node explicit
+ restoreOptions.value.targetNodeId,
+ sovrascrivi
  );
- toast.success(t('vm.ripristinoAvviato'));
+ 
+ try {
+ try {
+ await ripristina(false);
+ } catch (e) {
+ // 409 = l'id è della macchina da cui viene il backup: il messaggio la nomina.
+ if ((e as { response?: { status?: number } }).response?.status !== 409) throw e;
+ if (!await confirmDangerous(t('pbs.confSovrascrivi', { motivo: errorMessage(e) }))) return;
+ await ripristina(true);
+ }
+ toast.success(t('vm.ripristinoAvviato'), t('vm.ripristinoAvviatoNota'));
  showBackupModal.value = false;
  } catch(e) {
  toast.error(t('vm.errRipristino'), errorMessage(e));

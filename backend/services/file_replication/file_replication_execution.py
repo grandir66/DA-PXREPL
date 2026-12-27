@@ -17,7 +17,7 @@ from services.file_replication.exclude_presets import (
     build_rclone_filter_lines,
     build_rsync_exclude_lines,
 )
-from services.file_replication.file_sync_service import build_sync_plan, parse_rsync_progress
+from services.file_replication.file_sync_service import build_sync_plan
 from services.file_replication.file_replication_notifications import notify_file_replication_result
 from services.file_replication.file_replication_report import (
     build_file_replication_report,
@@ -31,6 +31,7 @@ from services.file_replication.rclone_sync import (
     rclone_sync_synology_to_qnap,
     summarize_rclone_output,
 )
+from services.file_replication.rsync_processo import esegui_rsync
 from services.size_utils import parse_transfer_size_to_bytes
 
 logger = logging.getLogger(__name__)
@@ -207,54 +208,34 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
         total_bytes = 0
 
         async def _run_rsync(cmd: list[str], env_extra: dict | None = None) -> None:
-            nonlocal total_bytes
             # Log solo argv senza password: SSHPASS resta in env, non in cmd.
             logger.info("FileReplicationJob %s rsync: %s", job_id, " ".join(cmd[:8]))
             run_env = None
             if env_extra:
                 run_env = {**os.environ, **env_extra}
+
+            def _su_avanzamento(prog: dict) -> None:
+                nonlocal total_bytes
+                if prog.get("bytes_transferred"):
+                    total_bytes = max(total_bytes, prog["bytes_transferred"])
+                _progress[job_id] = {
+                    "status": "running",
+                    "percent": prog.get("percent", _progress[job_id].get("percent")),
+                    "bytes_transferred": total_bytes,
+                    "speed": prog.get("speed"),
+                }
+
             try:
-                proc = await asyncio.create_subprocess_exec(
-                    *cmd,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                    env=run_env,
-                )
+                codice, righe = await esegui_rsync(cmd, env=run_env, su_avanzamento=_su_avanzamento)
             except FileNotFoundError as exc:
                 missing = cmd[0] if cmd else "rsync"
                 raise RuntimeError(
                     f"'{missing}' non trovato sul server dapx. "
                     "Installare con: apt install rsync openssh-client sshpass cifs-utils"
                 ) from exc
-            assert proc.stderr is not None
-            while True:
-                line_b = await proc.stderr.readline()
-                if not line_b:
-                    break
-                line = line_b.decode(errors="replace")
-                combined_stderr.append(line)
-                prog = parse_rsync_progress(line)
-                if prog:
-                    if prog.get("bytes_transferred"):
-                        total_bytes = max(total_bytes, prog["bytes_transferred"])
-                    _progress[job_id] = {
-                        "status": "running",
-                        "percent": prog.get("percent", _progress[job_id].get("percent")),
-                        "bytes_transferred": total_bytes,
-                        "speed": prog.get("speed"),
-                    }
-
-            stdout_b, stderr_rest = await proc.communicate()
-            if stdout_b:
-                combined_stdout.append(stdout_b.decode(errors="replace"))
-            if stderr_rest:
-                combined_stderr.append(stderr_rest.decode(errors="replace"))
-
-            if proc.returncode != 0:
-                raise RuntimeError(
-                    f"rsync exit {proc.returncode}: "
-                    + "".join(combined_stderr)[-2000:]
-                )
+            combined_stdout.extend(righe)
+            if codice != 0:
+                raise RuntimeError(f"rsync exit {codice}: " + "".join(righe)[-2000:])
 
         for step in sync_plan:
             if step["type"] == "rclone_sync":

@@ -164,13 +164,14 @@ export default {
         return apiClient.get<Backup[]>(`/vms/node/${node}/vm/${vmid}/backups`);
     },
 
-    restoreBackup(node: number, vmid: number, backup_id: string, pbs_storage: string, dest_storage: string | null = null, start_vm: boolean = false, target_node_id: number | null = null) {
+    restoreBackup(node: number, vmid: number, backup_id: string, pbs_storage: string, dest_storage: string | null = null, start_vm: boolean = false, target_node_id: number | null = null, sovrascrivi = false) {
         return apiClient.post(`/vms/node/${node}/vm/${vmid}/restore`, {
             backup_id,
             pbs_storage,
             dest_storage,
             start_vm,
-            target_node_id
+            target_node_id,
+            sovrascrivi
         });
     },
 
