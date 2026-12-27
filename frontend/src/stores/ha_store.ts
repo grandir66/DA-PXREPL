@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import haService, { type ClusterEntryInfo } from '../services/ha';
 import nodesService from '../services/nodes';
+import { errorMessage } from './toast';
 
 export const useHAStore = defineStore('ha_store', () => {
     // State
@@ -68,8 +69,8 @@ export const useHAStore = defineStore('ha_store', () => {
             clusterNodes.value = data.cluster_nodes || [];
             clusterStatus.value = data.cluster_status || null;
             lastUpdated.value = new Date();
-        } catch {
-            error.value = 'Network error loading HA data';
+        } catch (e) {
+            error.value = errorMessage(e);
         } finally {
             if (!background) loading.value = false;
         }

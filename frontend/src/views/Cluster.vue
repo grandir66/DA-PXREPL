@@ -14,7 +14,7 @@
             style="min-width: 200px;"
           >
             <option v-for="c in clusters" :key="c.id" :value="c.id">
-              {{ c.name }} {{ c.is_default ? '(Default)' : '' }}
+              {{ c.name }} {{ c.is_default ? `(${t('cluster.predefinito')})` : '' }}
             </option>
           </select>
         </div>
@@ -58,6 +58,8 @@
         <Icon name="alert-triangle" :size="14" /> {{ t('cluster.tPericolo') }}
       </button>
     </div>
+
+    <div v-if="store.error" class="alert alert-danger mb-4" role="alert">✕ {{ t('cluster.erroreLettura', { motivo: store.error }) }}</div>
 
     <div class="tab-content">
       
@@ -470,7 +472,7 @@
                 </thead>
                 <tbody>
                     <tr v-for="res in store.haResources" :key="res.sid">
-                        <td>{{ res.sid }}</td>
+                        <td>{{ nomeRisorsa(res) }}</td>
                         <td><span class="badge" :class="res.type === 'vm' ? 'badge-success' : 'badge-info'">{{ res.type }}</span></td>
                         <td><span :class="getHAStateClass(res.state)">{{ res.state }}</span></td>
                         <td>{{ res.group || '-' }}</td>
@@ -978,11 +980,15 @@ const getFirstPVENodeId = async () => {
 };
 
 // --- CONFIG ACTIONS ---
-const triggerClusterBackup = async () => {
+// Falso = copia non riuscita: chi la chiede si ferma, la pagina promette
+// che la copia c'è prima di ogni operazione.
+const triggerClusterBackup = async (): Promise<boolean> => {
     try {
         await haService.backupClusterConfig();
+        return true;
     } catch (e) {
-        console.warn("Backup endpoint error", e);
+        toast.error(t('cluster.erroreBackup'), errorMessage(e));
+        return false;
     }
 };
 const addNodeToCluster = async () => {
@@ -1005,22 +1011,34 @@ const getHAStateClass = (state: string) => {
     return 'badge-warning';
 };
 
+// `sid` è «vm:100» o «ct:101»: accanto va il nome della macchina.
+const nomeRisorsa = (res: any) => {
+    const nome = store.availableGuests.find(g => g.sid === res.sid)?.name;
+    return nome ? `${res.sid} · ${nome}` : res.sid;
+};
+
+// Le rotte HA rispondono 200 anche quando il nodo rifiuta: l'esito è in `success`.
+const esigiRiuscita = (d: { success: boolean; message: string }) => {
+    if (!d.success) throw new Error(d.message);
+};
+
 const removeFromHA = async (res: any) => {
-    if(!await confirmDangerous(t('cluster.confRisorsa'))) return;
+    if(!await confirmDangerous(t('cluster.confRisorsa', { nome: nomeRisorsa(res) }))) return;
     const nodeId = await getFirstPVENodeId();
     if (!nodeId) return;
     try {
-        await haService.removeResource(nodeId, res.sid, res.type);
+        const [tipo, vmid] = String(res.sid).split(':');
+        esigiRiuscita((await haService.removeResource(nodeId, vmid!, tipo!)).data);
         refreshAll();
     } catch(e) { toast.error(t('comune.errore'), errorMessage(e)); }
 };
 
 const deleteHAGroup = async (groupName: string) => {
-     if(!await confirmDangerous(t('cluster.confGruppo'))) return;
+     if(!await confirmDangerous(t('cluster.confGruppo', { nome: groupName }))) return;
      const nodeId = await getFirstPVENodeId();
      if (!nodeId) return;
      try {
-         await haService.deleteGroup(nodeId, groupName);
+         esigiRiuscita((await haService.deleteGroup(nodeId, groupName)).data);
          refreshAll();
      } catch(e) { toast.error(t('comune.errore'), errorMessage(e)); }
 };
@@ -1042,20 +1060,27 @@ const addSelectedGuestsToHA = async () => {
     const nodeId = await getFirstPVENodeId();
     if (!nodeId) return;
 
+    const nonRiuscite: number[] = [];
     for (const vmid of selectedGuestsForHA.value) {
         const guest = store.availableGuests.find(g => g.vmid === vmid);
         if (!guest) continue;
 
-        await haService.addResource(nodeId, {
-            vmid,
-            vm_type: guest.type,
-            group: newHAResource.group || null,
-            state: newHAResource.state,
-            max_restart: 1,
-            max_relocate: 1,
-        });
+        try {
+            esigiRiuscita((await haService.addResource(nodeId, {
+                vmid,
+                vm_type: guest.type,
+                group: newHAResource.group || null,
+                state: newHAResource.state,
+                max_restart: 1,
+                max_relocate: 1,
+            })).data);
+        } catch(e) {
+            nonRiuscite.push(vmid);
+            toast.error(t('cluster.erroreAggiungiHa', { nome: `${vmid} · ${guest.name}` }), errorMessage(e));
+        }
     }
-    selectedGuestsForHA.value = [];
+    // Restano scelte solo quelle non entrate, per riprovare.
+    selectedGuestsForHA.value = nonRiuscite;
     refreshAll();
 };
 
@@ -1072,12 +1097,14 @@ const createHAGroupFromSelection = async () => {
 
     const nodes = selectedNodesForGroup.value.map(n => n.name);
 
-    await haService.createGroup(nodeId, {
-        name: newHAGroup.name,
-        nodes,
-        restricted: false,
-        nofailback: false,
-    });
+    try {
+        esigiRiuscita((await haService.createGroup(nodeId, {
+            name: newHAGroup.name,
+            nodes,
+            restricted: false,
+            nofailback: false,
+        })).data);
+    } catch(e) { toast.error(t('comune.errore'), errorMessage(e)); return; }
     newHAGroup.name = '';
     selectedNodesForGroup.value = [];
     refreshAll();
@@ -1088,7 +1115,7 @@ const removeNodeFromCluster = async (name: string) => {
     if(!await confirmDangerous(t('cluster.confTogli', { nome: name }))) return;
     if(!await confirmDangerous(t('cluster.confTogli2'))) return;
 
-    await triggerClusterBackup();
+    if (!await triggerClusterBackup()) return;
 
     const nodeId = await getFirstPVENodeId();
     if (!nodeId) return;
@@ -1103,7 +1130,7 @@ const removeNodeFromCluster = async (name: string) => {
 const cleanNodeReferences = async (name: string) => {
     if(!await confirmDangerous(t('cluster.confPulisci', { nome: name }))) return;
 
-    await triggerClusterBackup();
+    if (!await triggerClusterBackup()) return;
 
     const nodeId = await getFirstPVENodeId();
     if (!nodeId) return;

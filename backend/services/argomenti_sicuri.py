@@ -148,6 +148,20 @@ def suffisso_nome_vm(valore):
     return valore
 
 
+_NOME_VM = re.compile(r"[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9\-]*[A-Za-z0-9])?)*")
+
+
+def nome_vm(valore) -> Optional[str]:
+    """Nome di una VM o di un container, nella forma che accetta Proxmox (DNS).
+    Vuoto o assente = nessun nome chiesto."""
+    if valore is None or (isinstance(valore, str) and not valore.strip()):
+        return None
+    messaggio = "Nome della VM non valido: solo lettere, cifre, trattini e punti, al massimo 63 caratteri"
+    if not isinstance(valore, str) or len(valore.strip()) > 63:
+        raise HTTPException(status_code=400, detail=messaggio)
+    return _controlla(valore.strip(), _NOME_VM, messaggio)
+
+
 def config_hardware(valore, _livello: int = 0):
     """Riconfigurazione hardware di una migrazione: chiavi e valori semplici,
     niente spazi né metacaratteri (finiscono in `qm set` / `pct set`)."""

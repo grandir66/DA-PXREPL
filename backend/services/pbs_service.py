@@ -1245,7 +1245,8 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
         overwrite: bool = True,
         dest_node_port: int = 22,
         dest_node_user: str = "root",
-        dest_node_key: str = "/root/.ssh/id_rsa"
+        dest_node_key: str = "/root/.ssh/id_rsa",
+        dest_vm_name: Optional[str] = None,  # Nome intero della VM ripristinata
     ) -> Dict:
         """
         Ripristina una VM da PBS su un nodo destinazione.
@@ -1297,6 +1298,8 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
                     _check(backup_id, _PBS_BACKUP_ID_RE, "backup_id")
             if dest_vm_name_suffix and not re.fullmatch(r"[A-Za-z0-9_\-]{1,50}", dest_vm_name_suffix):
                 raise ValueError(f"dest_vm_name_suffix non valido: {dest_vm_name_suffix!r}")
+            if dest_vm_name and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.\-]{0,62}", dest_vm_name):
+                raise ValueError(f"dest_vm_name non valido: {dest_vm_name!r}")
             if pbs_fingerprint:
                 fp = self._normalize_fingerprint(pbs_fingerprint)
                 if not re.fullmatch(r"[0-9A-F]{64}", fp):
@@ -1436,7 +1439,8 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
 
         # `qmrestore` non ha `--start` (ce l'ha solo `pct restore`): il comando si
         # fermava su «Unknown option» e non ripristinava niente. La VM si avvia dopo.
-        if start_vm and vm_type == "lxc":
+        # Anche un container a cui si cambia nome si avvia dopo: parte già col nome nuovo.
+        if start_vm and vm_type == "lxc" and not dest_vm_name:
             restore_cmd += " --start"
         
         # Esegui restore
@@ -1454,7 +1458,21 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
         if result.success or "successfully" in result.stdout.lower():
             # Applica suffisso al nome VM se specificato
             new_vm_name = None
-            if dest_vm_name_suffix:
+            avvisi = []
+            if dest_vm_name:
+                strumento, campo = ("pct", "hostname") if vm_type == "lxc" else ("qm", "name")
+                rinomina = await ssh_service.execute(
+                    hostname=dest_node_hostname,
+                    command=f"{strumento} set {target_vmid_int} --{campo} {dest_vm_name} 2>&1",
+                    port=dest_node_port, username=dest_node_user, key_path=dest_node_key, timeout=60,
+                )
+                if rinomina.success:
+                    new_vm_name = dest_vm_name
+                else:
+                    motivo = (rinomina.stdout or rinomina.stderr or "").strip()[:300]
+                    avvisi.append(f"ripristinata ma il nome non è stato cambiato in {dest_vm_name}: {motivo}")
+                    logger.warning(f"Restore VM {target_vmid}: {avvisi[-1]}")
+            elif dest_vm_name_suffix:
                 # Ottieni nome corrente
                 get_name_cmd = f"qm config {target_vmid} 2>/dev/null | grep '^name:' | cut -d' ' -f2"
                 name_result = await ssh_service.execute(
@@ -1493,19 +1511,18 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
                         # Don't fail the whole restore, just log the warning
                         new_vm_name = None
             
-            avviso = None
-            if start_vm and vm_type != "lxc":
+            if start_vm and (vm_type != "lxc" or dest_vm_name):
                 avvio = await ssh_service.execute(
-                    hostname=dest_node_hostname, command=f"qm start {target_vmid_int} 2>&1",
+                    hostname=dest_node_hostname, command=f"{'pct' if vm_type == 'lxc' else 'qm'} start {target_vmid_int} 2>&1",
                     port=dest_node_port, username=dest_node_user, key_path=dest_node_key, timeout=120,
                 )
                 if not avvio.success:
-                    avviso = f"ripristinata ma non avviata: {(avvio.stdout or avvio.stderr or '').strip()[:300]}"
-                    logger.warning(f"Restore VM {target_vmid}: {avviso}")
+                    avvisi.append(f"ripristinata ma non avviata: {(avvio.stdout or avvio.stderr or '').strip()[:300]}")
+                    logger.warning(f"Restore VM {target_vmid}: {avvisi[-1]}")
 
             return {
                 "success": True,
-                "avviso": avviso,
+                "avviso": "; ".join(avvisi) or None,
                 "vm_id": target_vmid,
                 "vm_name": new_vm_name,
                 "backup_id": backup_id,

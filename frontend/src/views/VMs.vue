@@ -1192,7 +1192,8 @@ const confirmZfsClone = async () => {
  selectedVM.value.vmid, 
  zfsCloneSelection.value.name, 
  'clone', 
- newId
+ newId,
+ zfsCloneOptions.value.newName.trim() || null
  );
  toast.success(t('vm.cloneAvviato'), t('vm.cloneInCreazione', { id: newId }));
  showZfsCloneModal.value = false;
@@ -1334,7 +1335,8 @@ const executeRestore = async () => {
  restoreOptions.value.storage || null,
  restoreOptions.value.start,
  restoreOptions.value.targetNodeId,
- sovrascrivi
+ sovrascrivi,
+ restoreOptions.value.newName.trim() || null
  );
  
  try {

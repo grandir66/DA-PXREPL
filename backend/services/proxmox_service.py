@@ -1655,7 +1655,8 @@ echo "Configuration created"
         vm_type: str = "qemu",
         port: int = 22,
         username: str = "root",
-        key_path: str = "/root/.ssh/id_rsa"
+        key_path: str = "/root/.ssh/id_rsa",
+        new_name: Optional[str] = None,
     ) -> Tuple[bool, str]:
         """
         Clona una VM da snapshot ZFS creando una nuova VM indipendente.
@@ -1748,6 +1749,13 @@ sed -i '/^vmstate:/d' {config_path_dst}.tmp
         # Soluzione: Rimuovi parametru mac=... dalla riga net?
         script += "sed -i -E 's/mac=[0-9A-Fa-f:]+,?//g' " + f"{config_path_dst}.tmp\n"
         
+        # Nome del clone (già controllato da `argomenti_sicuri.nome_vm`): solo la
+        # parte corrente della configurazione, non le sezioni degli snapshot.
+        if new_name:
+            campo = "name" if vm_type == "qemu" else "hostname"
+            script += f"sed -i '1,/^\\[/{{/^{campo}:/d}}' {config_path_dst}.tmp\n"
+            script += f"sed -i '1i {campo}: {new_name}' {config_path_dst}.tmp\n"
+
         # Sposta config finale
         script += f"mv {config_path_dst}.tmp {config_path_dst}\n"
         script += "echo 'Done.'\n"
