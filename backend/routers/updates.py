@@ -314,6 +314,13 @@ async def get_latest_release() -> Dict[str, Any]:
         }
 
 
+async def _comando(argomenti: List[str], **opzioni) -> subprocess.CompletedProcess:
+    """Un comando dell'aggiornamento, senza fermare l'applicazione: con
+    `subprocess.run` nel ciclo degli eventi, per i minuti di pip e della build
+    la pagina non rispondeva e lo scheduler non faceva partire le repliche."""
+    return await asyncio.to_thread(subprocess.run, argomenti, **opzioni)
+
+
 async def run_update_process():
     """Esegue il processo di aggiornamento"""
     global update_status
@@ -342,7 +349,7 @@ async def run_update_process():
         db_path = "/var/lib/dapx-unified/dapx.db"
         if os.path.exists(db_path):
             backup_name = f"backup_pre_update_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
-            subprocess.run(["cp", db_path, os.path.join(backup_dir, backup_name)])
+            await _comando(["cp", db_path, os.path.join(backup_dir, backup_name)])
             log(f"Backup creato: {backup_name}")
         
         # Aggiorna codice da Git
@@ -350,7 +357,7 @@ async def run_update_process():
         
         if os.path.exists(os.path.join(INSTALL_DIR, ".git")):
             # Repository Git esistente
-            result = subprocess.run(
+            result = await _comando(
                 ["git", "fetch", "origin", "main"],
                 cwd=INSTALL_DIR,
                 capture_output=True,
@@ -359,7 +366,7 @@ async def run_update_process():
             if result.returncode != 0:
                 raise Exception(f"Errore git fetch: {result.stderr}")
             
-            result = subprocess.run(
+            result = await _comando(
                 ["git", "reset", "--hard", "origin/main"],
                 cwd=INSTALL_DIR,
                 capture_output=True,
@@ -378,7 +385,7 @@ async def run_update_process():
         requirements = os.path.join(INSTALL_DIR, "backend", "requirements.txt")
         
         if os.path.exists(venv_pip):
-            result = subprocess.run(
+            result = await _comando(
                 [venv_pip, "install", "-r", requirements, "--quiet", "--upgrade"],
                 capture_output=True,
                 text=True
@@ -403,7 +410,7 @@ async def run_update_process():
         node_ok = False
         if node_path:
             try:
-                v = subprocess.run([node_path, "--version"], capture_output=True, text=True, timeout=10)
+                v = await _comando([node_path, "--version"], capture_output=True, text=True, timeout=10)
                 ver = (v.stdout or "").strip().lstrip("v")
                 parts = ver.split(".")
                 if len(parts) >= 2:
@@ -414,7 +421,7 @@ async def run_update_process():
 
         if npm_path and node_ok and os.path.exists(os.path.join(frontend_dir, "package.json")):
             try:
-                result = subprocess.run(
+                result = await _comando(
                     [npm_path, "install", "--silent"],
                     cwd=frontend_dir,
                     capture_output=True,
@@ -423,7 +430,7 @@ async def run_update_process():
                 if result.returncode != 0:
                     log(f"npm install warnings (non bloccante): {(result.stderr or '')[:120]}")
 
-                result = subprocess.run(
+                result = await _comando(
                     [npm_path, "run", "build"],
                     cwd=frontend_dir,
                     capture_output=True,
@@ -455,10 +462,10 @@ async def run_update_process():
         
         # Ricarica e riavvia servizio
         log("Ricarica configurazione systemd...")
-        subprocess.run(["systemctl", "daemon-reload"], capture_output=True)
+        await _comando(["systemctl", "daemon-reload"], capture_output=True)
         
         log("Riavvio servizio dapx-unified...")
-        result = subprocess.run(
+        result = await _comando(
             ["systemctl", "restart", "dapx-unified"],
             capture_output=True,
             text=True
@@ -474,7 +481,7 @@ async def run_update_process():
         
         # Verifica servizio
         log("Verifica servizio...")
-        result = subprocess.run(
+        result = await _comando(
             ["systemctl", "is-active", "dapx-unified"],
             capture_output=True,
             text=True
@@ -486,8 +493,7 @@ async def run_update_process():
         
         # Leggi nuova versione
         log("Lettura versione aggiornata...")
-        import time
-        time.sleep(0.5)
+        await asyncio.sleep(0.5)
         
         new_version = get_current_version()
         old_version = update_status.get("current_version", "unknown")

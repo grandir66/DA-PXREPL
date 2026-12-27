@@ -46,7 +46,7 @@ def test_elenco_backup_non_lancia_comandi(monkeypatch):
         asyncio.run(m.host_backup_service.list_host_backups("h", backup_path="/tmp; touch /root/x #"))
     assert visti == []
     asyncio.run(m.host_backup_service.list_host_backups("h", backup_path="/var/backups/x"))
-    assert visti and visti[0].startswith("ls -la /var/backups/x/proxmox-")
+    assert visti and visti[0].startswith("ls -la /var/backups/x/*-config-")
 
 
 def test_si_scaricano_solo_archivi_da_cartelle_di_backup():

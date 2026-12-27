@@ -4,10 +4,12 @@ Syncoid Service - Gestione replica ZFS tra nodi
 
 import asyncio
 from datetime import datetime
-from typing import Optional, Dict, Tuple
+from typing import Dict, List, Optional, Tuple
 import logging
 import re
+import shlex
 
+from services import argomenti_sicuri
 from services.ssh_service import ssh_service, SSHResult
 
 logger = logging.getLogger(__name__)
@@ -44,6 +46,36 @@ def _assert_user(value: str, label: str = "user") -> str:
     if value is None or not _USER_RE.match(value):
         raise ValueError(f"{label} non valido: {value!r}")
     return value
+
+
+def _parole(riga: str) -> List[str]:
+    """Gli argomenti di un processo: `sh -c` li porta ancora fra apici."""
+    return [p.strip("'\"") for p in riga.split()]
+
+
+def _c_e_syncoid(processi: Optional[str], sorgente: str, dest_host: Optional[str], destinazione: str) -> bool:
+    """C'è un syncoid che copia proprio `sorgente` su `destinazione`? Tutte e due
+    possono avere davanti `utente@host:`."""
+    for riga in (processi or "").splitlines():
+        parole = _parole(riga)
+        if not any(p == sorgente or p.partition(":")[2] == sorgente for p in parole):
+            continue
+        for p in parole:
+            if p == destinazione:                      # destinazione sul nodo stesso
+                return True
+            host, _, dataset = p.partition(":")
+            if dataset == destinazione and (not dest_host or host.rpartition("@")[2] == dest_host):
+                return True
+    return False
+
+
+def _c_e_receive(processi: Optional[str], destinazione: str) -> bool:
+    """C'è un `zfs receive` su `destinazione` o su un suo figlio (corsa ricorsiva)?"""
+    return any(
+        p == destinazione or p.startswith(destinazione + "/")
+        for riga in (processi or "").splitlines()
+        for p in _parole(riga)
+    )
 
 
 class SyncoidService:
@@ -94,10 +126,8 @@ class SyncoidService:
             raise ValueError(f"compress non valido: {compress!r}")
         if mbuffer_size and not _MBUFFER_RE.match(mbuffer_size):
             raise ValueError(f"mbuffer_size non valido: {mbuffer_size!r}")
-        # extra_args: rifiutiamo metacaratteri shell pericolosi.
-        if extra_args:
-            if any(c in extra_args for c in ";|&`$<>\n\r"):
-                raise ValueError(f"extra_args contiene metacaratteri non consentiti")
+        # extra_args: elenco chiuso di opzioni, non un elenco di caratteri vietati.
+        opzioni_extra = argomenti_sicuri.opzioni_syncoid(extra_args)
 
         cmd_parts = ["syncoid"]
 
@@ -134,8 +164,7 @@ class SyncoidService:
             if source_port != 22:
                 cmd_parts.append(f"--sshport={source_port}")
         
-        if extra_args:
-            cmd_parts.append(extra_args)
+        cmd_parts.extend(shlex.quote(o) for o in opzioni_extra)
         
         # Costruisci sorgente
         if source_host:
@@ -244,7 +273,7 @@ class SyncoidService:
         precheck_user = source_user if source_host else executor_user
         precheck = await ssh_service.execute(
             hostname=precheck_host,
-            command=f"zfs list -H -o name {source_dataset} 2>&1",
+            command=f"zfs list -H -o name {shlex.quote(source_dataset)} 2>&1",
             port=precheck_port,
             username=precheck_user,
             key_path=executor_key,
@@ -368,7 +397,7 @@ class SyncoidService:
 
         still_running = False
         if not result.success and dest_host:
-            still_running = await self.is_replication_active(
+            stato = await self.stato_replica(
                 executor_host=executor_host,
                 executor_port=executor_port,
                 executor_user=executor_user,
@@ -380,9 +409,14 @@ class SyncoidService:
                 dest_key=dest_key,
                 dest_dataset=dest_dataset,
             )
+            # Se syncoid è uscito con un suo codice la corsa è finita, anche se la
+            # destinazione è muta. Se invece si è perso l'ssh (-1) non se ne sa
+            # niente, nemmeno se è finita bene: decide il controllo in sottofondo,
+            # che guarda se lo snapshot è arrivato e riprova finché i nodi rispondono.
+            still_running = stato is True or result.exit_code == -1
             if still_running:
                 logger.info(
-                    f"Syncoid fallito lato SSH ma replica ancora attiva su "
+                    f"Syncoid fallito lato SSH, replica {'ancora attiva' if stato else 'dall’esito da accertare'} su "
                     f"{executor_host} -> {dest_host}:{dest_dataset}; "
                     f"non segnalare come failed"
                 )
@@ -614,7 +648,12 @@ class SyncoidService:
             return True
         return False
 
-    async def is_replication_active(
+    async def is_replication_active(self, **nodi) -> bool:
+        """Per le pagine: True solo se la replica si vede. Chi deve decidere
+        se una corsa è finita usa `stato_replica`, che sa dire «non so»."""
+        return bool(await self.stato_replica(**nodi))
+
+    async def stato_replica(
         self,
         executor_host: str,
         executor_port: int,
@@ -626,46 +665,45 @@ class SyncoidService:
         dest_user: str,
         dest_key: str,
         dest_dataset: str,
-    ) -> bool:
+    ) -> Optional[bool]:
         """
         True se syncoid/zfs send/receive per questo job e' ancora in esecuzione
         sui nodi (es. timeout SSH lato dapx mentre il transfer prosegue).
+        None se un nodo non ha risposto: non è «finita» (26/12/2026).
         """
-        ds = source_dataset.replace("'", "").replace('"', "")
-        dest_ds = dest_dataset.replace("'", "").replace('"', "")
-        dest_h = dest_host.replace("'", "").replace('"', "")
-
         try:
-            # ps + grep '[s]yncoid' / '[z]fs …' evita il falso positivo di
-            # pgrep -af che matcha la shell del comando diagnostico stesso.
+            # Si leggono i processi e si confrontano i nomi interi qui (27/12/2026):
+            # con `grep -F` il disco 1 prendeva anche il 10, e il solo `zfs send`,
+            # che non dice dove spedisce, faceva sembrare viva una corsa fallita
+            # mentre un altro job copiava la stessa sorgente altrove. Un `zfs send`
+            # rimasto orfano si vede dal suo `zfs receive` a destinazione.
             on_executor = await ssh_service.execute(
                 hostname=executor_host,
-                command=(
-                    f"(ps -eo args= 2>/dev/null | grep '[s]yncoid' | grep -F '{ds}' | grep -F '{dest_h}'; "
-                    f"ps -eo args= 2>/dev/null | grep '[z]fs send' | grep -F '{ds}') 2>/dev/null | head -1"
-                ),
+                command="ps -eo args= 2>/dev/null | grep '[s]yncoid' | head -500",
                 port=executor_port,
                 username=executor_user,
                 key_path=executor_key,
                 timeout=15,
             )
-            if (on_executor.stdout or "").strip():
+            if _c_e_syncoid(on_executor.stdout, source_dataset, dest_host, dest_dataset):
                 return True
 
             on_dest = await ssh_service.execute(
                 hostname=dest_host,
-                command=(
-                    f"ps -eo args= 2>/dev/null | grep '[z]fs receive' | grep -F '{dest_ds}' 2>/dev/null | head -1"
-                ),
+                command="ps -eo args= 2>/dev/null | grep '[z]fs receive' | head -500",
                 port=dest_port,
                 username=dest_user,
                 key_path=dest_key,
                 timeout=15,
             )
-            return bool((on_dest.stdout or "").strip())
+            if _c_e_receive(on_dest.stdout, dest_dataset):
+                return True
+            # La pipeline finisce con `head`, che dà 0 anche senza righe: ogni
+            # altro codice è il trasporto o la shell che non ha risposto.
+            return False if on_executor.exit_code == 0 and on_dest.exit_code == 0 else None
         except Exception as e:
-            logger.warning(f"is_replication_active fallito: {e}")
-            return False
+            logger.warning(f"stato_replica fallito: {e}")
+            return None
 
     async def _unstick_dest(
         self,
@@ -815,7 +853,7 @@ class SyncoidService:
         # Ottieni snapshot sorgente
         source_result = await ssh_service.execute(
             hostname=source_host,
-            command=f"zfs list -H -t snapshot -o name -s creation {source_dataset}",
+            command=f"zfs list -H -t snapshot -o name -s creation {shlex.quote(source_dataset)}",
             port=source_port,
             username=source_user,
             key_path=source_key
@@ -833,7 +871,7 @@ class SyncoidService:
         # Ottieni snapshot destinazione
         dest_result = await ssh_service.execute(
             hostname=dest_host,
-            command=f"zfs list -H -t snapshot -o name -s creation {dest_dataset}",
+            command=f"zfs list -H -t snapshot -o name -s creation {shlex.quote(dest_dataset)}",
             port=dest_port,
             username=dest_user,
             key_path=dest_key
