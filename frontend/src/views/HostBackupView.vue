@@ -10,10 +10,33 @@
  </template>
  </PageHeader>
 
- <!-- Create Schedule Form -->
+ <!-- Dove stanno le copie e come si recuperano -->
+ <div v-if="jobSoloNodo.length" class="avviso-copia mb-3" role="status">
+ <Icon name="alert-triangle" :size="16" />
+ <span><strong>{{ t('hostBackup.soloNodoTitolo') }}</strong> {{ t('hostBackup.soloNodoTesto', { nodi: jobSoloNodo.join(', ') }) }}</span>
+ </div>
+
  <div class="card mb-3">
+ <div class="card-header collapse-header" @click="showRecupero = !showRecupero">
+ <h3><Icon :name="showRecupero ? 'chevron-down' : 'chevron-right'" :size="14" /> {{ t('hostBackup.recTitolo') }}</h3>
+ </div>
+ <div class="card-body" v-show="showRecupero">
+ <p>{{ t('hostBackup.recIntro') }}</p>
+ <ol class="passi">
+ <li>{{ t('hostBackup.rec1') }}</li>
+ <li>{{ t('hostBackup.rec2') }}<pre>openssl enc -d -aes-256-cbc -pbkdf2 -in ARCHIVIO.tar.gz.enc -out ARCHIVIO.tar.gz</pre></li>
+ <li>{{ t('hostBackup.rec3') }}<pre>mkdir -p /root/recupero
+tar xzf ARCHIVIO.tar.gz -C /root/recupero</pre>{{ t('hostBackup.rec3tar') }}</li>
+ <li>{{ t('hostBackup.rec4') }}</li>
+ <li>{{ t('hostBackup.rec5') }}</li>
+ </ol>
+ </div>
+ </div>
+
+ <!-- Create / edit form -->
+ <div ref="moduloEl" class="card mb-3">
  <div class="card-header collapse-header" @click="showCreateForm = !showCreateForm">
- <h3><Icon :name="showCreateForm ? 'chevron-down' : 'chevron-right'" :size="14" /> {{ t('hostBackup.creaTitolo') }}</h3>
+ <h3><Icon :name="showCreateForm ? 'chevron-down' : 'chevron-right'" :size="14" /> {{ editId ? t('hostBackup.modificaTitolo', { nome: nomeInModifica }) : t('hostBackup.creaTitolo') }}</h3>
  </div>
  
  <div class="card-body" v-show="showCreateForm">
@@ -24,7 +47,7 @@
  </div>
  <div class="form-group">
  <label>{{ t('comune.nodo') }}</label>
- <select v-model="form.node_id" class="form-input">
+ <select v-model="form.node_id" class="form-input" :disabled="editId !== null">
  <option :value="null" disabled>{{ t('hostBackup.selNodo') }}</option>
  <option v-for="node in nodes" :key="node.id" :value="node.id">
  {{ node.name }} ({{ node.node_type }})
@@ -42,6 +65,7 @@
  <option :value="null">{{ t('hostBackup.manuale') }}</option>
  <option value="0 1 * * *">{{ t('hostBackup.giorno') }}</option>
  <option value="0 1 * * 0">{{ t('hostBackup.settimana') }}</option>
+ <option v-if="cronSuo" :value="cronSuo">{{ etichettaSchedule(cronSuo) }}</option>
  </select>
  </div>
  <div class="form-group">
@@ -62,7 +86,7 @@
  <label class="checkbox-label">
  <input type="checkbox" v-model="form.encrypt"> <Icon name="lock" :size="14" /> {{ t('hostBackup.cifra') }}
  </label>
- <input v-if="form.encrypt" type="password" v-model="form.encrypt_password" class="form-input mt-1" :placeholder="t('hostBackup.segnPassword')">
+ <input v-if="form.encrypt" type="password" v-model="form.encrypt_password" class="form-input mt-1" :placeholder="editId && cifratoPrima ? t('hostBackup.segnPasswordTieni') : t('hostBackup.segnPassword')">
  </div>
  </div>
 
@@ -82,9 +106,14 @@
  </div>
  </div>
 
+ <label class="checkbox-label">
+ <input type="checkbox" v-model="form.is_active"> {{ t('hostBackup.attivo') }}
+ </label>
+
  <div class="mt-4 text-right">
- <button class="btn btn-primary" @click="createJob" :disabled="creating">
- <Icon v-if="!creating" name="plus" :size="14" />{{ creating ? t('hostBackup.creazione') : t('hostBackup.crea') }}
+ <button v-if="editId" class="btn btn-secondary" @click="chiudiModulo">{{ t('comune.annulla') }}</button>
+ <button class="btn btn-primary" @click="salvaJob" :disabled="creating">
+ <Icon v-if="!creating" :name="editId ? 'save' : 'plus'" :size="14" />{{ editId ? t('comune.salva') : creating ? t('hostBackup.creazione') : t('hostBackup.crea') }}
  </button>
  </div>
  </div>
@@ -104,6 +133,7 @@
  <th>{{ t('comune.nodo') }}</th>
  <th>{{ t('hostBackup.pianificazione') }}</th>
  <th>{{ t('hostBackup.colConserva') }}</th>
+ <th>{{ t('hostBackup.colCopia') }}</th>
  <th>{{ t('hostBackup.ultima') }}</th>
  <th>{{ t('comune.stato') }}</th>
  <th class="actions">{{ t('comune.azioni') }}</th>
@@ -113,21 +143,31 @@
  <tr v-for="job in jobs" :key="job.id">
  <td class="font-bold">{{ job.name }}</td>
  <td>{{ job.node_name }}</td>
- <td :title="job.schedule || ''">{{ etichettaSchedule(job.schedule) }}</td>
- <td>{{ job.keep_last }}</td>
+ <td :title="job.schedule || ''">{{ etichettaSchedule(job.schedule) }}<div v-if="!job.is_active" class="text-xs">⏸ {{ t('hostBackup.sospeso') }}</div></td>
+ <td>
+ {{ job.keep_last }}
+ <button v-if="!job.conservazione_confermata" class="btn btn-xs btn-secondary" :disabled="job.leggendo" :title="t('hostBackup.consSpiega')" @click="confermaConservazione(job)">
+ <Icon name="alert-triangle" :size="12" /> {{ t('hostBackup.consDaConfermare') }}
+ </button>
+ </td>
+ <td :title="job.dest_path">
+ <StatusPill v-if="job.last_backup_time" :label="etichettaCopia(job)" :tone="job.last_solo_sul_nodo === true ? 'warning' : job.last_solo_sul_nodo === false ? 'success' : 'neutral'" />
+ <span v-else>—</span>
+ </td>
  <td class="text-xs">{{ formatDate(job.last_run) }}</td>
  <td>
  <StatusPill
  :label="job.last_status ? (te(`stato.${job.last_status}`) ? t(`stato.${job.last_status}`) : job.last_status) : t('hostBackup.mai')"
  :tone="job.last_status === 'success' ? 'success' : (job.last_status === 'failed' || job.last_status === 'error') ? 'danger' : job.last_status === 'running' ? 'info' : 'neutral'"
  />
+ <div v-if="job.last_status === 'failed' && job.last_error" class="text-xs errore-job">{{ job.last_error }}</div>
  </td>
  <td class="actions">
  <div class="row-actions">
  <button class="btn btn-sm btn-icon" @click="runJob(job)" :disabled="job.running" :title="t('hostBackup.esegui')" :aria-label="t('hostBackup.esegui')">
  <Icon name="play" :size="14" />
  </button>
- <RowMenu :items="[{ label: t('comune.elimina'), icon: 'trash', danger: true, action: () => deleteJob(job) }]" />
+ <RowMenu :items="[{ label: t('comune.modifica'), icon: 'pencil', action: () => modificaJob(job) }, { label: t('comune.elimina'), icon: 'trash', danger: true, action: () => deleteJob(job) }]" />
  </div>
  </td>
  </tr>
@@ -160,6 +200,7 @@
  {{ runningManual ? t('hostBackup.esecuzione') : t('hostBackup.ora') }}
  </button>
  </div>
+ <p class="text-xs mt-4">{{ t('hostBackup.manoNota') }}</p>
  </div>
  </div>
 
@@ -178,6 +219,7 @@
  </div>
  </div>
  <div class="card-body p-0">
+ <div v-if="erroreElenco" class="errore-elenco" role="alert"><Icon name="alert-triangle" :size="14" /> {{ t('hostBackup.elencoNonLetto') }} {{ erroreElenco }}</div>
  <div class="table-container">
  <table class="data-table" v-if="backups.length > 0">
  <thead>
@@ -189,8 +231,8 @@
  </tr>
  </thead>
  <tbody>
- <tr v-for="backup in backups" :key="backup.filename">
- <td class="font-mono text-sm">{{ backup.filename }}</td>
+ <tr v-for="backup in backups" :key="backup.path">
+ <td class="font-mono text-sm">{{ backup.filename }}<div class="text-xs">{{ backup.cartella }}</div></td>
  <td>{{ backup.size_human }}</td>
  <td class="text-sm">{{ formatDate(backup.created_at) }}</td>
  <td>
@@ -206,13 +248,13 @@
  </tr>
  </tbody>
  </table>
- <div v-else-if="backupListNodeId && !loadingBackups" class="empty-state">
+ <div v-else-if="backupListNodeId && !loadingBackups && !erroreElenco" class="empty-state">
  {{ t('hostBackup.nessunBackup') }}
  </div>
  <div v-else-if="loadingBackups" class="empty-state">
  {{ t('hostBackup.carico') }}
  </div>
- <div v-else class="empty-state">
+ <div v-else-if="!backupListNodeId" class="empty-state">
  {{ t('hostBackup.selPerVedere') }}
  </div>
  </div>
@@ -224,11 +266,11 @@
 <script setup lang="ts">
 import { dataOra } from '../utils/formato'
 import { useToast, errorMessage } from '../stores/toast';
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import Icon from '../components/ui/Icon.vue';
 import RowMenu from '../components/ui/RowMenu.vue';
 import StatusPill from '../components/ui/StatusPill.vue';
-import { confirmDangerous } from '../stores/confirm';
+import { confirmDangerous, useConfirm } from '../stores/confirm';
 import PageHeader from '../components/ui/PageHeader.vue';
 import apiClient from '../services/api';
 import nodesService from '../services/nodes';
@@ -250,18 +292,33 @@ const backups = ref<any[]>([]);
 const backupListNodeId = ref<number | null>(null);
 const loadingBackups = ref(false);
 
-const form = reactive({
+const erroreElenco = ref('');
+const showRecupero = ref(false);
+const moduloEl = ref<HTMLElement | null>(null);
+const editId = ref<number | null>(null);
+const nomeInModifica = ref('');
+const cifratoPrima = ref(false);
+const cronSuo = ref<string | null>(null);
+const CRON_PRONTI = ['0 1 * * *', '0 1 * * 0'];
+
+const jobSoloNodo = computed(() => [...new Set(
+ jobs.value.filter(j => j.last_backup_time && j.last_solo_sul_nodo === true).map(j => j.node_name as string)
+)]);
+
+const vuoto = () => ({
  name: 'Backup Config',
- node_id: null,
- schedule: null,
+ node_id: null as number | null,
+ schedule: null as string | null,
  keep_last: 7,
  dest_path: '/var/backups/proxmox-config',
  compress: true,
  encrypt: false,
  encrypt_password: '',
  notify_mode: 'daily',
- notify_subject: ''
+ notify_subject: '',
+ is_active: true
 });
+const form = reactive(vuoto());
 
 onMounted(() => {
  loadNodes();
@@ -286,18 +343,80 @@ const loadJobs = async () => {
  }
 };
 
-const createJob = async () => {
+const chiudiModulo = () => {
+ editId.value = null;
+ cronSuo.value = null;
+ cifratoPrima.value = false;
+ Object.assign(form, vuoto());
+ showCreateForm.value = false;
+};
+
+const modificaJob = (job: any) => {
+ editId.value = job.id;
+ nomeInModifica.value = job.name;
+ cifratoPrima.value = !!job.encrypt;
+ cronSuo.value = job.schedule && !CRON_PRONTI.includes(job.schedule) ? job.schedule : null;
+ Object.assign(form, {
+ name: job.name, node_id: job.node_id, schedule: job.schedule || null, keep_last: job.keep_last,
+ dest_path: job.dest_path, compress: !!job.compress, encrypt: !!job.encrypt, encrypt_password: '',
+ notify_mode: job.notify_mode || 'daily', notify_subject: job.notify_subject || '', is_active: !!job.is_active,
+ });
+ showCreateForm.value = true;
+ moduloEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+const salvaJob = async () => {
  if (!form.node_id) { toast.warning(t('hostBackup.serveNodo')); return; }
+ if (form.encrypt && !form.encrypt_password && !cifratoPrima.value) { toast.warning(t('hostBackup.servePassword')); return; }
  creating.value = true;
+ const id = editId.value;
  try {
+ if (id) {
+ // eslint-disable-next-line @typescript-eslint/no-unused-vars
+ const { node_id, ...campi } = form;
+ await apiClient.put(`/host-backup/jobs/${id}`, campi);
+ toast.success(t('hostBackup.salvato'));
+ } else {
  await apiClient.post('/host-backup/jobs', form);
  toast.success(t('hostBackup.creato'));
+ }
+ chiudiModulo();
  loadJobs();
- showCreateForm.value = false;
  } catch (e: any) {
- toast.error(t('hostBackup.erroreCrea'), errorMessage(e));
+ toast.error(id ? t('hostBackup.erroreSalva') : t('hostBackup.erroreCrea'), errorMessage(e));
  } finally {
  creating.value = false;
+ }
+};
+
+const etichettaCopia = (job: any) =>
+ job.last_solo_sul_nodo === true ? t('hostBackup.copiaNodo')
+ : job.last_solo_sul_nodo === false ? t('hostBackup.copiaFuori')
+ : t('hostBackup.copiaIgnota');
+
+// Prima si legge sul nodo quanti archivi andrebbero via, poi si chiede.
+const confermaConservazione = async (job: any) => {
+ job.leggendo = true;
+ try {
+ const { data } = await apiClient.get(`/host-backup/jobs/${job.id}/conservazione`);
+ const n = data.da_togliere.length;
+ const dati = { n, tenuti: data.tenuti, nodo: data.node_name, cartella: data.dest_path, ultimi: data.keep_last };
+ const righe = [n ? t('hostBackup.consMessaggio', dati) : t('hostBackup.consNiente', dati)];
+ if (data.altro_job_in_attesa) righe.push(t('hostBackup.consAltro', { nome: data.altro_job_in_attesa }));
+ const ok = await useConfirm().ask({
+ title: t('hostBackup.consTitolo', { nome: job.name }),
+ message: righe.join(' '),
+ confirmText: n ? t('hostBackup.consSi', { n }) : t('comune.conferma'),
+ danger: n > 0,
+ });
+ if (!ok) return;
+ await apiClient.post(`/host-backup/jobs/${job.id}/conservazione/conferma`, { keep_last: data.keep_last, da_togliere: n });
+ toast.success(t('hostBackup.consFatto'));
+ loadJobs();
+ } catch (e: any) {
+ toast.error(t('hostBackup.consErrore'), errorMessage(e));
+ } finally {
+ job.leggendo = false;
  }
 };
 
@@ -305,9 +424,10 @@ const deleteJob = async (job: any) => {
  if (!await confirmDangerous(t('repliche.eliminare', { nome: job.name }))) return;
  try {
  await apiClient.delete(`/host-backup/jobs/${job.id}`);
+ if (editId.value === job.id) chiudiModulo();
  loadJobs();
  } catch (e) {
- toast.error(t('comune.erroreEliminazione'));
+ toast.error(t('comune.erroreEliminazione'), errorMessage(e));
  }
 }
 
@@ -317,8 +437,10 @@ const runJob = async (job: any) => {
  await apiClient.post(`/host-backup/jobs/${job.id}/run`);
  toast.success(t('hostBackup.fatto'), job.name);
  loadJobs();
+ if (backupListNodeId.value === job.node_id) loadBackups();
  } catch (e: any) {
  toast.error(t('hostBackup.erroreEsegui'), errorMessage(e));
+ loadJobs();
  } finally {
  job.running = false;
  }
@@ -329,12 +451,13 @@ const runManualBackup = async () => {
  runningManual.value = true;
  try {
  // Simple manual request defaults
- await apiClient.post(`/host-backup/nodes/${manualNodeId.value}/backup`, {
+ const { data } = await apiClient.post(`/host-backup/nodes/${manualNodeId.value}/backup`, {
  dest_path: "/var/backups/proxmox-config",
  compress: true
  });
- toast.success(t('hostBackup.fattoMano'));
- loadJobs(); // Refresh if it impacts any list or just to be safe
+ if (data.solo_sul_nodo === false) toast.success(t('hostBackup.fattoMano'));
+ else toast.warning(t('hostBackup.fattoMano'), t(data.solo_sul_nodo ? 'hostBackup.manoSoloNodo' : 'hostBackup.manoIgnoto', { nodo: data.node_name }));
+ if (backupListNodeId.value === manualNodeId.value) loadBackups();
  } catch (e: any) {
  toast.error(t('hostBackup.erroreMano'), errorMessage(e));
  } finally {
@@ -359,17 +482,22 @@ const formatDate = (d: string) => {
 const loadBackups = async () => {
  if (!backupListNodeId.value) {
  backups.value = [];
+ erroreElenco.value = '';
  return;
  }
+ const nodo = backupListNodeId.value;
  loadingBackups.value = true;
- try {
- const res = await apiClient.get(`/host-backup/nodes/${backupListNodeId.value}/backups`);
- backups.value = res.data.backups || [];
- } catch (e: any) {
- console.error("Error loading backups", e);
+ erroreElenco.value = '';
  backups.value = [];
+ try {
+ const res = await apiClient.get(`/host-backup/nodes/${nodo}/backups`);
+ if (nodo !== backupListNodeId.value) return; // nel frattempo è stato scelto un altro nodo
+ backups.value = res.data.backups || [];
+ erroreElenco.value = (res.data.errori || []).join('; ');
+ } catch (e: any) {
+ if (nodo === backupListNodeId.value) erroreElenco.value = errorMessage(e);
  } finally {
- loadingBackups.value = false;
+ if (nodo === backupListNodeId.value) loadingBackups.value = false;
  }
 };
 
@@ -377,7 +505,7 @@ const deleteBackup = async (backup: any) => {
  if (!await confirmDangerous(t('hostBackup.confElimina', { file: backup.filename }))) return;
  try {
  await apiClient.delete(`/host-backup/nodes/${backupListNodeId.value}/backups`, {
-  params: { backup_file: backup.filename },
+  params: { backup_file: backup.filename, backup_path: backup.cartella },
  });
  loadBackups();
  } catch (e: any) {
@@ -389,7 +517,7 @@ const downloadBackup = async (backup: any) => {
  try {
  const response = await apiClient.get(
  `/host-backup/nodes/${backupListNodeId.value}/backups/${backup.filename}/download`,
- { responseType: 'blob' }
+ { responseType: 'blob', params: { backup_path: backup.cartella } }
  );
  
  // Create download link
@@ -408,13 +536,12 @@ const downloadBackup = async (backup: any) => {
 </script>
 
 <style scoped>
-.info-banner { 
- background: var(--color-info-dim); border-left: 4px solid var(--color-info); 
- padding: 16px; border-radius: 4px; display: flex; gap: 16px; 
-}
-.info-banner .icon { font-size: 24px; }
-.info-banner strong { color: var(--color-info-fg); font-size: 1.1em; display: block; margin-bottom: 4px; }
-.info-banner p { margin: 0; color: var(--text-primary); font-size: 0.95em; }
+.avviso-copia, .errore-elenco { display: flex; gap: 8px; align-items: flex-start; padding: 10px 14px; }
+.avviso-copia { background: var(--color-bg-element); border-left: 4px solid var(--text-primary); border-radius: 4px; }
+.passi { padding-left: 20px; }
+.passi li { margin-bottom: 8px; }
+.passi pre { margin: 6px 0; padding: 8px; background: var(--color-bg-element); border-radius: 4px; overflow-x: auto; }
+.errore-job { max-width: 320px; white-space: normal; overflow-wrap: anywhere; }
 
 .mb-6 { margin-bottom: 16px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

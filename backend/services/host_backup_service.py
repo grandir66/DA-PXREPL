@@ -75,6 +75,17 @@ def nome_nel_file(node_name: str) -> str:
     return "".join(c if (c.isascii() and c.isalnum()) or c in '-_' else '-' for c in node_name)
 
 
+# Filesystem che stanno su un'altra macchina: solo lì l'archivio sopravvive al nodo.
+_FS_DI_RETE = {
+    "nfs", "nfs4", "cifs", "smb3", "smbfs", "ceph", "glusterfs",
+    "fuse.sshfs", "fuse.glusterfs", "fuse.ceph", "fuse.rclone",
+}
+
+
+class ElencoNonLetto(Exception):
+    """Il nodo non ha risposto: non vuol dire che non ci sono archivi."""
+
+
 class HostBackupService:
     """Servizio per il backup della configurazione host Proxmox."""
 
@@ -217,6 +228,8 @@ class HostBackupService:
                 "success": False,
                 "error": f"Accesso SSH a {hostname} fallito: {(mk.stderr or '').strip()[:200]}"
             }
+        if host_type not in ("pve", "pbs"):
+            return {"success": False, "error": f"{hostname}: non riconosciuto né come PVE né come PBS"}
         
         # Costruisci lista file esistenti
         existing_paths = []
@@ -228,6 +241,14 @@ class HostBackupService:
                 username=username,
                 key_path=key_path
             )
+            if check_result.exit_code == -1:
+                # Nodo muto a metà: il percorso saltato mancherebbe dall'archivio
+                # senza che nessuno lo dica.
+                return {
+                    "success": False,
+                    "error": f"Accesso SSH a {hostname} caduto leggendo {path}: "
+                             f"{(check_result.stderr or '').strip()[:200]}"
+                }
             if check_result.success and check_result.stdout and 'exists' in check_result.stdout:
                 existing_paths.append(path)
         
@@ -246,58 +267,31 @@ class HostBackupService:
         if encrypt and not encrypt_password:
             return {"success": False,
                     "error": "Cifratura richiesta ma manca la password di cifratura"}
-        if encrypt and not compress:
-            backup_file = f"{dest_path}/{backup_name}.tar.enc"
-            cmd = (
-                f"tar cf - {paths_str} 2>/dev/null | "
-                f"openssl enc -aes-256-cbc -salt -pbkdf2 "
-                f"-pass pass:{shlex.quote(encrypt_password)} -out {shlex.quote(backup_file)}"
-            )
-        elif compress and encrypt and encrypt_password:
-            # Tar + gzip + openssl. La password resta visibile in `ps` sul nodo
-            # remoto (residuo noto), ma non è più iniettabile.
-            backup_file = f"{dest_path}/{backup_name}.tar.gz.enc"
-            cmd = (
-                f"tar czf - {paths_str} 2>/dev/null | "
-                f"openssl enc -aes-256-cbc -salt -pbkdf2 "
-                f"-pass pass:{shlex.quote(encrypt_password)} -out {shlex.quote(backup_file)}"
-            )
-        elif compress:
-            # Solo tar + gzip
-            backup_file = f"{dest_path}/{backup_name}.tar.gz"
-            cmd = f"tar czf {shlex.quote(backup_file)} {paths_str}"
-        else:
-            # Solo tar
-            backup_file = f"{dest_path}/{backup_name}.tar"
-            cmd = f"tar cf {shlex.quote(backup_file)} {paths_str}"
-        
+        backup_file = f"{dest_path}/{backup_name}.tar{'.gz' if compress else ''}{'.enc' if encrypt else ''}"
         result = await ssh_service.execute(
             hostname=hostname,
-            command=cmd,
+            command=self._comando_archivio(paths_str, backup_file, compress, encrypt_password if encrypt else None),
             port=port,
             username=username,
             key_path=key_path
         )
-        
+        dettaglio = "\n".join(
+            r for r in (result.stderr or result.stdout or "").splitlines()
+            if "Removing leading" not in r
+        ).strip()[-500:]
+
         # tar esce con 1 quando un file cambia mentre lo legge (succede con
-        # /etc/pve): l'archivio c'e' ed e' buono. Prima lo stderr era buttato e
-        # il job falliva con un messaggio vuoto (DA-PX-04, 3 volte in 14 giorni,
-        # 24/11/2026). Con la cifratura lo stato e' quello di openssl.
-        solo_avviso = (
-            not result.success
-            and result.exit_code == 1
-            and not (encrypt and encrypt_password)
-        )
-        if solo_avviso:
+        # /etc/pve): l'archivio c'e' ed e' buono (DA-PX-04, 24/11/2026). Ogni
+        # altro errore, di tar o di openssl, esce con un codice diverso.
+        if not result.success and result.exit_code == 1:
             logger.warning(
                 f"Backup config {hostname}: tar ha segnalato file cambiati durante "
-                f"la lettura: {(result.stderr or '').strip()[:300]}"
+                f"la lettura: {dettaglio[:300]}"
             )
         elif not result.success:
-            dettaglio = (result.stderr or result.stdout or "").strip()
             return {
                 "success": False,
-                "error": f"Errore creazione backup (tar uscito con {result.exit_code}): "
+                "error": f"Errore creazione backup (uscita {result.exit_code}): "
                          f"{dettaglio or 'nessun messaggio dal nodo'}"
             }
         
@@ -317,11 +311,14 @@ class HostBackupService:
             except ValueError:
                 pass
 
-        if solo_avviso and size == 0:
+        if size == 0:
             return {
                 "success": False,
-                "error": "Errore creazione backup: tar uscito con 1 e archivio vuoto o assente"
+                "error": "Errore creazione backup: archivio vuoto, assente o non verificabile sul nodo"
             }
+
+        solo_sul_nodo = await self.solo_sul_nodo(
+            hostname=hostname, cartella=dest_path, port=port, username=username, key_path=key_path)
         
         return {
             "success": True,
@@ -332,8 +329,66 @@ class HostBackupService:
             "paths_backed_up": len(existing_paths),
             "encrypted": backup_file.endswith(".enc"),
             "compressed": compress,
+            "solo_sul_nodo": solo_sul_nodo,
             "timestamp": timestamp
         }
+
+    @staticmethod
+    def _comando_archivio(paths_str: str, backup_file: str, compress: bool, password: Optional[str]) -> str:
+        """Il comando che scrive l'archivio.
+
+        Si scrive su `….parziale` e si rinomina solo se è venuto bene: un
+        archivio a metà non prende mai il nome di uno buono e la conservazione
+        non lo conta. Con la cifratura si guarda l'uscita di tar e quella di
+        openssl (28/12/2026: prima contava solo openssl, e un errore di tar
+        risultava un backup riuscito). Uscite: 0 bene, 1 file cambiati durante
+        la lettura, 2 errore. La password resta visibile in `ps` sul nodo
+        (residuo noto), ma non è iniettabile.
+        """
+        parziale, finale = shlex.quote(f"{backup_file}.parziale"), shlex.quote(backup_file)
+        tar = "tar czf" if compress else "tar cf"
+        if password:
+            crea = (
+                f"{tar} - {paths_str} | openssl enc -aes-256-cbc -salt -pbkdf2 "
+                f"-pass pass:{shlex.quote(password)} -out {parziale}"
+            )
+        else:
+            crea = f"{tar} {parziale} {paths_str}"
+        script = (
+            f'{crea}; s=("${{PIPESTATUS[@]}}"); '
+            f'if [ "${{s[0]}}" -gt 1 ] || [ "${{s[1]:-0}}" -ne 0 ] || [ ! -s {parziale} ]; then '
+            f'rm -f {parziale}; echo "archivio scartato: tar ${{s[0]}}, openssl ${{s[1]:-0}}" >&2; exit 2; fi; '
+            f'mv -f {parziale} {finale} || {{ rm -f {parziale}; exit 2; }}; exit "${{s[0]}}"'
+        )
+        return f"bash -c {shlex.quote(script)}"
+
+    async def solo_sul_nodo(
+        self,
+        hostname: str,
+        cartella: str,
+        port: int = 22,
+        username: str = "root",
+        key_path: Optional[str] = None
+    ) -> Optional[bool]:
+        """True se la cartella sta sui dischi del nodo, False se sta su un altro
+        (NAS montato), None se non si riesce a sapere. Un NAS non montato dà
+        True, ed è giusto: in quel momento l'archivio è finito sul nodo."""
+        r = await ssh_service.execute(
+            hostname=hostname,
+            command=f"findmnt -n -o FSTYPE -T {shlex.quote(argomenti_sicuri.percorso_cartella(cartella))}",
+            port=port, username=username, key_path=key_path,
+        )
+        righe = (r.stdout or "").split() if r.success else []
+        return righe[-1].lower() not in _FS_DI_RETE if righe else None
+
+    @staticmethod
+    def frase_posizione(solo_sul_nodo: Optional[bool], node_name: str) -> str:
+        """In coda al messaggio: dove sta l'archivio, se non è al sicuro altrove."""
+        if solo_sul_nodo is False:
+            return ""
+        if solo_sul_nodo is None:
+            return f" — non verificato se la copia sta fuori da {node_name}"
+        return f" — ATTENZIONE: la copia è solo su {node_name}, se il nodo si guasta si perde anche lei"
 
     async def list_host_backups(
         self,
@@ -359,8 +414,13 @@ class HostBackupService:
             key_path=key_path
         )
         
+        if not result.success:
+            raise ElencoNonLetto(
+                f"Archivi in {backup_path} non letti da {hostname}: "
+                f"{(result.stderr or '').strip()[:200] or 'il nodo non ha risposto'}")
+
         backups = []
-        if result.success and result.stdout:
+        if result.stdout:
             for line in result.stdout.strip().split('\n'):
                 if line:
                     parts = line.split()
@@ -382,6 +442,8 @@ class HostBackupService:
                                 "nodo": archivio["nodo"],
                                 "host_type": archivio["tipo"],
                                 "quando": archivio["quando"],
+                                "created_at": self._data_iso(archivio["quando"]),
+                                "cartella": backup_path,
                                 "encrypted": filename.endswith('.enc')
                             })
                         except (ValueError, IndexError):
@@ -426,10 +488,51 @@ class HostBackupService:
         }
 
     @staticmethod
+    def _data_iso(quando: str) -> Optional[str]:
+        """L'ora nel nome è quella locale del server: si manda col suo fuso."""
+        try:
+            return datetime.strptime(quando, "%Y%m%d_%H%M%S").astimezone().isoformat()
+        except ValueError:
+            return None
+
+    @staticmethod
     def frase_conservazione(esito: Optional[Dict]) -> str:
         """In coda al messaggio del job: solo se qualche archivio vecchio è rimasto."""
+        if (esito or {}).get("in_attesa"):
+            return (f" — conservazione in attesa di conferma nella pagina Backup host "
+                    f"(job «{esito['in_attesa_job']}»): {esito['in_attesa']} archivi vecchi non toccati")
         errori = (esito or {}).get("errors") or []
         return f" — conservazione: {len(errori)} archivi non cancellati ({errori[0]})" if errori else ""
+
+    async def piano_conservazione(
+        self,
+        hostname: str,
+        port: int = 22,
+        username: str = "root",
+        key_path: Optional[str] = None,
+        backup_path: str = "/var/backups/proxmox-config",
+        keep_last: int = 7,
+        node_name: Optional[str] = None
+    ) -> Dict:
+        """
+        Quali archivi si terrebbero e quali si toglierebbero, senza toccare niente.
+
+        Si contano a parte PVE e PBS, e a parte gli archivi col nome del nodo e
+        quelli senza (`proxmox-…`); questi si tolgono solo sotto /var/backups,
+        perché in una cartella condivisa possono essere di un altro nodo.
+        """
+        backups = await self.list_host_backups(
+            hostname=hostname, port=port, username=username, key_path=key_path,
+            backup_path=backup_path, node_name=node_name
+        )
+        tenuti, da_togliere = [], []
+        visti: Dict[tuple, int] = {}
+        for backup in backups:
+            gruppo = (backup['nodo'], backup['host_type'])
+            posto = visti[gruppo] = visti.get(gruppo, 0) + 1
+            incerto = backup['nodo'] == "proxmox" and not backup['path'].startswith('/var/backups/')
+            (tenuti if posto <= keep_last or incerto else da_togliere).append(backup)
+        return {"tenuti": tenuti, "da_togliere": da_togliere}
 
     async def apply_retention(
         self,
@@ -441,46 +544,32 @@ class HostBackupService:
         keep_last: int = 7,
         node_name: Optional[str] = None
     ) -> Dict:
-        """
-        Applica retention policy eliminando backup vecchi.
-
-        Si contano a parte PVE e PBS, e a parte gli archivi col nome del nodo e
-        quelli senza (`proxmox-…`); questi si tolgono solo sotto /var/backups,
-        perché in una cartella condivisa possono essere di un altro nodo.
-        """
-        backups = await self.list_host_backups(
-            hostname=hostname,
-            port=port,
-            username=username,
-            key_path=key_path,
-            backup_path=backup_path,
-            node_name=node_name
-        )
-        
+        """Applica la conservazione: toglie gli archivi di `piano_conservazione`."""
         deleted = []
         kept = []
         errori = []
-        visti: Dict[tuple, int] = {}
-        
-        for backup in backups:
-            gruppo = (backup['nodo'], backup['host_type'])
-            posto = visti[gruppo] = visti.get(gruppo, 0) + 1
-            incerto = backup['nodo'] == "proxmox" and not backup['path'].startswith('/var/backups/')
-            if posto <= keep_last or incerto:
-                kept.append(backup['filename'])
+        try:
+            piano = await self.piano_conservazione(
+                hostname=hostname, port=port, username=username, key_path=key_path,
+                backup_path=backup_path, keep_last=keep_last, node_name=node_name)
+            kept = [b['filename'] for b in piano["tenuti"]]
+        except ElencoNonLetto as e:
+            piano = {"da_togliere": []}
+            errori.append(str(e))
+
+        for backup in piano["da_togliere"]:
+            result = await self.delete_host_backup(
+                hostname=hostname,
+                backup_path=backup['path'],
+                port=port,
+                username=username,
+                key_path=key_path,
+                cartella=backup_path
+            )
+            if result['success']:
+                deleted.append(backup['filename'])
             else:
-                result = await self.delete_host_backup(
-                    hostname=hostname,
-                    backup_path=backup['path'],
-                    port=port,
-                    username=username,
-                    key_path=key_path,
-                    cartella=backup_path
-                )
-                if result['success']:
-                    deleted.append(backup['filename'])
-                else:
-                    errori.append(f"{backup['filename']}: {(result.get('error') or 'non riuscito').strip()[:200]}")
+                errori.append(f"{backup['filename']}: {(result.get('error') or 'non riuscito').strip()[:200]}")
         
         if errori:
             logger.warning(
@@ -541,6 +630,7 @@ async def notify_host_backup_result(
     size_human: Optional[str] = None,
     error: Optional[str] = None,
     is_scheduled: bool = False,
+    note: str = "",
 ) -> None:
     """Notifica esito job host backup secondo job.notify_mode (never|failure|always|daily)."""
     try:
@@ -553,6 +643,7 @@ async def notify_host_backup_result(
                 f"Dimensione: {size_human or '—'}\n"
                 f"Destinazione: {job.dest_path}\n"
                 f"Retention: ultimi {job.keep_last} backup"
+                + "".join(f"\n{n}" for n in note.split(" — ") if n)
             )
         await notification_service.send_job_notification(
             job_name=job.name,

@@ -248,5 +248,7 @@
   "Utente Proxmox mancante o non valido": "Proxmox user missing or invalid",
   "vmid non valido": "Invalid vmid",
   "Si possono aggiungere dischi solo alle repliche ZFS": "Disks can only be added to ZFS replications",
-  "Dischi della VM non letti dal nodo sorgente": "VM disks could not be read from the source node"
+  "Dischi della VM non letti dal nodo sorgente": "VM disks could not be read from the source node",
+  "Per cifrare serve una password": "A password is required to encrypt",
+  "Gli archivi da togliere sono cambiati: rileggi il numero e conferma di nuovo": "The archives to remove have changed: check the number and confirm again"
 }

@@ -14,13 +14,17 @@ from datetime import datetime
 from database import get_db, Node, JobLog, HostBackupJob
 from routers.auth import get_current_user, require_operator, require_admin, User
 from routers.deps import assert_node_access, check_node_access
-from services.host_backup_service import host_backup_service
+from services.host_backup_service import ElencoNonLetto, host_backup_service
+from services.host_backup_esecuzione import esegui_job, job_che_ferma_la_pulizia
+from services import argomenti_sicuri
 
 import logging
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+CARTELLA_PREDEFINITA = "/var/backups/proxmox-config"
 
 
 def _get_node_or_404(db: Session, node_id: int) -> Node:
@@ -58,9 +62,16 @@ def _cron_o_niente(v):
     return v
 
 
+_MODI_AVVISO = "^(daily|always|failure|never)$"
+
+
+def _cartella_o_niente(v):
+    return v if v is None else argomenti_sicuri.percorso_cartella(v)
+
+
 class HostBackupJobCreate(BaseModel):
     """Schema per creazione job host backup."""
-    name: str
+    name: str = Field(min_length=1, max_length=200)
     node_id: int
     dest_path: str = "/var/backups/proxmox-config"
     compress: bool = True
@@ -69,15 +80,16 @@ class HostBackupJobCreate(BaseModel):
     keep_last: int = Field(default=7, ge=1, le=100)
     schedule: Optional[str] = None
     is_active: bool = True
-    notify_mode: str = "daily"
+    notify_mode: str = Field(default="daily", pattern=_MODI_AVVISO)
     notify_subject: Optional[str] = None
 
     _valida_schedule = field_validator("schedule")(classmethod(lambda cls, v: _cron_o_niente(v)))
+    _valida_cartella = field_validator("dest_path")(classmethod(lambda cls, v: _cartella_o_niente(v)))
 
 
 class HostBackupJobUpdate(BaseModel):
     """Schema per modifica job host backup."""
-    name: Optional[str] = None
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
     dest_path: Optional[str] = None
     compress: Optional[bool] = None
     encrypt: Optional[bool] = None
@@ -85,10 +97,11 @@ class HostBackupJobUpdate(BaseModel):
     keep_last: Optional[int] = Field(default=None, ge=1, le=100)
     schedule: Optional[str] = None
     is_active: Optional[bool] = None
-    notify_mode: Optional[str] = None
+    notify_mode: Optional[str] = Field(default=None, pattern=_MODI_AVVISO)
     notify_subject: Optional[str] = None
 
     _valida_schedule = field_validator("schedule")(classmethod(lambda cls, v: _cron_o_niente(v)))
+    _valida_cartella = field_validator("dest_path")(classmethod(lambda cls, v: _cartella_o_niente(v)))
 
 
 class ManualBackupRequest(BaseModel):
@@ -104,7 +117,35 @@ class RetentionPolicy(BaseModel):
     keep_last: int = Field(default=7, ge=1, le=100)
 
 
+class ConfermaConservazione(BaseModel):
+    """Quello che l'utente ha letto prima di dire sì."""
+    keep_last: int = Field(ge=1, le=100)
+    da_togliere: int = Field(ge=0)
+
+
 # ============== JOB MANAGEMENT ==============
+
+def _job_dict(job: HostBackupJob, node: Optional[Node]) -> dict:
+    campi = (
+        "id", "name", "node_id", "dest_path", "compress", "encrypt", "keep_last",
+        "schedule", "is_active", "notify_mode", "notify_subject", "current_status",
+        "last_backup_time", "last_backup_file", "last_backup_size", "last_run",
+        "last_status", "last_duration", "last_error", "run_count", "error_count",
+        "created_at", "last_solo_sul_nodo",
+    )
+    riga = {}
+    for c in campi:
+        v = getattr(job, c)
+        riga[c] = v.isoformat() if isinstance(v, datetime) else v
+    riga["node_name"] = node.name if node else "N/A"
+    riga["node_type"] = node.node_type if node else "N/A"
+    riga["conservazione_confermata"] = bool(job.conservazione_confermata)
+    return riga
+
+
+def _collegamento(node: Node) -> dict:
+    return dict(hostname=node.hostname, port=node.ssh_port, username=node.ssh_user, key_path=node.ssh_key_path)
+
 
 @router.get("/jobs")
 async def list_host_backup_jobs(
@@ -118,36 +159,8 @@ async def list_host_backup_jobs(
         jobs = [j for j in jobs if j.node_id in allowed]
     
     nodes_by_id = {n.id: n for n in db.query(Node).all()}  # P-04: preload
-    result = []
-    for job in jobs:
-        node = nodes_by_id.get(job.node_id)
-        result.append({
-            "id": job.id,
-            "name": job.name,
-            "node_id": job.node_id,
-            "node_name": node.name if node else "N/A",
-            "node_type": node.node_type if node else "N/A",
-            "dest_path": job.dest_path,
-            "compress": job.compress,
-            "encrypt": job.encrypt,
-            "keep_last": job.keep_last,
-            "schedule": job.schedule,
-            "is_active": job.is_active,
-            "notify_mode": job.notify_mode,
-            "notify_subject": job.notify_subject,
-            "current_status": job.current_status,
-            "last_backup_time": job.last_backup_time.isoformat() if job.last_backup_time else None,
-            "last_backup_file": job.last_backup_file,
-            "last_backup_size": job.last_backup_size,
-            "last_run": job.last_run.isoformat() if job.last_run else None,
-            "last_status": job.last_status,
-            "last_duration": job.last_duration,
-            "last_error": job.last_error,
-            "run_count": job.run_count,
-            "error_count": job.error_count,
-            "created_at": job.created_at.isoformat() if job.created_at else None
-        })
-    
+    result = [_job_dict(job, nodes_by_id.get(job.node_id)) for job in jobs]
+
     return {"jobs": result, "count": len(result)}
 
 
@@ -167,6 +180,9 @@ async def create_host_backup_job(
         raise HTTPException(status_code=400, detail="Il nodo deve essere PVE o PBS")
     assert_node_access(user, node)
     
+    if job_data.encrypt and not job_data.encrypt_password:
+        raise HTTPException(status_code=400, detail="Per cifrare serve una password")
+
     # Crea job
     job = HostBackupJob(
         name=job_data.name,
@@ -176,6 +192,7 @@ async def create_host_backup_job(
         encrypt=job_data.encrypt,
         encrypt_password=job_data.encrypt_password if job_data.encrypt else None,
         keep_last=job_data.keep_last,
+        conservazione_confermata=True,
         schedule=job_data.schedule if job_data.schedule else None,
         is_active=job_data.is_active,
         notify_mode=job_data.notify_mode,
@@ -208,31 +225,7 @@ async def get_host_backup_job(
     
     node = db.query(Node).filter(Node.id == job.node_id).first()
     
-    return {
-        "id": job.id,
-        "name": job.name,
-        "node_id": job.node_id,
-        "node_name": node.name if node else "N/A",
-        "node_type": node.node_type if node else "N/A",
-        "dest_path": job.dest_path,
-        "compress": job.compress,
-        "encrypt": job.encrypt,
-        "keep_last": job.keep_last,
-        "schedule": job.schedule,
-        "is_active": job.is_active,
-        "notify_mode": job.notify_mode,
-        "notify_subject": job.notify_subject,
-        "current_status": job.current_status,
-        "last_backup_time": job.last_backup_time,
-        "last_backup_file": job.last_backup_file,
-        "last_backup_size": job.last_backup_size,
-        "last_run": job.last_run,
-        "last_status": job.last_status,
-        "last_duration": job.last_duration,
-        "last_error": job.last_error,
-        "run_count": job.run_count,
-        "error_count": job.error_count
-    }
+    return _job_dict(job, node)
 
 
 @router.put("/jobs/{job_id}")
@@ -248,16 +241,92 @@ async def update_host_backup_job(
         raise HTTPException(status_code=404, detail="Job non trovato")
     _require_job_node(db, user, job)
     
-    # Aggiorna solo i campi forniti
-    update_data = job_data.model_dump(exclude_unset=True)
+    # Aggiorna solo i campi forniti. Pianificazione e oggetto si possono svuotare
+    # (tornare «a mano»); negli altri un vuoto vuol dire «lascia com'è», e la
+    # password vuota non cancella quella salvata.
+    update_data = {
+        k: v for k, v in job_data.model_dump(exclude_unset=True).items()
+        if v is not None or k in ("schedule", "notify_subject")
+    }
+    if not update_data.get("encrypt_password"):
+        update_data.pop("encrypt_password", None)
+    if update_data.get("encrypt", job.encrypt) and not (update_data.get("encrypt_password") or job.encrypt_password):
+        raise HTTPException(status_code=400, detail="Per cifrare serve una password")
+
+    # Meno copie o un'altra cartella: quello che si toglierebbe cambia, si richiede il sì.
+    if (
+        (update_data.get("keep_last") or 0) < (job.keep_last or 0) and "keep_last" in update_data
+        or (update_data.get("dest_path") or job.dest_path or "").rstrip("/") != (job.dest_path or "").rstrip("/")
+    ):
+        job.conservazione_confermata = False
     for key, value in update_data.items():
-        if value is not None:
-            setattr(job, key, value)
+        setattr(job, key, value)
     
     job.updated_at = datetime.utcnow()
     db.commit()
     
-    return {"success": True, "message": "Job aggiornato"}
+    return {
+        "success": True,
+        "message": "Job aggiornato",
+        "conservazione_confermata": bool(job.conservazione_confermata),
+    }
+
+
+async def _piano(job: HostBackupJob, node: Node) -> dict:
+    try:
+        return await host_backup_service.piano_conservazione(
+            **_collegamento(node), backup_path=job.dest_path,
+            keep_last=job.keep_last, node_name=node.name)
+    except ElencoNonLetto as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
+@router.get("/jobs/{job_id}/conservazione")
+async def anteprima_conservazione(
+    job_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Quanti archivi toglierebbe la conservazione del job. Non tocca niente."""
+    job = db.query(HostBackupJob).filter(HostBackupJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job non trovato")
+    node = _require_job_node(db, user, job)
+    piano = await _piano(job, node)
+    fermo = job_che_ferma_la_pulizia(db, job)
+    return {
+        "job_id": job.id,
+        "node_name": node.name,
+        "dest_path": job.dest_path,
+        "keep_last": job.keep_last,
+        "confermata": bool(job.conservazione_confermata),
+        "altro_job_in_attesa": fermo.name if fermo is not None and fermo.id != job.id else None,
+        "tenuti": len(piano["tenuti"]),
+        "da_togliere": [b["filename"] for b in piano["da_togliere"]],
+    }
+
+
+@router.post("/jobs/{job_id}/conservazione/conferma")
+async def conferma_conservazione(
+    job_id: int,
+    letto: ConfermaConservazione,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_operator),
+):
+    """Dà il via alla conservazione. Qui non si cancella niente: gli archivi
+    vecchi si tolgono alla prossima corsa riuscita, dopo che ce n'è uno nuovo."""
+    job = db.query(HostBackupJob).filter(HostBackupJob.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job non trovato")
+    node = _require_job_node(db, user, job)
+    piano = await _piano(job, node)
+    if letto.keep_last != job.keep_last or len(piano["da_togliere"]) > letto.da_togliere:
+        raise HTTPException(status_code=409, detail="Gli archivi da togliere sono cambiati: rileggi il numero e conferma di nuovo")
+    job.conservazione_confermata = True
+    db.commit()
+    logger.info("Conservazione confermata da %s: job %s, %s archivi da togliere",
+                user.username, job.name, len(piano["da_togliere"]))
+    return {"success": True, "da_togliere": len(piano["da_togliere"])}
 
 
 @router.delete("/jobs/{job_id}")
@@ -291,129 +360,10 @@ async def run_host_backup_job(
     
     node = _require_job_node(db, user, job)
     
-    # Rileva tipo host
-    host_type = await host_backup_service.detect_host_type(
-        hostname=node.hostname,
-        port=node.ssh_port,
-        username=node.ssh_user,
-        key_path=node.ssh_key_path
-    )
-    
-    # Log inizio
-    log = JobLog(
-        job_type="host_backup",
-        job_id=job.id,
-        node_name=node.name,
-        dataset=f"config-{host_type}",
-        status="running",
-        message=f"Avvio backup configurazione {host_type.upper()} su {node.name}",
-        triggered_by=user.id
-    )
-    db.add(log)
-    
-    job.current_status = "running"
-    job.run_count += 1
-    db.commit()
-    
-    start_time = datetime.utcnow()
-    
-    try:
-        # Esegui backup
-        result = await host_backup_service.create_host_backup(
-            hostname=node.hostname,
-            host_type=host_type,
-            port=node.ssh_port,
-            username=node.ssh_user,
-            key_path=node.ssh_key_path,
-            dest_path=job.dest_path,
-            compress=job.compress,
-            encrypt=job.encrypt,
-            encrypt_password=job.encrypt_password,
-            node_name=node.name
-        )
-        
-        end_time = datetime.utcnow()
-        duration = int((end_time - start_time).total_seconds())
-        
-        if result['success']:
-            # Applica retention
-            conservazione = await host_backup_service.apply_retention(
-                hostname=node.hostname,
-                port=node.ssh_port,
-                username=node.ssh_user,
-                key_path=node.ssh_key_path,
-                backup_path=job.dest_path,
-                keep_last=job.keep_last,
-                node_name=node.name
-            )
-            
-            job.current_status = "completed"
-            job.last_status = "success"
-            job.last_backup_time = end_time
-            job.last_backup_file = result.get('backup_file')
-            job.last_backup_size = result.get('size', 0)
-            job.last_run = end_time
-            job.last_duration = duration
-            job.last_error = None
-            
-            log.status = "success"
-            log.message = (
-                f"Backup {host_type.upper()} completato: {result['backup_name']} ({result['size_human']})"
-                + host_backup_service.frase_conservazione(conservazione)
-            )
-            log.completed_at = end_time
-            log.duration = duration
-
-            db.commit()
-
-            from services.host_backup_service import notify_host_backup_result
-            await notify_host_backup_result(
-                job, node, status="success", duration=duration,
-                backup_name=result.get('backup_name'), size_human=result.get('size_human'),
-            )
-
-            return {
-                "success": True,
-                "job_id": job.id,
-                "node_name": node.name,
-                "host_type": host_type,
-                **result
-            }
-        else:
-            job.current_status = "failed"
-            job.last_status = "failed"
-            job.last_run = end_time
-            job.last_duration = duration
-            job.last_error = result.get('error')
-            job.error_count += 1
-
-            log.status = "failed"
-            log.error = result.get('error')
-            log.message = f"Backup {host_type.upper()} fallito"
-            log.completed_at = end_time
-            log.duration = duration
-
-            db.commit()
-
-            from services.host_backup_service import notify_host_backup_result
-            await notify_host_backup_result(
-                job, node, status="failed", duration=duration, error=result.get('error'),
-            )
-
-            raise HTTPException(status_code=500, detail=result.get('error'))
-            
-    except Exception as e:
-        job.current_status = "failed"
-        job.last_status = "failed"
-        job.last_error = str(e)
-        job.error_count += 1
-        
-        log.status = "failed"
-        log.error = str(e)
-        log.completed_at = datetime.utcnow()
-        
-        db.commit()
-        raise HTTPException(status_code=500, detail=str(e))
+    result = await esegui_job(db, job, node, triggered_by=user.id)
+    if not result["success"]:
+        raise HTTPException(status_code=500, detail=result.get("error") or "Backup non riuscito")
+    return {"job_id": job.id, "node_name": node.name, **result}
 
 
 # ============== NODE OPERATIONS (manual/one-time) ==============
@@ -533,7 +483,10 @@ async def create_manual_backup(
         
         if result['success']:
             log.status = "success"
-            log.message = f"Backup {host_type.upper()} completato: {result['backup_name']} ({result['size_human']})"
+            log.message = (
+                f"Backup {host_type.upper()} completato: {result['backup_name']} ({result['size_human']})"
+                + host_backup_service.frase_posizione(result.get("solo_sul_nodo"), node.name)
+            )
             log.completed_at = end_time
             log.duration = duration
             db.commit()
@@ -547,6 +500,13 @@ async def create_manual_backup(
             db.commit()
             raise HTTPException(status_code=500, detail=result.get('error'))
             
+    except HTTPException as e:
+        if log.status == "running":
+            log.status = "failed"
+            log.error = str(e.detail)
+            log.completed_at = datetime.utcnow()
+            db.commit()
+        raise
     except Exception as e:
         log.status = "failed"
         log.error = str(e)
@@ -558,27 +518,41 @@ async def create_manual_backup(
 @router.get("/nodes/{node_id}/backups")
 async def list_node_backups(
     node_id: int,
-    backup_path: str = "/var/backups/proxmox-config",
+    backup_path: Optional[str] = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user)
 ):
-    """Elenca i backup esistenti su un nodo."""
+    """Elenca i backup esistenti su un nodo: nella cartella indicata, o in
+    quella predefinita e in quelle dei job del nodo."""
     node = _require_node(db, user, node_id)
-    
-    backups = await host_backup_service.list_host_backups(
-        hostname=node.hostname,
-        port=node.ssh_port,
-        username=node.ssh_user,
-        key_path=node.ssh_key_path,
-        backup_path=backup_path,
-        node_name=node.name
-    )
-    
+
+    if backup_path:
+        cartelle = [_cartella_backup(db, node, backup_path)]
+    else:
+        cartelle = list(dict.fromkeys([CARTELLA_PREDEFINITA] + [
+            j.dest_path.rstrip("/")
+            for j in db.query(HostBackupJob).filter(HostBackupJob.node_id == node.id).all() if j.dest_path
+        ]))
+
+    backups, errori = [], []
+    for cartella in cartelle:
+        try:
+            backups += await host_backup_service.list_host_backups(
+                **_collegamento(node), backup_path=cartella, node_name=node.name)
+        except ElencoNonLetto as e:
+            errori.append(str(e))
+        except HTTPException as e:
+            errori.append(f"{cartella}: {e.detail}")
+    if errori and len(errori) == len(cartelle):
+        raise HTTPException(status_code=502, detail='; '.join(errori))
+    backups.sort(key=lambda b: (b["quando"], b["filename"]), reverse=True)
+
     return {
         "node_id": node_id,
         "node_name": node.name,
-        "backup_path": backup_path,
+        "cartelle": cartelle,
         "backups": backups,
+        "errori": errori,
         "count": len(backups)
     }
 
@@ -588,7 +562,6 @@ def _cartella_backup(db: Session, node: Node, backup_path: str) -> str:
     backup: sotto /var/backups, o la destinazione di un job di quel nodo
     (11/12/2026: prima un «operator» sceglieva una cartella qualunque e
     scaricava dal nodo qualsiasi file leggibile da root)."""
-    from services import argomenti_sicuri
     backup_path = argomenti_sicuri.percorso_cartella(backup_path)
     if backup_path.startswith("/var/backups/"):
         return backup_path
@@ -608,7 +581,6 @@ def _safe_join(base: str, name: str) -> str:
     import posixpath
     if "/" in name or "\\" in name or name in ("", ".", ".."):
         raise HTTPException(status_code=400, detail="Nome file non valido")
-    from services import argomenti_sicuri
     argomenti_sicuri.nome_file_backup(name)
     full = posixpath.normpath(posixpath.join(base, name))
     if not full.startswith(posixpath.normpath(base) + "/"):

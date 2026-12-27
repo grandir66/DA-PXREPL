@@ -128,6 +128,10 @@ def update_schema():
             ):
                 _ensure_column(conn, table, "schedule_config", "JSON")
 
+            # Backup host (28/12/2026): conferma della conservazione e posizione della copia.
+            _ensure_column(conn, "host_backup_jobs", "conservazione_confermata", "BOOLEAN")
+            _ensure_column(conn, "host_backup_jobs", "last_solo_sul_nodo", "BOOLEAN")
+
             # current_status su sync_jobs (allineato a backup_jobs/recovery_jobs).
             _ensure_column(conn, "sync_jobs", "current_status", "VARCHAR(20)")
 
