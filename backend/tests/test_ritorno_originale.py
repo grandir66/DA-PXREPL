@@ -583,3 +583,87 @@ def test_rotta_prepara_rifiuta_se_il_piano_e_impossibile(client, operator_token,
                         headers={"Authorization": f"Bearer {operator_token}"})
     assert r.status_code == 409 and "accesa" in r.json()["detail"]
     ct.assert_not_called()
+
+
+# ───────────────────────── «Annulla ritorno» (28/12/2026) ─────────────────────────
+
+
+def _annulla(client, token, dst, conferma="ANNULLA"):
+    return client.post(_url(dst, "/annulla"), json={"confirm": conferma},
+                       headers={"Authorization": f"Bearer {token}"})
+
+
+def test_annulla_rimette_i_job_com_erano_senza_toccare_niente(client, operator_token, db, nodi, mondo, fabbrica):
+    a = _job(db, nodi, "scsi0", 0, source_config_snapshot=CONF_103, is_active=True)
+    b = _job(db, nodi, "scsi1", 1, source_config_snapshot=CONF_103, is_active=False)
+    _prepara(a, fabbrica)
+    _prepara(a, fabbrica)  # la seconda «Prepara» trova i job gia' spenti: non deve crederli spenti da prima
+    db.refresh(a); db.refresh(b)
+    assert (a.is_active, b.is_active) == (False, False)
+    mondo.vm[("px-04.dts", 9103)] = "stopped"
+    mondo.comandi.clear(); mondo.sync.clear()
+
+    assert _annulla(client, operator_token, nodi[1], "RITORNA").status_code == 400
+    r = _annulla(client, operator_token, nodi[1])
+    assert r.status_code == 200, r.text
+    db.refresh(a); db.refresh(b)
+    assert (a.is_active, b.is_active) == (True, False)
+    assert a.ritorno_stato == b.ritorno_stato == "annullato"
+    assert "dapx-vecchio-103-disk-0" in " ".join(r.json()["avvisi"])  # dove sta il disco di prima
+    assert mondo.sync == [] and all(c.startswith("qm status") for _, c in mondo.comandi), mondo.comandi
+    assert db.query(JobLog).filter(JobLog.job_type == "ritorno_annulla").one().status == "success"
+    # chiuso: non si annulla due volte
+    assert _annulla(client, operator_token, nodi[1]).status_code == 409
+
+
+@pytest.mark.parametrize("stato", ["running", "paused"])
+def test_annulla_con_la_replica_accesa_lascia_i_job_spenti(client, operator_token, db, nodi, mondo, fabbrica, stato):
+    j = _job(db, nodi, source_config_snapshot=CONF_103, is_active=True)
+    _prepara(j, fabbrica)
+    mondo.vm[("px-04.dts", 9103)] = stato
+    r = _annulla(client, operator_token, nodi[1])
+    assert r.status_code == 200, r.text
+    db.refresh(j)
+    assert j.ritorno_stato == "annullato" and j.is_active is False
+    assert "3CX-V20" in r.json()["avvisi"][0] and "restano spenti" in r.json()["avvisi"][0]
+
+
+def test_annulla_un_ritorno_non_riuscito_aperto_da_una_versione_vecchia(client, operator_token, db, nodi, mondo):
+    j = _job(db, nodi, is_active=False, ritorno_stato="fallito", ritorno_dettaglio='{"dischi": {}}')
+    mondo.vm[("px-04.dts", 9103)] = "stopped"
+    r = _annulla(client, operator_token, nodi[1])
+    assert r.status_code == 200, r.text
+    db.refresh(j)
+    assert j.is_active is False and "Non si sa" in r.json()["avvisi"][0]
+
+
+def test_annulla_rifiuta_se_un_passo_e_in_corso(client, operator_token, viewer_token, db, nodi, mondo):
+    from services import ritorno_originale as ro
+
+    j = _job(db, nodi, is_active=False, ritorno_stato="preparazione", ritorno_dettaglio="{}")
+    assert _annulla(client, viewer_token, nodi[1]).status_code == 403
+    chiave = ro._chiave([j])
+    ro._in_corso.add(chiave)
+    try:
+        assert _annulla(client, operator_token, nodi[1]).status_code == 409
+    finally:
+        ro._in_corso.discard(chiave)
+    # servizio riavviato a meta': la copia puo' essere viva sui nodi, o non si sa
+    for viva in (True, None):
+        with patch("services.ritorno_originale.syncoid_service.stato_replica", AsyncMock(return_value=viva)):
+            assert _annulla(client, operator_token, nodi[1]).status_code == 409
+    db.refresh(j)
+    assert j.ritorno_stato == "preparazione"
+    with patch("services.ritorno_originale.syncoid_service.stato_replica", AsyncMock(return_value=False)):
+        assert _annulla(client, operator_token, nodi[1]).status_code == 200
+    assert chiave not in ro._in_corso
+
+
+def test_dopo_un_annullo_prepara_riparte_da_capo(db, nodi, mondo, fabbrica):
+    j = _job(db, nodi, source_config_snapshot=CONF_103, is_active=True, ritorno_stato="annullato",
+             ritorno_dettaglio=json.dumps({"dischi": {"1": {"dataset": "x", "vecchio": "y"}}, "attivi_prima": {"1": False}}))
+    _prepara(j, fabbrica)
+    db.refresh(j)
+    dett = json.loads(j.ritorno_dettaglio)
+    assert j.ritorno_stato == "pronto" and len(mondo.cmd("zfs rename")) == 1
+    assert dett["attivi_prima"] == {str(j.id): True}

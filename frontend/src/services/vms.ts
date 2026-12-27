@@ -67,7 +67,7 @@ export interface ZFSSnapshot {
 }
 
 export interface RitornoStato {
-    stato: 'nessuno' | 'preparazione' | 'pronto' | 'scambio' | 'completato' | 'fallito';
+    stato: 'nessuno' | 'preparazione' | 'pronto' | 'scambio' | 'completato' | 'fallito' | 'annullato';
     in_corso: boolean;
     interrotto: boolean;
     dettaglio: {
@@ -114,6 +114,12 @@ export default {
 
     completaRitorno(node: number | string, vmid: number | string, attesa_avvio_s: number = 180) {
         return apiClient.post(`/vms/node/${node}/vm/${vmid}/ritorno/completa`, { confirm: 'RITORNA', attesa_avvio_s });
+    },
+
+    // Chiude un ritorno aperto o non riuscito: i job tornano com'erano, nessun disco toccato.
+    annullaRitorno(node: number | string, vmid: number | string) {
+        return apiClient.post<{ messaggio: string; avvisi: string[]; job_riaccesi: number[] }>(
+            `/vms/node/${node}/vm/${vmid}/ritorno/annulla`, { confirm: 'ANNULLA' });
     },
 
     // Lifecycle
