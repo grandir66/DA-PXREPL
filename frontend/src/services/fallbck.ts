@@ -41,6 +41,9 @@ export interface FallbckJob {
   host: string | null
   database: string[]
   modo: string | null
+  cartelle: string[]
+  escludi: string[]
+  in_ritardo?: boolean
 }
 
 export interface FallbckCorsa {
@@ -58,6 +61,7 @@ export interface FallbckCorsa {
   errore: string | null
   file?: { percorso: string; byte: number }[]
   ripristino?: string[]
+  ripristino_prova?: string[]
   insiemi?: { tipo: string; database: string; motivo: string | null }[]
 }
 
@@ -78,6 +82,15 @@ export interface FallbckNuovoJob {
   escludi?: string[]
 }
 
+export interface FallbckModificaJob {
+  nome?: string
+  orario?: string
+  acceso?: boolean
+  database?: string[]
+  cartelle?: string[]
+  escludi?: string[]
+}
+
 const fallbck = {
   stato: () => apiClient.get<FallbckStato>('/fallbck/stato').then(r => r.data),
   impostazioni: (d: { accesa?: boolean; url?: string; url_agenti?: string; chiave?: string; togli_chiave?: boolean }) =>
@@ -89,6 +102,7 @@ const fallbck = {
   corsa: (id: string) => apiClient.get<FallbckCorsa>(`/fallbck/corse/${id}`).then(r => r.data),
   esegui: (id: string) => apiClient.post(`/fallbck/job/${id}/esegui`).then(r => r.data),
   creaJob: (d: FallbckNuovoJob) => apiClient.post<FallbckJob>('/fallbck/job', d).then(r => r.data),
+  modificaJob: (id: string, d: FallbckModificaJob) => apiClient.put<FallbckJob>(`/fallbck/job/${id}`, d).then(r => r.data),
   eliminaJob: (id: string) => apiClient.delete(`/fallbck/job/${id}`).then(r => r.data),
   gettone: (nome: string) =>
     apiClient.post<{ gettone: string; scade: string | null }>('/fallbck/gettoni', { nome }).then(r => r.data),

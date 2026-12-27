@@ -2520,7 +2520,17 @@
     "motivo": "Why",
     "file": "Files",
     "dimensione": "Size",
-    "comeRipristinare": "How to restore"
+    "comeRipristinare": "How to restore",
+    "sospeso": "Suspended",
+    "inRitardo": "Overdue",
+    "sospendi": "Suspend",
+    "riprendi": "Resume",
+    "modifica": "Edit",
+    "modificaJob": "Edit job",
+    "modificaNota": "Agent, destination and engine cannot be changed: create a new job for those.",
+    "jobModificato": "Job updated",
+    "ripristinoProva": "Test restore into a new database (the real one is left alone)",
+    "ripristinoAttenzione": "Warning: these commands write to the original database or machine and may replace current data."
   },
   "pannelloPve": {
     "titolo": "Proxmox UI panel",

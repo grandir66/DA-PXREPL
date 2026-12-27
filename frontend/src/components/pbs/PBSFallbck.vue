@@ -61,7 +61,11 @@
           <thead><tr><th>{{ t('fallbck.job') }}</th><th>{{ t('fallbck.cosa') }}</th><th>{{ t('fallbck.agente') }}</th><th>{{ t('fallbck.orario') }}</th><th>{{ t('fallbck.ultimaCorsa') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="j in job" :key="j.id">
-              <td><strong>{{ j.nome }}</strong></td>
+              <td>
+                <strong>{{ j.nome }}</strong>
+                <StatusPill v-if="!j.acceso" class="fb-pill" :label="t('fallbck.sospeso')" tone="neutral" icon="power" :dot="false" />
+                <StatusPill v-else-if="j.in_ritardo" class="fb-pill" :label="t('fallbck.inRitardo')" tone="danger" icon="alert-triangle" :dot="false" />
+              </td>
               <td>{{ descriviJob(j) }}</td>
               <td>{{ nomeAgente(j.agente_id) }}</td>
               <td>{{ j.orario || t('fallbck.soloAMano') }}</td>
@@ -74,6 +78,8 @@
               </td>
               <td class="fb-azioni">
                 <button v-if="auth.isOperator" class="btn btn-secondary btn-sm" :disabled="occupato === j.id" @click="esegui(j)"><Icon name="play" :size="14" /> {{ t('fallbck.eseguiOra') }}</button>
+                <button v-if="auth.isAdmin" class="btn btn-secondary btn-sm" :disabled="occupato === j.id" @click="sospendi(j)"><Icon name="power" :size="14" /> {{ j.acceso ? t('fallbck.sospendi') : t('fallbck.riprendi') }}</button>
+                <button v-if="auth.isAdmin" class="btn btn-secondary btn-sm" @click="apriModifica(j)">{{ t('fallbck.modifica') }}</button>
                 <button v-if="auth.isAdmin" class="btn btn-secondary btn-sm" @click="elimina(j)"><Icon name="trash" :size="14" /></button>
               </td>
             </tr>
@@ -188,6 +194,22 @@
       </template>
     </ModalDialog>
 
+    <!-- Modifica di un job -->
+    <ModalDialog v-model:visible="modVisibile" :title="t('fallbck.modificaJob')" width="620px">
+      <div class="form-group"><label>{{ t('fallbck.nomeJob') }}</label><input v-model="mj.nome" class="form-input" /></div>
+      <div v-if="mj.tipo === 'database'" class="form-group"><label>{{ t('fallbck.database') }}</label><input v-model="mj.database" class="form-input" :placeholder="t('fallbck.databaseTutti')" /></div>
+      <template v-if="mj.tipo === 'docker'">
+        <div class="form-group"><label>{{ t('fallbck.cartelle') }}</label><input v-model="mj.cartelle" class="form-input" /></div>
+        <div class="form-group"><label>{{ t('fallbck.escludi') }}</label><input v-model="mj.escludi" class="form-input" /></div>
+      </template>
+      <div class="form-group"><label>{{ t('fallbck.orarioCron') }}</label><input v-model="mj.orario" class="form-input" /><small class="fb-muted">{{ t('fallbck.orarioNota') }}</small></div>
+      <p class="fb-muted">{{ t('fallbck.modificaNota') }}</p>
+      <template #footer>
+        <button class="btn btn-secondary" @click="modVisibile = false">{{ t('comune.annulla') }}</button>
+        <button class="btn btn-primary" :disabled="!mj.nome || !!occupato" @click="salvaModifica">{{ t('comune.salva') }}</button>
+      </template>
+    </ModalDialog>
+
     <!-- Dettaglio di una corsa -->
     <ModalDialog v-model:visible="corsaVisibile" :title="t('fallbck.dettaglio')" width="820px">
       <template v-if="corsaScelta">
@@ -203,7 +225,12 @@
           <tbody><tr v-for="f in corsaScelta.file" :key="f.percorso"><td class="fb-mono">{{ f.percorso }}</td><td>{{ mb(f.byte) }}</td></tr></tbody>
         </table>
         <template v-if="corsaScelta.ripristino?.length">
+          <template v-if="corsaScelta.ripristino_prova?.length">
+            <label class="fb-sopra">{{ t('fallbck.ripristinoProva') }}</label>
+            <pre class="fb-comando">{{ corsaScelta.ripristino_prova.join('\n') }}</pre>
+          </template>
           <label class="fb-sopra">{{ t('fallbck.comeRipristinare') }}</label>
+          <p class="fb-errore"><Icon name="alert-triangle" :size="14" /> {{ t('fallbck.ripristinoAttenzione') }}</p>
           <pre class="fb-comando">{{ corsaScelta.ripristino.join('\n') }}</pre>
         </template>
       </template>
@@ -243,6 +270,8 @@ const nomeAgenteNuovo = ref('')
 const gettone = ref<{ gettone: string; scade: string | null } | null>(null)
 const jobVisibile = ref(false)
 const nj = reactive({ genere: 'mssql', nome: '', agente_id: '', target_id: '', host: 'localhost', profilo: '', database: '', cartelle: '', escludi: '', orario: '' })
+const modVisibile = ref(false)
+const mj = reactive({ id: '', tipo: '', nome: '', database: '', cartelle: '', escludi: '', orario: '' })
 const corsaVisibile = ref(false)
 const corsaScelta = ref<FallbckCorsa | null>(null)
 
@@ -337,6 +366,28 @@ async function esegui(j: FallbckJob) {
   try { await fb.esegui(j.id); toast.success(t('fallbck.avviato', { n: j.nome })); await carica() } catch (e) { toast.error(errorMessage(e)) } finally { occupato.value = '' }
 }
 
+function apriModifica(j: FallbckJob) {
+  Object.assign(mj, { id: j.id, tipo: j.tipo, nome: j.nome, database: j.database.join(', '), cartelle: j.cartelle.join(', '), escludi: j.escludi.join(', '), orario: j.orario })
+  modVisibile.value = true
+}
+async function salvaModifica() {
+  occupato.value = mj.id
+  try {
+    await fb.modificaJob(mj.id, {
+      nome: mj.nome, orario: mj.orario,
+      ...(mj.tipo === 'database' ? { database: lista(mj.database) } : {}),
+      ...(mj.tipo === 'docker' ? { cartelle: lista(mj.cartelle), escludi: lista(mj.escludi) } : {}),
+    })
+    modVisibile.value = false
+    toast.success(t('fallbck.jobModificato'))
+    await carica()
+  } catch (e) { toast.error(errorMessage(e)) } finally { occupato.value = '' }
+}
+async function sospendi(j: FallbckJob) {
+  occupato.value = j.id
+  try { await fb.modificaJob(j.id, { acceso: !j.acceso }); await carica() } catch (e) { toast.error(errorMessage(e)) } finally { occupato.value = '' }
+}
+
 async function elimina(j: FallbckJob) {
   if (!(await confirmDangerous(t('fallbck.eliminaTitolo'), t('fallbck.eliminaTesto', { n: j.nome })))) return
   try { await fb.eliminaJob(j.id); await carica() } catch (e) { toast.error(errorMessage(e)) }
@@ -363,5 +414,6 @@ onMounted(carica)
 .fb-azioni { white-space: nowrap; text-align: right; }
 .fb-azioni .btn + .btn { margin-left: var(--space-2); }
 .fb-comando { font-family: var(--font-mono, monospace); font-size: var(--font-size-sm); background: var(--color-bg-subtle, #f4f4f4); padding: var(--space-2); white-space: pre-wrap; word-break: break-all; }
+.fb-pill { margin-left: var(--space-2); }
 .fb-sopra { margin-top: var(--space-3); display: block; }
 </style>

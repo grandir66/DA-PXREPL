@@ -2520,7 +2520,17 @@
     "motivo": "Perché",
     "file": "File",
     "dimensione": "Dimensione",
-    "comeRipristinare": "Come ripristinare"
+    "comeRipristinare": "Come ripristinare",
+    "sospeso": "Sospeso",
+    "inRitardo": "In ritardo",
+    "sospendi": "Sospendi",
+    "riprendi": "Riprendi",
+    "modifica": "Modifica",
+    "modificaJob": "Modifica job",
+    "modificaNota": "Agente, destinazione e motore non si cambiano: per quelli si crea un job nuovo.",
+    "jobModificato": "Job modificato",
+    "ripristinoProva": "Prova di ripristino in un database nuovo (non tocca quello vero)",
+    "ripristinoAttenzione": "Attenzione: questi comandi scrivono sul database o sulla macchina di origine e possono sostituire i dati attuali."
   },
   "pannelloPve": {
     "titolo": "Pannello nella UI di Proxmox",
