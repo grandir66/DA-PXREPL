@@ -18,11 +18,15 @@ Freni: scrive solo su una VM ferma, col tag `dapx-replica-pbs` e `job=<id>` nell
 durante la scrittura la VM è bloccata (`lock: backup`), così non si avvia a metà; su ZFS prende uno
 snapshot del volume prima di scrivere e, se il giro fallisce, ci torna. Su storage non ZFS un giro
 fallito lascia la VM bloccata: si sblocca da sola al primo giro riuscito.
+Prima di scrivere l'elenco dei blocchi va in `<indice>.pendenti`: se il giro muore a metà, quello
+dopo li riscrive tutti, anche quelli che nel frattempo sono tornati uguali alla base. Un solo giro
+per volta scrive (`flock` su `blocco`).
 L'ultima riga dell'output è sempre `RISULTATO {json}`.
 """
 from __future__ import annotations
 
 import base64
+import fcntl
 import hashlib
 import http.client
 import json
@@ -264,6 +268,51 @@ def dimensione(percorso: str) -> int:
         os.close(fd)
 
 
+# ---------------------------------------------------------------- giri interrotti
+
+def _pendenti(sd: str, nome: str) -> str:
+    return os.path.join(sd, nome + ".pendenti")
+
+
+def leggi_pendenti(sd: str, nome: str) -> list[int] | None:
+    """Blocchi che un giro mai concluso può aver scritto, o None se non ce n'è uno."""
+    try:
+        with open(_pendenti(sd, nome)) as f:
+            return [int(i) for i in json.load(f)]
+    except FileNotFoundError:
+        return None
+    except (ValueError, TypeError):
+        raise Errore(f"l'elenco dei blocchi in sospeso di {nome} non si legge: serve rifare il primo giro") from None
+
+
+def scrivi_pendenti(sd: str, nome: str, blocchi: list[int]) -> None:
+    tmp = _pendenti(sd, nome) + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(blocchi, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, _pendenti(sd, nome))
+
+
+def togli_pendenti(sd: str, nomi: list[str]) -> None:
+    for nome in nomi:
+        try:
+            os.unlink(_pendenti(sd, nome))
+        except FileNotFoundError:
+            pass
+
+
+def prendi_blocco(sd: str):
+    """Un giro per volta: se DA-PXREPL si riavvia, quello di prima può essere ancora vivo sul nodo."""
+    f = open(os.path.join(sd, "blocco"), "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        raise Errore("un giro precedente sta ancora scrivendo su questa replica: riprovare quando finisce") from None
+    return f
+
+
 # ---------------------------------------------------------------- comandi
 
 def comando_indici(spec: dict) -> dict:
@@ -280,12 +329,21 @@ def comando_indici(spec: dict) -> dict:
         with open(os.path.join(spec["stato_dir"], n), "wb") as f:
             f.write(dati)
         dischi.append(n)
+    togli_pendenti(spec["stato_dir"], [x[:-len(".pendenti")] for x in os.listdir(spec["stato_dir"])
+                                       if x.endswith(".pendenti")])
     with open(os.path.join(spec["stato_dir"], "snapshot"), "w") as f:
         f.write(spec["snapshot"])
     return {"ok": True, "dischi": dischi}
 
 
 def comando_giro(spec: dict) -> dict:
+    if not spec.get("applica"):
+        return _giro(spec)
+    with prendi_blocco(spec["stato_dir"]):
+        return _giro(spec)
+
+
+def _giro(spec: dict) -> dict:
     vmid, job_id, applica = int(spec["vmid"]), int(spec["job_id"]), bool(spec.get("applica"))
     sd = spec["stato_dir"]
     pbs = PBS(leggi_storage(spec["storage"]))
@@ -294,7 +352,7 @@ def comando_giro(spec: dict) -> dict:
     cfg = controlla_replica(vmid, job_id)
 
     # 1. indici nuovi e piano di scrittura, senza toccare niente
-    piano = []
+    piano, ereditati = [], False
     for nome in sorted(n for n in pbs.file_snapshot(tipo, vid, t) if n.endswith(".img.fidx")):
         base = os.path.join(sd, nome)
         if not os.path.exists(base):
@@ -304,8 +362,11 @@ def comando_giro(spec: dict) -> dict:
         chiave = nome[len("drive-"):-len(".img.fidx")]
         volid = volume_del_disco(cfg, chiave)
         percorso = percorso_volume(volid)
+        sospesi = leggi_pendenti(sd, nome)
+        ereditati = ereditati or sospesi is not None
+        blocchi = sorted(set(blocchi_cambiati(vecchio, nuovo)) | {i for i in sospesi or [] if i < nuovo.n})
         piano.append({"nome": nome, "chiave": chiave, "volid": volid, "percorso": percorso,
-                      "nuovo": nuovo, "dati": dati, "blocchi": blocchi_cambiati(vecchio, nuovo)})
+                      "nuovo": nuovo, "dati": dati, "blocchi": blocchi})
 
     riepilogo = [{"disco": p["chiave"], "blocchi": len(p["blocchi"]), "totale": p["nuovo"].n,
                   "byte": sum(min(p["nuovo"].chunk, p["nuovo"].size - i * p["nuovo"].chunk) for i in p["blocchi"]),
@@ -314,7 +375,22 @@ def comando_giro(spec: dict) -> dict:
         return {"ok": True, "a_vuoto": True, "dischi": riepilogo}
 
     # 2. scrittura: VM bloccata, snapshot ZFS, map dello snapshot, blocchi, verifica
-    esegui(["qm", "set", str(vmid), "--lock", "backup"])
+    lock = cfg.get("lock")
+    if lock and lock != "backup":
+        raise Errore(f"la VM {vmid} ha un'altra operazione in corso (lock: {lock}): non scrivo")
+    if lock and not ereditati:
+        raise Errore(f"la replica {vmid} è bloccata (lock: backup) e non si sa da chi: se non c'è un backup in "
+                     f"corso su quella VM, serve rifare il primo giro")
+    nomi = [p["nome"] for p in piano]
+    for p in piano:
+        scrivi_pendenti(sd, p["nome"], p["blocchi"])
+    if not lock:
+        try:
+            esegui(["qm", "set", str(vmid), "--lock", "backup"])
+        except Exception:
+            if not ereditati:
+                togli_pendenti(sd, nomi)
+            raise
     zfs_presi, scritto_non_zfs, inizio = [], False, time.monotonic()
     try:
         for p in piano:
@@ -341,7 +417,9 @@ def comando_giro(spec: dict) -> dict:
             if r.returncode == 0:
                 tornati.append(ds)
                 subprocess.run(["zfs", "destroy", f"{ds}@{SNAP_ZFS}"], capture_output=True, timeout=120)
-        if not scritto_non_zfs and len(tornati) == len(zfs_presi):
+        # con blocchi ereditati da un giro morto lo snapshot è già a metà: tornarci non basta
+        if not scritto_non_zfs and not ereditati and len(tornati) == len(zfs_presi):
+            togli_pendenti(sd, nomi)
             subprocess.run(["qm", "unlock", str(vmid)], capture_output=True, timeout=60)
             raise
         raise Errore("giro interrotto a metà: la replica resta bloccata finché un giro non riesce") from None
@@ -356,6 +434,7 @@ def comando_giro(spec: dict) -> dict:
     for ds in zfs_presi:
         subprocess.run(["zfs", "destroy", f"{ds}@{SNAP_ZFS}"], capture_output=True, timeout=120)
     esegui(["qm", "unlock", str(vmid)])
+    togli_pendenti(sd, nomi)
     return {"ok": True, "dischi": riepilogo, "secondi": round(time.monotonic() - inizio, 1)}
 
 

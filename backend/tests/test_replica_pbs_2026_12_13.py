@@ -231,3 +231,162 @@ def test_backup_senza_vm_non_e_riuscito_e_il_job_segue_la_vm():
     assert nodo is None and "non è più nel cluster" in err
     nodo, err = rp.nodo_della_vm({334: "ALTRO"}, 334, "DA-PX-03", censiti)
     assert nodo is None and "non è censito" in err
+
+
+# ------------------------------------------------------------------ 28/12/2026
+
+def _nodo_finto(monkeypatch, tmp_path, vecchio, nuovo, disco, lock=None):
+    """Applicatore coi suoi file veri; di finto ci sono solo PBS, `qm` e il `map`."""
+    stato = {"lock": lock, "map_rotto_dopo": None}
+    nome = "drive-scsi0.img.fidx"
+    if not (tmp_path / nome).exists():
+        (tmp_path / nome).write_bytes(_indice(vecchio))
+    (tmp_path / "disco").write_bytes(disco)
+
+    class PBSFinto:
+        def __init__(self, st): pass
+        def file_snapshot(self, *a): return [nome]
+        def scarica(self, *a): return _indice(nuovo)
+
+    def esegui(cmd, **k):
+        if cmd[:2] == ["qm", "set"]:
+            assert not stato["lock"], "Proxmox rifiuta qm set su una VM bloccata"
+            stato["lock"] = "backup"
+        elif cmd[:2] == ["qm", "unlock"]:
+            stato["lock"] = None
+        return ""
+
+    def scrivi(pbs, snap, p, sd):
+        with open(p["percorso"], "r+b") as f:
+            for n, i in enumerate(p["blocchi"]):
+                if stato["map_rotto_dopo"] is not None and n >= stato["map_rotto_dopo"]:
+                    raise ap.Errore("rete caduta")
+                f.seek(i * CHUNK)
+                f.write(nuovo[i * CHUNK:(i + 1) * CHUNK])
+
+    monkeypatch.setattr(ap, "PBS", PBSFinto)
+    monkeypatch.setattr(ap, "leggi_storage", lambda s: {})
+    monkeypatch.setattr(ap, "controlla_replica",
+                        lambda v, j: {"scsi0": "loc:disco", **({"lock": stato["lock"]} if stato["lock"] else {})})
+    monkeypatch.setattr(ap, "percorso_volume", lambda v: str(tmp_path / "disco"))
+    monkeypatch.setattr(ap, "esegui", esegui)
+    monkeypatch.setattr(ap, "scrivi_blocchi", scrivi)
+    spec = {"storage": "x", "snapshot": "vm/1/2026-12-28T10:00:00Z", "vmid": 9001, "job_id": 1,
+            "stato_dir": str(tmp_path), "applica": True}
+    return stato, spec
+
+
+def test_giro_interrotto_il_successivo_riscrive_anche_i_blocchi_tornati_uguali(tmp_path, monkeypatch):
+    """Base S0; il giro S1 scrive il blocco 1 e muore; in S2 il blocco 1 è tornato come in S0. Dal solo
+    confronto S0-S2 non risulta cambiato e la replica resterebbe col blocco di S1, data per buona."""
+    s0 = os.urandom(CHUNK * 4)
+    s1 = bytearray(s0)
+    s1[CHUNK + 1] ^= 0xFF
+    s1[CHUNK * 3 + 1] ^= 0xFF
+    stato, spec = _nodo_finto(monkeypatch, tmp_path, s0, bytes(s1), s0)
+    stato["map_rotto_dopo"] = 1
+    with pytest.raises(ap.Errore, match="bloccata"):
+        ap.comando_giro(spec)
+    assert stato["lock"] == "backup"
+    a_meta = (tmp_path / "disco").read_bytes()
+    assert a_meta != s0
+
+    s2 = bytearray(s0)
+    s2[5] ^= 0xFF
+    stato, spec = _nodo_finto(monkeypatch, tmp_path, s0, bytes(s2), a_meta, lock="backup")
+    assert ap.comando_giro(spec)["ok"]
+    assert (tmp_path / "disco").read_bytes() == bytes(s2)
+    assert stato["lock"] is None and not list(tmp_path.glob("*.pendenti"))
+
+
+def test_giro_rifiutato_se_bloccata_da_altri_o_se_un_giro_scrive_ancora(tmp_path, monkeypatch):
+    s0 = os.urandom(CHUNK * 2)
+    s1 = os.urandom(CHUNK * 2)
+    for lock, frase in (("backup", "rifare il primo giro"), ("migrate", "altra operazione")):
+        _, spec = _nodo_finto(monkeypatch, tmp_path, s0, s1, s0, lock=lock)
+        with pytest.raises(ap.Errore, match=frase):
+            ap.comando_giro(spec)
+    _, spec = _nodo_finto(monkeypatch, tmp_path, s0, s1, s0)
+    with ap.prendi_blocco(str(tmp_path)):
+        with pytest.raises(ap.Errore, match="sta ancora scrivendo"):
+            ap.comando_giro(spec)
+    assert (tmp_path / "disco").read_bytes() == s0
+
+
+@pytest.mark.parametrize("stato_vm, tolta", [("status: running", False), ("", False), ("status: stopped", True)])
+def test_rifare_il_primo_giro_non_cancella_una_replica_accesa(monkeypatch, stato_vm, tolta):
+    import asyncio
+    from types import SimpleNamespace as NS
+
+    comandi = []
+    job = NS(id=1, vm_id=334, vm_name="DA-X", dest_vm_id=20334, dest_vm_name="DA-X-replica", dest_storage="zfs")
+
+    async def ssh(nodo, cmd, timeout=600):
+        comandi.append(cmd)
+        if "qm destroy" in cmd:
+            raise rp.ErroreGiro("fin qui")
+        if cmd.startswith("qm config"):
+            return NS(success=True, stdout=f"tags: {rp.TAG}\ndescription: {rp.descrizione(job)}\n", stderr="")
+        if cmd.startswith("qm status"):
+            return NS(success=bool(stato_vm), stdout=stato_vm, stderr="")
+        return NS(success=True, stdout="", stderr="")
+
+    monkeypatch.setattr(rp, "_ssh", ssh)
+    with pytest.raises(rp.ErroreGiro, match="fin qui" if tolta else "20334 DA-X-replica.*non risulta spenta"):
+        asyncio.run(rp.fase_primo_giro(job, NS(name="dst"), "st", "vm/334/x"))
+    assert any("qm destroy" in c for c in comandi) is tolta
+    assert not any("qm stop" in c for c in comandi)
+
+
+def test_copie_da_tenere():
+    assert rp.copie_da_tenere([]) == 3
+    assert rp.copie_da_tenere([None]) == 3
+    assert rp.copie_da_tenere([1]) == 1
+    assert rp.copie_da_tenere([1, 7, None]) == 7
+
+
+def _gruppo(db, nome="DR", n=2):
+    from database import Node, ReplicaPBSJob
+    nodo = Node(name=f"n-{nome}", hostname="192.0.2.9", node_type="pve")
+    db.add(nodo)
+    db.commit()
+    jobs = [ReplicaPBSJob(name=f"{nome} · vm{i}", gruppo=nome, source_node_id=nodo.id, vm_id=100 + i,
+                          pbs_node_id=nodo.id, dest_node_id=nodo.id, dest_vm_id=9100 + i, dest_storage="zfs",
+                          schedule=f"{i} 2 * * *", notify_mode="daily") for i in range(n)]
+    db.add_all(jobs)
+    db.commit()
+    return jobs
+
+
+def test_prenota_giro_una_volta_sola(db):
+    j = _gruppo(db, "PR", 1)[0]
+    assert rp.prenota_giro(db, j.id) is True
+    assert rp.prenota_giro(db, j.id) is False
+    assert rp.prenota_giro(db, 999999) is False
+
+
+def test_modifica_gruppo(client, db, admin_token):
+    h = {"Authorization": f"Bearer {admin_token}"}
+    jobs = _gruppo(db)
+    altro = _gruppo(db, "ALTRO", 1)[0]
+    ids = [j.id for j in jobs]
+
+    def manda(campi, i=ids):
+        return client.put("/api/replica-pbs/gruppo", json={"ids": i, "campi": campi}, headers=h)
+
+    r = manda({"notify_mode": "failure", "tieni": 7, "gruppo": "DR nuovo"})
+    assert r.status_code == 200, r.text
+    assert [(j["name"], j["gruppo"], j["tieni"], j["notify_mode"]) for j in r.json()] == [
+        ("DR nuovo · vm0", "DR nuovo", 7, "failure"), ("DR nuovo · vm1", "DR nuovo", 7, "failure")]
+    assert [j["schedule"] for j in r.json()] == ["0 2 * * *", "1 2 * * *"]  # non toccato: resta diverso
+    r = manda({"schedule_config": {"kind": "daily", "time": "04:30"}, "is_active": False})
+    assert {j["schedule"] for j in r.json()} == {"30 4 * * *"} and not any(j["is_active"] for j in r.json())
+    # mai destinazione, storage o id; mai gruppi mescolati, nomi già presi, zero copie, job spariti
+    for campi in ({"dest_storage": "x"}, {"dest_vm_id": 1}, {"source_node_id": 1}, {"tieni": 0}, {"notify_mode": "boh"}):
+        assert manda(campi).status_code == 422, campi
+    assert manda({"tieni": 2}, ids + [altro.id]).status_code == 400
+    assert manda({"gruppo": "ALTRO"}).status_code == 400
+    assert manda({}).status_code == 400
+    assert manda({"tieni": 2}, ids + [999999]).status_code == 409
+    assert client.put("/api/replica-pbs/gruppo", json={"ids": ids, "campi": {"tieni": 2}}).status_code in (401, 403)
+    assert {j["tieni"] for j in client.get("/api/replica-pbs", headers=h).json() if j["id"] in ids} == {7}

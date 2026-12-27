@@ -248,5 +248,10 @@
   "Utente Proxmox mancante o non valido": "Proxmox user missing or invalid",
   "vmid non valido": "Invalid vmid",
   "Si possono aggiungere dischi solo alle repliche ZFS": "Disks can only be added to ZFS replications",
-  "Dischi della VM non letti dal nodo sorgente": "VM disks could not be read from the source node"
+  "Dischi della VM non letti dal nodo sorgente": "VM disks could not be read from the source node",
+  "Il gruppo è cambiato nel frattempo: ricarica l'elenco e riprova": "The group has changed in the meantime: reload the list and try again",
+  "Le repliche scelte non sono dello stesso gruppo": "The selected replicas do not belong to the same group",
+  "Il nome del gruppo non può essere vuoto": "The group name cannot be empty",
+  "C'è già un gruppo con questo nome": "A group with this name already exists",
+  "Nessun campo da cambiare": "Nothing to change"
 }

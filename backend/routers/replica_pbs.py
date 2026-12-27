@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
@@ -59,6 +59,7 @@ class Comune(BaseModel):
     schedule_config: Optional[Dict[str, Any]] = None
     notify_mode: str = "daily"
     is_active: bool = True
+    tieni: int = Field(rp.TIENI, ge=1, le=60)
 
     @field_validator("dest_storage", "pbs_datastore", "pbs_lettura_datastore", "pbs_lettura_remote_store")
     @classmethod
@@ -92,6 +93,26 @@ class ModificaReplica(BaseModel):
     schedule_config: Optional[Dict[str, Any]] = None
     notify_mode: Optional[str] = None
     is_active: Optional[bool] = None
+    tieni: Optional[int] = Field(None, ge=1, le=60)
+
+
+class CampiGruppo(BaseModel):
+    """Solo ciò che ha senso uguale per tutti. Origine, destinazione, storage, id e reti restano
+    del singolo job: un campo sconosciuto qui è un errore, non si ignora."""
+    model_config = {"extra": "forbid"}
+
+    gruppo: Optional[str] = Field(None, min_length=1, max_length=120)
+    schedule: Optional[str] = None
+    schedule_config: Optional[Dict[str, Any]] = None
+    notify_mode: Optional[Literal["daily", "always", "failure", "never"]] = None
+    backup_mode: Optional[Literal["snapshot", "suspend", "stop"]] = None
+    is_active: Optional[bool] = None
+    tieni: Optional[int] = Field(None, ge=1, le=60)
+
+
+class ModificaGruppo(BaseModel):
+    ids: List[int] = Field(..., min_length=1, max_length=200)
+    campi: CampiGruppo
 
 
 def _nodo(db: Session, node_id: Optional[int], cosa: str, pbs: bool = False) -> Node:
@@ -117,7 +138,7 @@ def _vista(j: ReplicaPBSJob, nomi: Dict[int, str]) -> Dict[str, Any]:
         "dischi_storage": j.dischi_storage or {}, "reti": j.reti or {},
         "rete_staccata": j.rete_staccata, "togli_cicustom": j.togli_cicustom, "togli_hookscript": j.togli_hookscript,
         "backup_mode": j.backup_mode, "schedule": j.schedule, "schedule_config": j.schedule_config,
-        "notify_mode": j.notify_mode, "is_active": j.is_active,
+        "notify_mode": j.notify_mode, "is_active": j.is_active, "tieni": j.tieni or rp.TIENI,
         "current_status": j.current_status, "fase": j.fase,
         "primo_giro_fatto": j.primo_giro_fatto, "replica_coerente": j.replica_coerente,
         "ultimo_snapshot": j.ultimo_snapshot,
@@ -184,6 +205,7 @@ async def crea(body: CreaReplica, request: Request, user: User = Depends(require
             rete_staccata=body.rete_staccata, togli_cicustom=body.togli_cicustom,
             togli_hookscript=body.togli_hookscript, backup_mode=body.backup_mode,
             schedule=cron, schedule_config=cfg, notify_mode=body.notify_mode, is_active=body.is_active,
+            tieni=body.tieni,
             created_by=user.id,
         )
         db.add(j)
@@ -235,6 +257,54 @@ async def remoti(pbs_node_id: int, user: User = Depends(get_current_user), db: S
 @router.get("/{job_id}")
 async def dettaglio(job_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return _vista(_job(db, job_id), _nomi(db))
+
+
+@router.put("/gruppo")
+async def modifica_gruppo(body: ModificaGruppo, request: Request,
+                          user: User = Depends(require_operator), db: Session = Depends(get_db)):
+    """Cambia insieme i job di un gruppo (Riccardo, 14/12). Tocca solo i campi mandati; o tutti i job
+    o nessuno. Vale anche con un giro in corso: sono campi che contano dal giro dopo."""
+    ids = sorted(set(body.ids))
+    jobs = db.query(ReplicaPBSJob).filter(ReplicaPBSJob.id.in_(ids)).order_by(ReplicaPBSJob.id).all()
+    if len(jobs) != len(ids):
+        raise HTTPException(status_code=409, detail="Il gruppo è cambiato nel frattempo: ricarica l'elenco e riprova")
+    gruppi = {j.gruppo for j in jobs}
+    if len(gruppi) != 1 or None in gruppi:
+        raise HTTPException(status_code=400, detail="Le repliche scelte non sono dello stesso gruppo")
+    vecchio = gruppi.pop()
+    dati = body.campi.model_dump(exclude_unset=True)
+    for k in ("gruppo", "notify_mode", "backup_mode", "is_active", "tieni"):
+        if k in dati and dati[k] is None:
+            del dati[k]
+    orario = "schedule" in dati or "schedule_config" in dati
+    if orario:
+        dati["schedule"], dati["schedule_config"] = resolve_schedule_pair(dati.get("schedule"), dati.get("schedule_config"))
+    if "gruppo" in dati:
+        nuovo = dati["gruppo"].strip()
+        if not nuovo:
+            raise HTTPException(status_code=400, detail="Il nome del gruppo non può essere vuoto")
+        if nuovo != vecchio and db.query(ReplicaPBSJob.id).filter(ReplicaPBSJob.gruppo == nuovo).first():
+            raise HTTPException(status_code=400, detail="C'è già un gruppo con questo nome")
+        dati["gruppo"] = nuovo
+        for j in jobs:  # il nome del job comincia col nome del gruppo: si aggiorna solo quel pezzo
+            if j.name == vecchio:
+                j.name = nuovo
+            elif j.name.startswith(f"{vecchio} · "):
+                j.name = f"{nuovo}{j.name[len(vecchio):]}"[:200]
+    if not dati:
+        raise HTTPException(status_code=400, detail="Nessun campo da cambiare")
+    for j in jobs:
+        for k, v in dati.items():
+            setattr(j, k, v)
+    db.commit()
+    if orario or "is_active" in dati:
+        for j in jobs:
+            scheduler_service.update_replica_pbs_schedule(j.id, j.schedule if j.is_active else None, j.last_run)
+    log_audit(db, user.id, "replica_pbs_modifica_gruppo", "replica_pbs", None,
+              json.dumps({"gruppo": vecchio, "job": ids, "campi": sorted(dati)}),
+              request.client.host if request.client else None)
+    nomi = _nomi(db)
+    return [_vista(j, nomi) for j in jobs]
 
 
 @router.put("/{job_id}")

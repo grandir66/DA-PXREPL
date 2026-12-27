@@ -171,6 +171,7 @@ def update_schema():
             _ensure_column(conn, "sync_jobs", "force_cpu_host", "BOOLEAN")
 
             _ensure_column(conn, "recovery_jobs", "notify_on_each_run", "BOOLEAN")
+            _ensure_column(conn, "replica_pbs_jobs", "tieni", "INTEGER")
             _ensure_column(conn, "backup_jobs", "notify_on_each_run", "BOOLEAN")
 
             # Repliche dati v2: tabella nuova, creata idempotente via metadata.
