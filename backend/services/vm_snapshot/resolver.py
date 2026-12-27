@@ -24,12 +24,13 @@ def _parse_tags(raw: Optional[str]) -> list[str]:
     return [t.strip() for t in str(raw).replace(",", ";").split(";") if t.strip()]
 
 
-async def fetch_cluster_vm_index(db: Session) -> list[dict]:
+async def fetch_cluster_vm_index(db: Session, non_letti: Optional[list[dict]] = None) -> list[dict]:
     """Indice VM di tutti i cluster raggiungibili, con tag, status e flag pvesr.
 
     Un solo `pvesh get /cluster/resources --type vm` per cluster: su cluster
     multi-nodo un nodo qualsiasi ritorna TUTTE le VM. Si iterano i nodi PVE
     finché uno risponde; VM deduplicate per (node_id, vmid).
+    In `non_letti` finiscono i nodi le cui VM non si sono viste da nessuno.
     """
     nodes = (
         db.query(Node)
@@ -41,6 +42,7 @@ async def fetch_cluster_vm_index(db: Session) -> list[dict]:
     seen: set[tuple[int, int]] = set()
     covered_pve_names: set[str] = set()
     pvesr_vmids: set[int] = set()
+    muti: list[Node] = []
 
     for node in nodes:
         if any(_matches_covered(node, name) for name in covered_pve_names):
@@ -55,11 +57,13 @@ async def fetch_cluster_vm_index(db: Session) -> list[dict]:
         )
         if not result.success or not (result.stdout or "").strip():
             logger.warning("vm-index: nodo %s non raggiungibile, salto", node.name)
+            muti.append(node)
             continue
         try:
             resources = json.loads(result.stdout)
         except ValueError:
             logger.warning("vm-index: output pvesh non valido da %s", node.name)
+            muti.append(node)
             continue
 
         try:
@@ -95,6 +99,11 @@ async def fetch_cluster_vm_index(db: Session) -> list[dict]:
                     "is_replica": key in repliche,
                 }
             )
+    if non_letti is not None:
+        non_letti.extend(
+            {"id": n.id, "name": n.name} for n in muti
+            if not any(_matches_covered(n, nome) for nome in covered_pve_names)
+        )
     index.sort(key=lambda item: (item["node_name"], item["vmid"]))
     return index
 
@@ -180,7 +189,19 @@ def apply_selectors(index: list[dict], targets: list[dict], selectors: dict) -> 
     ]
 
 
-async def resolve_targets(db: Session, job) -> list[dict]:
+def nodi_mancanti(non_letti: list[dict], selectors: dict) -> list[str]:
+    """I nodi non letti che i selettori del job avrebbero guardato.
+
+    Una VM scelta a mano su un nodo muto risulta «non trovata» da sé; quelle
+    scelte per tag o per nodo sparivano dalla corsa, che risultava riuscita."""
+    selectors = selectors or {}
+    nodi = set(selectors.get("node_ids") or [])
+    if not nodi and not selectors.get("tags"):
+        return []
+    return [n["name"] for n in non_letti if not nodi or n["id"] in nodi]
+
+
+async def resolve_targets(db: Session, job, non_letti: Optional[list[dict]] = None) -> list[dict]:
     """Target effettivi del job: indice cluster + selettori."""
-    index = await fetch_cluster_vm_index(db)
+    index = await fetch_cluster_vm_index(db, non_letti)
     return apply_selectors(index, job.targets or [], job.selectors or {})

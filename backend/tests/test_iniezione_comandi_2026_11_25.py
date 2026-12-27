@@ -73,6 +73,8 @@ def comandi(monkeypatch):
         partiti.append(comando)
         # Dal 26/12/2026 il rollback legge prima se la VM è spenta.
         stato = "status: stopped\n" if " status " in str(comando) else ""
+        if "qemu-server/100.conf" in str(comando):  # 28/12: legge gli snapshot Proxmox della VM
+            stato = "name: web01\n"
         return SSHResult(success=True, stdout=stato, stderr="", exit_code=0)
 
     async def finto_dataset(*args, **kwargs):

@@ -373,6 +373,7 @@ async def job_snapshots(
                 port=node.ssh_port,
                 username=node.ssh_user,
                 key_path=node.ssh_key_path,
+                raise_on_error=True,
             )
         except Exception as exc:  # noqa: BLE001 — un nodo irraggiungibile non svuota la vista
             entry["error"] = str(exc)

@@ -6,19 +6,25 @@ Con autenticazione
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import json # Missing import
 import asyncio
 import logging
 import re
+import shlex
 from datetime import datetime
 
 from database import get_db, JobLog, Node, VMRegistry, User, NodeType
 from services.proxmox_service import proxmox_service
 from services.ssh_service import ssh_service
-from services import argomenti_sicuri, stato_ospite
+from services import argomenti_sicuri, copie_replica, snapshot_vm_zfs, stato_ospite
 from services.pbs_service import pbs_service
-from services.sanoid_config_service import sanoid_config_service
+from services.sanoid_config_service import (
+    SanoidNonLeggibile,
+    regola_superiore,
+    sanoid_config_service,
+    valori_effettivi,
+)
 from services.replica_identity import (
     estrai_identita_da_descrizione,
     identita_replica_da_config_viva,
@@ -62,16 +68,17 @@ class SanoidConfig(BaseModel):
     template: str
     autosnap: bool
     autoprune: bool
-    hourly: int
-    daily: int
-    weekly: int
-    monthly: int
-    yearly: int
+    hourly: int = Field(ge=0)
+    daily: int = Field(ge=0)
+    weekly: int = Field(ge=0)
+    monthly: int = Field(ge=0)
+    yearly: int = Field(ge=0)
 
 class ZFSRestoreRequest(BaseModel):
     snapshot_name: str
     action: str # "rollback" or "clone"
     new_vmid: Optional[int] = None # For clone action
+    new_name: Optional[str] = None
 
 class RestoreRequest(BaseModel):
     backup_id: str
@@ -1013,7 +1020,16 @@ async def rollback_vm_snapshot(
     )
     
     if not success:
-        raise HTTPException(status_code=500, detail=msg)
+        try:
+            dischi = await proxmox_service.find_vm_dataset(
+                hostname=node.hostname, vmid=vmid, vm_type=vm_type,
+                port=node.ssh_port, username=node.ssh_user, key_path=node.ssh_key_path,
+            )
+            perche = await snapshot_vm_zfs.perche_non_torna(node, vmid, dischi, snapname)
+        except Exception as exc:  # noqa: BLE001 — la spiegazione non copre l'errore vero
+            logger.warning("motivo del rollback rifiutato non letto (vmid %s): %s", vmid, exc)
+            perche = ""
+        raise HTTPException(status_code=409 if perche else 500, detail=f"{perche}. {msg}" if perche else msg)
 
     # Il rollback ZFS distrugge gli snapshot più recenti, incluso il "base" di pvesr:
     # la replica va rifatta. Forziamo subito il resync dei job pvesr del guest così la
@@ -1029,6 +1045,15 @@ async def rollback_vm_snapshot(
 
     log_audit(db, user.id, "vm_snapshot_rollback", "vm", resource_id=vmid, details=f"Rollback to snapshot {snapname}")
     return {"message": msg, "pvesr_resync": pvesr_resync}
+
+
+# Proposta per una VM senza regola. Era tutta a zero: accendere e salvare
+# scriveva «non tenere niente» (28/12/2026).
+SANOID_SPENTO = {
+    "template": "production", "autosnap": True, "autoprune": True,
+    "hourly": 0, "daily": 7, "weekly": 4, "monthly": 3, "yearly": 0,
+    "dischi_senza_regola": [], "regole_diverse": False, "regole_superiori": [],
+}
 
 
 @router.get("/node/{node_id}/vm/{vmid}/sanoid-config")
@@ -1059,64 +1084,31 @@ async def get_vm_sanoid_config(
     
     if not datasets:
         # Nessun dataset ZFS trovato
-        return {
-            "enable": False,
-            "template": "production",
-            "autosnap": True,
-            "autoprune": True,
-            "hourly": 0,
-            "daily": 0,
-            "weekly": 0,
-            "monthly": 0,
-            "yearly": 0,
-            "datasets": []
-        }
+        return {**SANOID_SPENTO, "enable": False, "datasets": []}
 
-    # 2. Leggi config del primo dataset (assume coerenza VM-centrica)
-    full_config = await sanoid_config_service.get_config(
-        hostname=node.hostname,
-        port=node.ssh_port,
-        username=node.ssh_user,
-        key_path=node.ssh_key_path
-    )
-    
-    # Costruisci oggetto response base
-    config = {
-        "enable": False,
-        "template": "production",
-        "autosnap": True,
-        "autoprune": True,
-        "hourly": 0,
-        "daily": 0,
-        "weekly": 0,
-        "monthly": 0,
-        "yearly": 0,
-        "datasets": datasets
+    # 2. Le regole di tutti i dischi: si mostrano i valori del primo che ne ha una
+    try:
+        testo = await sanoid_config_service.get_config(
+            hostname=node.hostname,
+            port=node.ssh_port,
+            username=node.ssh_user,
+            key_path=node.ssh_key_path
+        )
+    except SanoidNonLeggibile as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    regole = {ds: valori_effettivi(testo, ds) for ds in datasets}
+    con_regola = [r for r in regole.values() if r]
+    superiori = sorted({p for ds, r in regole.items() if not r and (p := regola_superiore(testo, ds))})
+    return {
+        **SANOID_SPENTO,
+        **(con_regola[0] if con_regola else {}),
+        "enable": bool(con_regola),
+        "datasets": datasets,
+        "dischi_senza_regola": [ds for ds, r in regole.items() if not r] if con_regola else [],
+        "regole_diverse": any(r != con_regola[0] for r in con_regola),
+        "regole_superiori": superiori,
     }
-    
-    primary_dataset = datasets[0]
-    # Simple check se esiste sezione
-    if f"[{primary_dataset}]" in full_config:
-        config["enable"] = True
-        try:
-            import configparser
-            cp = configparser.ConfigParser()
-            cp.read_string(full_config)
-            
-            if cp.has_section(primary_dataset):
-                sect = cp[primary_dataset]
-                config["template"] = sect.get("use_template", "production")
-                config["autosnap"] = sect.get("autosnap", "yes") == "yes"
-                config["autoprune"] = sect.get("autoprune", "yes") == "yes"
-                config["hourly"] = int(sect.get("hourly", 0))
-                config["daily"] = int(sect.get("daily", 0))
-                config["weekly"] = int(sect.get("weekly", 0))
-                config["monthly"] = int(sect.get("monthly", 0))
-                config["yearly"] = int(sect.get("yearly", 0))
-        except Exception as e:
-            logger.warning(f"Error parsing sanoid config: {e}")
-            
-    return config
 
 
 @router.post("/node/{node_id}/vm/{vmid}/sanoid-config")
@@ -1142,43 +1134,30 @@ async def update_vm_sanoid_config(
         vm_type=vm_type,
         port=node.ssh_port,
         username=node.ssh_user,
-        key_path=node.ssh_key_path
+        key_path=node.ssh_key_path,
+        solo_certi=True,
     )
     
     if not datasets:
         raise HTTPException(status_code=400, detail="Nessun dataset ZFS trovato per questa VM")
 
-    results = []
-    
-    for ds in datasets:
-        if config.enable:
-            success, msg = await sanoid_config_service.add_dataset_config(
-                hostname=node.hostname,
-                dataset=ds,
-                template=config.template,
-                autosnap=config.autosnap,
-                autoprune=config.autoprune,
-                hourly=config.hourly,
-                daily=config.daily,
-                weekly=config.weekly,
-                monthly=config.monthly,
-                yearly=config.yearly,
-                port=node.ssh_port,
-                username=node.ssh_user,
-                key_path=node.ssh_key_path
-            )
-        else:
-            success, msg = await sanoid_config_service.remove_dataset_config(
-                hostname=node.hostname,
-                dataset=ds,
-                port=node.ssh_port,
-                username=node.ssh_user,
-                key_path=node.ssh_key_path
-            )
-        results.append(f"{ds}: {msg}")
-        
+    valori = config.model_dump(exclude={"enable"})
+    try:
+        success, msg = await sanoid_config_service.applica(
+            hostname=node.hostname,
+            metti={ds: valori for ds in datasets} if config.enable else None,
+            togli=None if config.enable else datasets,
+            port=node.ssh_port,
+            username=node.ssh_user,
+            key_path=node.ssh_key_path
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not success:
+        raise HTTPException(status_code=502, detail=msg)
+
     log_audit(db, user.id, "vm_sanoid_config", "vm", resource_id=vmid, details=f"Update sanoid config enable={config.enable}")
-    return {"message": "Configurazione aggiornata", "details": results}
+    return {"message": msg, "details": datasets}
 
 
 @router.get("/node/{node_id}/vm/{vmid}/zfs-snapshots")
@@ -1206,20 +1185,32 @@ async def get_vm_zfs_snapshots(
         key_path=node.ssh_key_path
     )
     
-    all_snaps = []
-    for ds in datasets:
-        snaps = await sanoid_config_service.list_snapshots(
-            hostname=node.hostname,
-            dataset=ds,
-            port=node.ssh_port,
-            username=node.ssh_user,
-            key_path=node.ssh_key_path
+    if vm_type == "lxc":
+        # `find_vm_dataset` non guarda `rootfs`: qui si legge soltanto, e serve.
+        dischi = await proxmox_service.get_vm_disks_with_size(
+            hostname=node.hostname, vmid=vmid, vm_type="lxc",
+            port=node.ssh_port, username=node.ssh_user, key_path=node.ssh_key_path,
         )
-        for s in snaps:
-            s["dataset"] = ds # Aggiungi ref al dataset
-            all_snaps.append(s)
-            
-    return all_snaps
+        radice = [d["dataset"] for d in dischi if d.get("disk_name") == "rootfs" and d.get("dataset")]
+        if radice and radice[0] not in datasets:
+            esiste = await ssh_service.execute(
+                node.hostname, f"zfs list -H -o name {shlex.quote(radice[0])}",
+                node.ssh_port, node.ssh_user, node.ssh_key_path)
+            datasets = [*radice[:1], *datasets] if esiste.success else datasets
+
+    per_disco = await snapshot_vm_zfs.leggi_dischi(node, datasets)
+    di_proxmox = await snapshot_vm_zfs.nomi_proxmox(node, vmid)
+    return [
+        {
+            "name": s["nome"],
+            "dataset": ds,
+            "creation_ts": s["creato"],
+            "used_bytes": s["usato"],
+            # None: la configurazione della VM non si è letta
+            "di_proxmox": None if di_proxmox is None else s["nome"] in di_proxmox,
+        }
+        for ds, elenco in per_disco.items() for s in elenco
+    ]
 
 
 @router.post("/node/{node_id}/vm/{vmid}/zfs-restore")
@@ -1252,10 +1243,12 @@ async def restore_zfs_snapshot(
         vm_type=vm_type,
         port=node.ssh_port,
         username=node.ssh_user,
-        key_path=node.ssh_key_path
+        key_path=node.ssh_key_path,
+        solo_certi=True,
     )
 
     if data.action == "rollback":
+        await snapshot_vm_zfs.esigi_rollback_innocuo(node, vmid, datasets, data.snapshot_name)
         results = await stato_ospite.riporta_dischi(node, datasets, data.snapshot_name)
         log_audit(db, user.id, "vm_zfs_rollback", "vm", resource_id=vmid, details=f"Rollback to {data.snapshot_name}")
         return {"message": "Rollback eseguito", "details": results}
@@ -1263,7 +1256,26 @@ async def restore_zfs_snapshot(
     elif data.action == "clone":
         if not data.new_vmid:
             raise HTTPException(status_code=400, detail="New VMID required for clone")
-            
+
+        if vm_type == "qemu":
+            # La strada di prima ricopiava anche gli snapshot Proxmox (che sul
+            # clone non esistono), l'uuid e gli indirizzi MAC dell'originale.
+            per_disco = await snapshot_vm_zfs.leggi_dischi(node, datasets)
+            dischi = [(ds, data.snapshot_name) for ds, elenco in per_disco.items()
+                      if data.snapshot_name in {s["nome"] for s in elenco}]
+            if not dischi:
+                raise HTTPException(status_code=404, detail=f"Lo snapshot {data.snapshot_name} non c'è su nessun disco della VM")
+            riuscita, motivo, tolti = await copie_replica.crea_vm_di_prova(
+                ssh_service, node, vmid_replica=vmid, nuovo_vmid=data.new_vmid,
+                nuovo_nome=data.new_name or f"clone-{vmid}-{data.new_vmid}", dischi=dischi,
+                rete_staccata=True, origine=f"clone della VM {vmid} da {data.snapshot_name}",
+            )
+            if not riuscita:
+                raise HTTPException(status_code=409, detail=f"Clone non creato: {motivo.replace('La replica', 'La VM')}")
+            log_audit(db, user.id, "vm_zfs_clone", "vm", resource_id=vmid, details=f"Cloned directly to VM {data.new_vmid}")
+            return {"message": f"Clone creato: VM {data.new_vmid}, con la rete staccata",
+                    "new_vmid": data.new_vmid, "dischi_lasciati_fuori": tolti}
+
         success, msg = await proxmox_service.clone_vm_from_zfs_snapshot(
             hostname=node.hostname,
             source_vmid=vmid,
@@ -1314,23 +1326,12 @@ async def delete_zfs_snapshots(
         vm_type=vm_type,
         port=node.ssh_port,
         username=node.ssh_user,
-        key_path=node.ssh_key_path
+        key_path=node.ssh_key_path,
+        solo_certi=True,
     )
 
-    results = []
-    for ds in datasets:
-        if data.snapshot_name == 'all':
-            # Delete all sanoid/manual snapshots for this dataset
-            cmd = f"zfs list -t snapshot -H -o name {ds} 2>/dev/null | grep -E 'autosnap|syncoid|manual' | xargs -r -n1 zfs destroy"
-        else:
-            cmd = f"zfs destroy {ds}@{data.snapshot_name}"
-        
-        res = await ssh_service.execute(node.hostname, cmd, node.ssh_port, node.ssh_user, node.ssh_key_path)
-        if res.success:
-            results.append(f"{ds}: OK")
-        else:
-            results.append(f"{ds}: Error {res.stderr}")
-    
+    results = await snapshot_vm_zfs.elimina(node, vmid, datasets, data.snapshot_name)
+
     log_audit(db, user.id, "vm_zfs_delete_snapshot", "vm", resource_id=vmid, details=f"Deleted snapshot(s) {data.snapshot_name}")
     return {"message": "Snapshot eliminati", "details": results}
 
@@ -1357,21 +1358,23 @@ async def create_zfs_snapshot_now(
         vm_type=vm_type,
         port=node.ssh_port,
         username=node.ssh_user,
-        key_path=node.ssh_key_path
+        key_path=node.ssh_key_path,
+        solo_certi=True,
     )
+
+    if not datasets:
+        raise HTTPException(status_code=404, detail="Nessun disco ZFS trovato per questa VM")
 
     from datetime import datetime
     timestamp = datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
     snapshot_name = f"manual_{timestamp}"
     
-    results = []
-    for ds in datasets:
-        cmd = f"zfs snapshot {ds}@{snapshot_name}"
-        res = await ssh_service.execute(node.hostname, cmd, node.ssh_port, node.ssh_user, node.ssh_key_path)
-        if res.success:
-            results.append(f"{ds}: OK")
-        else:
-            results.append(f"{ds}: Error {res.stderr}")
+    # Un comando solo: i dischi restano allo stesso istante, o non parte nessuno.
+    dischi = " ".join(shlex.quote(f"{ds}@{snapshot_name}") for ds in datasets)
+    res = await ssh_service.execute(node.hostname, f"zfs snapshot {dischi}", node.ssh_port, node.ssh_user, node.ssh_key_path)
+    if not res.success:
+        raise HTTPException(status_code=502, detail=f"Snapshot non creato: {(res.stderr or 'nessuna risposta').strip()[:300]}")
+    results = [f"{ds}: OK" for ds in datasets]
 
     log_audit(db, user.id, "vm_zfs_snapshot_now", "vm", resource_id=vmid, details=f"Created manual snapshot {snapshot_name}")
     return {"message": "Snapshot manuale creato", "snapshot_name": snapshot_name, "details": results}

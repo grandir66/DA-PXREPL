@@ -93,7 +93,7 @@
  <ModalDialog v-model:visible="showSnapshotModal" :title="t('vm.snapTitolo', { nome: selectedVM?.name })" width="900px">
  <div class="tabs mb-4">
  <button class="tab-btn" :class="{ active: snapshotTab === 'proxmox' }" @click="snapshotTab = 'proxmox'">{{ t('vm.snapProxmox') }}</button>
- <button class="tab-btn" :class="{ active: snapshotTab === 'sanoid' }" @click="openSanoidSection()">{{ t('vm.snapSanoid') }}</button>
+ <button class="tab-btn" :class="{ active: snapshotTab === 'sanoid' }" :disabled="eContainer" :title="eContainer ? t('vm.sanSoloVm') : undefined" @click="openSanoidSection()">{{ t('vm.snapSanoid') }}</button>
  </div>
 
  <!-- Proxmox Snapshots Tab -->
@@ -125,8 +125,10 @@
  <!-- PVE Snapshots List -->
  <div class="snapshot-list">
  <div v-if="snapshotsLoading" class="text-center p-4">{{ t('comune.caricamento') }}</div>
- <div v-else-if="allSnapshots.length === 0" class="text-center text-secondary p-4">{{ t('vm.snapNessuno') }}</div>
+ <div v-else-if="allSnapshots.length === 0 && !snapErrore && !zfsErrore" class="text-center text-secondary p-4">{{ t('vm.snapNessuno') }}</div>
  <div v-else>
+ <div v-if="snapErrore" class="alert alert-warning mb-4"><Icon name="alert-triangle" :size="14" /> {{ t('vm.snapNonLetti', { motivo: snapErrore }) }}</div>
+ <div v-if="zfsErrore" class="alert alert-warning mb-4"><Icon name="alert-triangle" :size="14" /> {{ t('vm.zfsNonLetti', { motivo: zfsErrore }) }}</div>
  <!-- PVE Snapshots Section -->
  <div v-if="snapshots.length > 0" class="mb-4">
  <h5 class="text-sm font-bold text-secondary mb-2"><Icon name="camera" :size="20" /> {{ t('vm.snapVmProxmox') }}</h5>
@@ -141,13 +143,14 @@
  </div>
  <div class="btn-group">
  <button class="btn btn-warning btn-xs" @click="rollbackPveSnapshot(snap.name)">{{ t('vm.rollback') }}</button>
- <button class="btn btn-danger btn-xs" @click="deletePveSnapshot(snap.name)">{{ t('comune.elimina') }}</button>
+ <button v-if="!eContainer" class="btn btn-danger btn-xs" @click="deletePveSnapshot(snap.name)">{{ t('comune.elimina') }}</button>
  </div>
  </div>
  </div>
  
  <!-- ZFS/Sanoid Snapshots Section -->
  <div v-if="groupedZfsSnapshots.length > 0">
+ <p v-if="groupedZfsSnapshots.some((s) => s.di_proxmox)" class="text-xs text-secondary mb-2"><Icon name="info" :size="14" /> {{ t('vm.zfsNotaProxmox') }}</p>
  <h5 class="text-sm font-bold text-secondary mb-2"><Icon name="zap" :size="20" /> {{ t('vm.snapZfs') }}</h5>
  <div v-for="snap in groupedZfsSnapshots" :key="'zfs-' + snap.name" class="snapshot-item card flex justify-between items-center p-3 mb-2">
  <div>
@@ -155,14 +158,14 @@
  {{ snap.name }}
  <span class="badge badge-info text-xs">ZFS</span>
  <span class="badge badge-outline text-xs" :title="t('vm.dischiCoinvolti')">{{ t('vm.nDischi', { n: snap.datasetsCount }) }}</span>
- <span class="badge text-xs" :class="getPolicyBadge(snap.name).class">{{ getPolicyBadge(snap.name).text }}</span>
+ <span class="badge text-xs" :class="getPolicyBadge(snap).class">{{ getPolicyBadge(snap).text }}</span>
  </div>
- <div class="text-xs text-secondary">{{ snap.creation || t('comune.nd') }}</div>
+ <div class="text-xs text-secondary">{{ snap.creation_ts ? formatDate(snap.creation_ts) : t('comune.nd') }}</div>
  </div>
- <div class="btn-group">
+ <div v-if="!eContainer" class="btn-group">
  <button class="btn btn-cyan btn-xs" @click="startZfsCloneWizard(snap)">{{ t('vm.clona') }}</button>
  <button class="btn btn-warning btn-xs" @click="rollbackZfs(snap)">{{ t('vm.rollback') }}</button>
- <button class="btn btn-danger btn-xs" @click="deleteZfsSnapshot(snap)">{{ t('comune.elimina') }}</button>
+ <button v-if="snap.di_proxmox === false" class="btn btn-danger btn-xs" @click="deleteZfsSnapshot(snap)">{{ t('comune.elimina') }}</button>
  </div>
  </div>
  </div>
@@ -175,7 +178,13 @@
  <!-- Sanoid Config Tab -->
  <div v-if="snapshotTab === 'sanoid'">
  <div v-if="sanoidLoading" class="text-center p-8">{{ t('vm.sanLettura') }}</div>
+ <div v-else-if="sanoidErrore" class="alert alert-warning"><Icon name="alert-triangle" :size="14" /> {{ sanoidErrore }}</div>
  <div v-else class="sanoid-form">
+ <div v-if="!sanoidConfig.datasets.length" class="alert alert-warning mb-4"><Icon name="alert-triangle" :size="14" /> {{ t('vm.sanNessunDisco') }}</div>
+ <div v-if="sanoidConfig.dischi_senza_regola?.length" class="alert alert-warning mb-4"><Icon name="alert-triangle" :size="14" /> {{ t('vm.sanDischiFuori', { dischi: sanoidConfig.dischi_senza_regola.join(', ') }) }}</div>
+ <div v-if="sanoidConfig.regole_diverse" class="alert alert-warning mb-4"><Icon name="alert-triangle" :size="14" /> {{ t('vm.sanRegoleDiverse') }}</div>
+ <div v-if="sanoidConfig.regole_superiori?.length" class="alert alert-info mb-4"><Icon name="info" :size="14" /> {{ t('vm.sanRegolaSuperiore', { dataset: sanoidConfig.regole_superiori.join(', ') }) }}</div>
+ <div v-if="sanoidZero" class="alert alert-warning mb-4"><Icon name="alert-triangle" :size="14" /> {{ t('vm.sanZero') }}</div>
  <div class="flex items-center gap-3 mb-6 p-4 bg-dark-soft rounded">
  <label class="switch">
  <input type="checkbox" v-model="sanoidConfig.enable">
@@ -194,6 +203,7 @@
  <option value="production">{{ t('vm.sanProd') }}</option>
  <option value="backup">{{ t('vm.sanBackup') }}</option>
  <option value="test">{{ t('vm.sanTest') }}</option>
+ <option v-if="!['production', 'backup', 'test'].includes(sanoidConfig.template)" :value="sanoidConfig.template">{{ sanoidConfig.template }}</option>
  </select>
  <div class="flex gap-4">
  <label class="flex items-center gap-2">
@@ -224,7 +234,7 @@
  <button class="btn btn-cyan" @click="triggerSanoidSnapshot" :disabled="sanoidTriggering">
  {{ sanoidTriggering ? t('vm.sanCreazione') : t('vm.sanAdesso') }}
  </button>
- <button class="btn btn-primary" @click="saveSanoidConfig" :disabled="sanoidSaving">
+ <button class="btn btn-primary" @click="saveSanoidConfig" :disabled="sanoidSaving || sanoidLoading || !!sanoidErrore || sanoidZero || !sanoidConfig.datasets.length">
  {{ sanoidSaving ? t('comune.salvataggio') : t('vm.sanSalva') }}
  </button>
  </div>
@@ -713,6 +723,8 @@ const showSnapshotModal = ref(false);
 const snapshotTab = ref<'proxmox' | 'sanoid' | 'zfs'>('proxmox');
 const snapshots = ref<Snapshot[]>([]);
 const snapshotsLoading = ref(false);
+const snapErrore = ref('');
+const eContainer = computed(() => selectedVM.value?.type === 'lxc');
 const showCreatePveSnapshot = ref(false);
 const newSnapName = ref('');
 const newSnapDesc = ref('');
@@ -721,6 +733,7 @@ const newSnapRam = ref(false);
 // ZFS State
 const zfsSnapshots = ref<ZFSSnapshot[]>([]);
 const zfsLoading = ref(false);
+const zfsErrore = ref('');
 
 // Sanoid State
 const sanoidConfig = ref<SanoidConfig>({
@@ -736,6 +749,12 @@ const sanoidConfig = ref<SanoidConfig>({
  datasets: []
 });
 const sanoidLoading = ref(false);
+const sanoidErrore = ref('');
+// Tutti i periodi a zero: Sanoid non terrebbe niente e pulirebbe il resto.
+const sanoidZero = computed(() => {
+ const c = sanoidConfig.value;
+ return c.enable && (c.autosnap || c.autoprune) && ![c.hourly, c.daily, c.weekly, c.monthly, c.yearly].some((n) => Number(n) > 0);
+});
 const sanoidSaving = ref(false);
 const sanoidTriggering = ref(false);
 
@@ -795,8 +814,7 @@ const groupedZfsSnapshots = computed(() => {
  groups[snap.name].datasetsCount++;
  groups[snap.name].datasets.push(snap.dataset);
  }
- // Sort by creation desc (assuming creation date string is comparable or consistent)
- return Object.values(groups).sort((a, b) => (b.creation || '').localeCompare(a.creation || ''));
+ return Object.values(groups).sort((a, b) => (b.creation_ts || 0) - (a.creation_ts || 0));
 });
 
 const allSnapshots = computed(() => [...snapshots.value, ...groupedZfsSnapshots.value]);
@@ -1105,31 +1123,37 @@ const openSnapshotModal = (vm: VM) => {
 
 // PVE
 const loadPveSnapshots = async () => {
- if (!selectedVM.value) return;
+ const vm = selectedVM.value;
+ if (!vm) return;
  snapshotsLoading.value = true;
+ snapshots.value = [];
+ snapErrore.value = '';
  try {
- const res = await vmsService.getVMDetails(selectedVM.value.node_id!, selectedVM.value.vmid);
+ const res = await vmsService.getVMDetails(vm.node_id!, vm.vmid, vm.type);
+ if (selectedVM.value !== vm) return;
  snapshots.value = res.data?.snapshots?.list || [];
- } catch (e) { console.error(e); } 
- finally { snapshotsLoading.value = false; }
+ } catch (e) { if (selectedVM.value === vm) snapErrore.value = errorMessage(e); }
+ finally { if (selectedVM.value === vm) snapshotsLoading.value = false; }
 };
 
 const createPveSnapshot = async () => {
  if(!selectedVM.value) return;
  try {
- await vmsService.createSnapshot(selectedVM.value.node_id!, selectedVM.value.vmid, newSnapName.value, newSnapDesc.value, newSnapRam.value);
+ await vmsService.createSnapshot(selectedVM.value.node_id!, selectedVM.value.vmid, newSnapName.value, newSnapDesc.value, newSnapRam.value, selectedVM.value.type);
  showCreatePveSnapshot.value = false;
  newSnapName.value = '';
  loadPveSnapshots();
+ loadZfsSnapshots();
  } catch(e) { toast.error(t('comune.errore'), errorMessage(e)); }
 };
 
 const rollbackPveSnapshot = async (name: string) => {
  if(!await confirmDangerous(t('vm.confRollback', { nome: name }))) return;
  try {
- await vmsService.rollbackSnapshot(selectedVM.value!.node_id!, selectedVM.value!.vmid, name, true);
+ await vmsService.rollbackSnapshot(selectedVM.value!.node_id!, selectedVM.value!.vmid, name, selectedVM.value!.status === 'running', selectedVM.value!.type);
  toast.success(t('vm.rollbackAvviato'));
  loadPveSnapshots();
+ loadZfsSnapshots();
  } catch(e) { toast.error(t('comune.errore'), errorMessage(e)); }
 };
 
@@ -1138,26 +1162,33 @@ const deletePveSnapshot = async (name: string) => {
  try {
  await vmsService.deleteSnapshot(selectedVM.value!.node_id!, selectedVM.value!.vmid, name);
  loadPveSnapshots();
+ loadZfsSnapshots();
  } catch(e) { toast.error(t('comune.errore'), errorMessage(e)); }
 };
 
 // ZFS
 
 const loadZfsSnapshots = async () => {
- if (!selectedVM.value) return;
+ const vm = selectedVM.value;
+ if (!vm) return;
  zfsLoading.value = true;
+ zfsSnapshots.value = [];
+ zfsErrore.value = '';
  try {
- const res = await vmsService.getZFSSnapshots(selectedVM.value.node_id!, selectedVM.value.vmid);
- zfsSnapshots.value = res.data;
- } catch(e) { console.error(e); }
- finally { zfsLoading.value = false; }
+ const res = await vmsService.getZFSSnapshots(vm.node_id!, vm.vmid, vm.type);
+ if (selectedVM.value === vm) zfsSnapshots.value = res.data;
+ } catch(e) { if (selectedVM.value === vm) zfsErrore.value = errorMessage(e); }
+ finally { if (selectedVM.value === vm) zfsLoading.value = false; }
 };
 
 const rollbackZfs = async (snap: ZFSSnapshot) => {
- if(!await confirmDangerous(t('vm.confRollbackZfs', { nome: snap.name, dataset: snap.dataset }))) return;
+ // Il rollback ZFS cancella tutto quello che viene dopo: si dice quanti sono.
+ const dopo = groupedZfsSnapshots.value.filter((s) => (s.creation_ts || 0) > (snap.creation_ts || 0)).length;
+ if(!await confirmDangerous(`${t('vm.confRollbackZfs', { nome: snap.name, dataset: snap.dataset })}\n\n${t('vm.confRollbackZfsDopo', { n: dopo })}`)) return;
  try {
  await vmsService.restoreZFSSnapshot(selectedVM.value!.node_id!, selectedVM.value!.vmid, snap.name, 'rollback');
  toast.success(t('vm.rollbackZfsFatto'));
+ loadZfsSnapshots();
  } catch(e) { toast.error(t('comune.errore'), errorMessage(e)); }
 };
 
@@ -1192,7 +1223,8 @@ const confirmZfsClone = async () => {
  selectedVM.value.vmid, 
  zfsCloneSelection.value.name, 
  'clone', 
- newId
+ newId,
+ zfsCloneOptions.value.newName || undefined
  );
  toast.success(t('vm.cloneAvviato'), t('vm.cloneInCreazione', { id: newId }));
  showZfsCloneModal.value = false;
@@ -1207,13 +1239,18 @@ const openSanoidSection = () => {
 };
 
 const loadSanoidConfig = async () => {
- if (!selectedVM.value) return;
+ const vm = selectedVM.value;
+ if (!vm) return;
  sanoidLoading.value = true;
+ sanoidErrore.value = '';
  try {
- const res = await vmsService.getSanoidConfig(selectedVM.value.node_id!, selectedVM.value.vmid);
- sanoidConfig.value = res.data;
- } catch(e) { console.error(e); }
- finally { sanoidLoading.value = false; }
+ const res = await vmsService.getSanoidConfig(vm.node_id!, vm.vmid);
+ if (selectedVM.value === vm) sanoidConfig.value = res.data;
+ } catch(e) {
+ // Restavano a schermo, salvabili, i valori della VM guardata prima.
+ if (selectedVM.value === vm) sanoidErrore.value = errorMessage(e);
+ }
+ finally { if (selectedVM.value === vm) sanoidLoading.value = false; }
 };
 
 const saveSanoidConfig = async () => {
@@ -1222,6 +1259,7 @@ const saveSanoidConfig = async () => {
  try {
  await vmsService.updateSanoidConfig(selectedVM.value.node_id!, selectedVM.value.vmid, sanoidConfig.value);
  toast.success(t('vm.configSalvata'));
+ loadSanoidConfig();
  } catch(e) { toast.error(t('comune.errore'), errorMessage(e)); }
  finally { sanoidSaving.value = false; }
 };
@@ -1365,7 +1403,10 @@ const formatDate = (ts: number) => {
  return dataOra(ts * 1000, { dateStyle: 'short', timeStyle: 'medium' });
 };
 
-const getPolicyBadge = (name: string) => {
+const getPolicyBadge = ({ name, di_proxmox }: ZFSSnapshot) => {
+ if (di_proxmox) return { text: t('vm.zfsDiProxmox'), class: 'badge-info' };
+ if (di_proxmox === null) return { text: t('vm.zfsNonSo'), class: 'badge-warning' };
+ if (/^(syncoid_|backup_|__replicate_)/.test(name)) return { text: t('vm.zfsDiReplica'), class: 'badge-info' };
  if (name.includes('hourly')) return { text: t('vm.san_orari'), class: 'badge-purple' };
  if (name.includes('daily')) return { text: t('vm.san_giornalieri'), class: 'badge-success' };
  if (name.includes('weekly')) return { text: t('vm.san_settimanali'), class: 'badge-warning' };

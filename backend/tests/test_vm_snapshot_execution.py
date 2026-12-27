@@ -44,7 +44,7 @@ def env(monkeypatch):
          "has_pvesr": True, "source": "selector"},
     ]
 
-    async def fake_resolve(db_arg, job_arg):
+    async def fake_resolve(db_arg, job_arg, non_letti=None):
         return targets
 
     monkeypatch.setattr(execution, "resolve_targets", fake_resolve)
@@ -141,7 +141,7 @@ def test_all_fail_is_failed(env):
 def test_empty_resolution_is_failed(env):
     TestSession, job_id, targets, monkeypatch = env
 
-    async def empty_resolve(db_arg, job_arg):
+    async def empty_resolve(db_arg, job_arg, non_letti=None):
         return []
 
     monkeypatch.setattr(execution, "resolve_targets", empty_resolve)
@@ -211,3 +211,42 @@ def test_build_results_report_lists_each_vm():
     assert "potati 1: autodaily_20260715_030000" in report
     assert "✗ db01 (101, CT) @ px2 — ERRORE: lock vzdump" in report
     assert "1m 35s" in report
+
+
+def test_conservazione_non_riuscita_non_e_un_successo(env):
+    """Gli snapshot si accumulano: la corsa risultava «riuscita» (28/12/2026)."""
+    TestSession, job_id, targets, monkeypatch = env
+
+    async def crea(**kwargs):
+        return True, "ok"
+
+    async def pota_male(*a):
+        return [], ["retention saltata"]
+
+    monkeypatch.setattr(execution.proxmox_service, "create_snapshot", crea)
+    monkeypatch.setattr(execution, "prune_vm", pota_male)
+    _run(job_id)
+    db = TestSession()
+    assert db.query(VmSnapshotJob).filter_by(id=job_id).first().last_run_status == "partial"
+    assert "retention saltata" in db.query(JobLog).order_by(JobLog.id.desc()).first().error
+    db.close()
+
+
+def test_un_nodo_muto_si_vede(env):
+    """Le VM scelte per tag su un nodo spento sparivano dalla corsa in silenzio."""
+    TestSession, job_id, targets, monkeypatch = env
+
+    async def risolvi(db_arg, job_arg, non_letti):
+        non_letti.append({"id": 9, "name": "px9"})
+        return targets
+
+    async def crea(**kwargs):
+        return True, "ok"
+
+    monkeypatch.setattr(execution.proxmox_service, "create_snapshot", crea)
+    monkeypatch.setattr(execution, "resolve_targets", risolvi)
+    _run(job_id)
+    db = TestSession()
+    assert db.query(VmSnapshotJob).filter_by(id=job_id).first().last_run_status == "partial"
+    assert "px9" in db.query(JobLog).order_by(JobLog.id.desc()).first().error
+    db.close()

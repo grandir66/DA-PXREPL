@@ -12,7 +12,7 @@ import logging
 
 from database import get_db, Node, Dataset, User, JobLog, VMSnapshotConfig, SyncJob
 from services.ssh_service import ssh_service
-from services import argomenti_sicuri, stato_ospite
+from services import argomenti_sicuri, diagnosi_snapshot, snapshot_vm_zfs, stato_ospite
 from services.sanoid_service import sanoid_service, DEFAULT_TEMPLATES
 from routers.auth import get_current_user, require_operator, log_audit
 
@@ -168,7 +168,12 @@ async def delete_snapshot(
     
     if not check_node_access(user, node):
         raise HTTPException(status_code=403, detail="Accesso negato a questo nodo")
-    
+
+    # Senza «@» il comando sarebbe `zfs destroy` del disco intero.
+    argomenti_sicuri.snapshot_completo(full_name)
+    dataset, _, nome = full_name.partition("@")
+    await snapshot_vm_zfs.esigi_dataset_senza_proxmox(node, dataset, [nome])
+
     result = await ssh_service.delete_snapshot(
         hostname=node.hostname,
         full_snapshot_name=full_name,
@@ -214,6 +219,10 @@ async def rollback_snapshot(
     
     argomenti_sicuri.snapshot_completo(full_name)
     await stato_ospite.esigi_dataset_fermo(node, full_name.split("@")[0])
+    if force:
+        dataset, _, nome = full_name.partition("@")
+        elenco = (await snapshot_vm_zfs.leggi_dischi(node, [dataset]))[dataset]
+        await snapshot_vm_zfs.esigi_dataset_senza_proxmox(node, dataset, snapshot_vm_zfs.piu_recenti(elenco, nome))
     # Costruisci comando rollback
     force_flag = "-r" if force else ""
     cmd = f"zfs rollback {force_flag} {full_name}"
@@ -399,6 +408,21 @@ async def apply_sanoid_config(
     
     config_content = sanoid_service.generate_config(dataset_configs)
     
+    # Il file è di tutto il nodo: dentro ci sono le regole messe dalla finestra
+    # delle VM e quelle scritte a mano, che questo elenco non conosce.
+    from services.sanoid_config_service import SanoidNonLeggibile, sanoid_config_service, sezioni
+    try:
+        attuale = await sanoid_config_service.get_config(
+            hostname=node.hostname, port=node.ssh_port, username=node.ssh_user, key_path=node.ssh_key_path)
+    except SanoidNonLeggibile as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    perse = sorted(set(sezioni(attuale)) - set(sezioni(config_content)))
+    if perse:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Sul nodo ci sono regole che andrebbero perse: {', '.join(perse)}. Niente è stato modificato",
+        )
+
     # Applica sul nodo
     result = await sanoid_service.set_config(
         hostname=node.hostname,
@@ -492,6 +516,29 @@ async def get_sanoid_config(
         "success": success,
         "config": config
     }
+
+
+@router.get("/node/{node_id}/diagnosi")
+async def diagnosi_node_snapshots(
+    node_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Sola lettura: quali anomalie fra Sanoid e snapshot Proxmox ci sono sul nodo"""
+    node = db.query(Node).filter(Node.id == node_id).first()
+    if not node:
+        raise HTTPException(status_code=404, detail="Nodo non trovato")
+    if not check_node_access(user, node):
+        raise HTTPException(status_code=403, detail="Accesso negato a questo nodo")
+    esito = await ssh_service.execute(
+        hostname=node.hostname, command=diagnosi_snapshot.COMANDO, port=node.ssh_port,
+        username=node.ssh_user, key_path=node.ssh_key_path, timeout=120)
+    try:
+        if not esito.success:
+            raise ValueError((esito.stderr or "nessuna risposta").strip()[:200])
+        return {"node_id": node.id, "node_name": node.name, **diagnosi_snapshot.analizza(esito.stdout or "")}
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"Snapshot di {node.name} non leggibili: {exc}")
 
 
 @router.get("/stats/node/{node_id}")
@@ -595,7 +642,9 @@ async def get_vm_snapshot_config(
     node = db.query(Node).filter(Node.id == node_id).first()
     if not node:
         raise HTTPException(status_code=404, detail="Nodo non trovato")
-    
+    if not check_node_access(user, node):
+        raise HTTPException(status_code=403, detail="Accesso negato a questo nodo")
+
     config = db.query(VMSnapshotConfig).filter(
         VMSnapshotConfig.node_id == node_id,
         VMSnapshotConfig.vm_id == vm_id,
@@ -631,7 +680,9 @@ async def update_vm_snapshot_config(
     node = db.query(Node).filter(Node.id == node_id).first()
     if not node:
         raise HTTPException(status_code=404, detail="Nodo non trovato")
-    
+    if not check_node_access(user, node):
+        raise HTTPException(status_code=403, detail="Accesso negato a questo nodo")
+
     config = db.query(VMSnapshotConfig).filter(
         VMSnapshotConfig.node_id == node_id,
         VMSnapshotConfig.vm_id == vm_id,
@@ -658,35 +709,34 @@ async def update_vm_snapshot_config(
         config.template = config_data.template
     
     config.updated_at = datetime.utcnow()
+
+    # Prima il nodo, poi il database: se il nodo rifiuta non resta scritto un
+    # «acceso» che non c'è. Spegnere toglie anche la regola dal nodo.
+    from services.proxmox_service import proxmox_service
+    from services.sanoid_config_service import sanoid_config_service
+    accesso = dict(hostname=node.hostname, port=node.ssh_port, username=node.ssh_user, key_path=node.ssh_key_path)
+    dischi = await proxmox_service.find_vm_dataset(vmid=vm_id, vm_type=vm_type, solo_certi=True, **accesso)
+    if config.enabled and not dischi:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Nessun dataset ZFS trovato per questa VM")
+    if dischi:
+        valori = {
+            "template": config.template, "autosnap": True, "autoprune": True, "hourly": config.hourly,
+            "daily": config.daily, "weekly": config.weekly, "monthly": config.monthly, "yearly": config.yearly,
+        }
+        try:
+            riuscita, motivo = await sanoid_config_service.applica(
+                metti={d: valori for d in dischi} if config.enabled else None,
+                togli=None if config.enabled else dischi, **accesso)
+        except ValueError as exc:
+            db.rollback()
+            raise HTTPException(status_code=400, detail=str(exc))
+        if not riuscita:
+            db.rollback()
+            raise HTTPException(status_code=502, detail=motivo)
     db.commit()
     db.refresh(config)
-    
-    # Se abilitato, applica configurazione sanoid ai dataset della VM
-    if config.enabled:
-        from routers.vms import get_vm_datasets
-        from services.sanoid_config_service import sanoid_config_service
-        
-        try:
-            datasets_resp = await get_vm_datasets(node_id, vm_id, vm_type, user, db)
-            if datasets_resp and datasets_resp.datasets:
-                for dataset in datasets_resp.datasets:
-                    await sanoid_config_service.add_dataset_config(
-                        hostname=node.hostname,
-                        dataset=dataset,
-                        autosnap=True,
-                        autoprune=True,
-                        hourly=config.hourly,
-                        daily=config.daily,
-                        weekly=config.weekly,
-                        monthly=config.monthly,
-                        yearly=config.yearly,
-                        port=node.ssh_port,
-                        username=node.ssh_user,
-                        key_path=node.ssh_key_path
-                    )
-        except Exception as e:
-            logger.warning(f"Errore applicazione config sanoid: {e}")
-    
+
     log_audit(
         db, user.id, "vm_snapshot_config_updated", "vm_snapshot_config",
         details=f"Updated snapshot config for VM {vm_id} on {node.name}",

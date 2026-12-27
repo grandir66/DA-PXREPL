@@ -293,18 +293,9 @@ exit 1
     ) -> SSHResult:
         """Scrive la configurazione Sanoid"""
         key_path = key_path or self.DEFAULT_KEY_PATH
-        # Escape del contenuto per bash
-        escaped_content = config_content.replace("'", "'\"'\"'")
-        
-        cmd = f"""
-mkdir -p /etc/sanoid
-cp {SANOID_CONF_PATH} {SANOID_CONF_PATH}.bak 2>/dev/null || true
-cat > {SANOID_CONF_PATH} << 'SANOID_EOF'
-{config_content}
-SANOID_EOF
-echo "Configuration saved"
-"""
-        
+        from services.sanoid_config_service import comando_scrittura
+        cmd = comando_scrittura(config_content)
+
         return await ssh_service.execute(
             hostname=hostname,
             command=cmd,
