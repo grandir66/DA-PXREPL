@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db, Node, User, SalvanzaCliente, SalvanzaPC, SalvanzaLink, PBSDatastoreStato
 from routers.auth import require_admin, log_audit
-from services.client_salvanza import installer, nomi, pacchetto
+from services.client_salvanza import installer, nomi, pacchetto, stato_backup
 from services.client_salvanza import pbs as pbs_cs
 from services.secrets import decrypt_secret, encrypt_secret, is_encrypted
 
@@ -64,7 +64,8 @@ def _chiave(c: SalvanzaCliente) -> Dict[str, Any]:
     return chiave
 
 
-def _cliente_json(c: SalvanzaCliente, nodo: Optional[Node], pcs: List[SalvanzaPC]) -> Dict[str, Any]:
+def _cliente_json(db: Session, c: SalvanzaCliente, nodo: Optional[Node], pcs: List[SalvanzaPC]) -> Dict[str, Any]:
+    backup = stato_backup.stati_pc(db, c, nodo, pcs)
     return {
         "id": c.id, "codice": c.codice, "nome": c.nome, "node_id": c.node_id,
         "node_name": nodo.name if nodo else None, "datastore": c.datastore, "namespace": c.namespace,
@@ -72,8 +73,12 @@ def _cliente_json(c: SalvanzaCliente, nodo: Optional[Node], pcs: List[SalvanzaPC
         "cartelle": c.cartelle or pacchetto.CARTELLE_PREDEFINITE,
         "orario": c.orario or pacchetto.ORARIO_PREDEFINITO,
         "esclusioni": c.esclusioni if c.esclusioni is not None else pacchetto.ESCLUSIONI_PREDEFINITE,
+        "giorni_fermo": c.giorni_fermo or stato_backup.GIORNI_FERMO,
+        "conservazione": c.conservazione or {}, "prune_pbs": stato_backup.prune_sul_pbs(db, c),
+        "lettura": backup["lettura"],
         "creato": _iso(c.creato), "creato_da": c.creato_da,
         "pc": [{
+            "backup": backup["pc"][p.id],
             "id": p.id, "nome": p.nome, "sistema": p.sistema, "token_id": p.token_id, "stato": p.stato,
             "creato": _iso(p.creato), "creato_da": p.creato_da, "ultimo_pacchetto": _iso(p.ultimo_pacchetto),
         } for p in pcs],
@@ -164,7 +169,7 @@ async def elenco_clienti(user: User = Depends(require_admin), db: Session = Depe
     pcs: Dict[int, List[SalvanzaPC]] = {}
     for p in db.query(SalvanzaPC).order_by(SalvanzaPC.nome).all():
         pcs.setdefault(p.cliente_id, []).append(p)
-    return [_cliente_json(c, nodi.get(c.node_id), pcs.get(c.id, [])) for c in clienti]
+    return [_cliente_json(db, c, nodi.get(c.node_id), pcs.get(c.id, [])) for c in clienti]
 
 
 class ClienteIn(BaseModel):
@@ -222,7 +227,27 @@ async def crea_cliente(body: ClienteIn, request: Request, user: User = Depends(r
     db.refresh(c)
     _audit(db, request, user, "client_salvanza_cliente", "salvanza", c.id,
            f"cliente {codice} su {nodo.name}/{ds}, namespace {c.namespace}, chiave {c.chiave_impronta}")
-    return _cliente_json(c, nodo, [])
+    return _cliente_json(db, c, nodo, [])
+
+
+class ControlloIn(BaseModel):
+    giorni_fermo: int
+    conservazione: Optional[Dict[str, Any]] = None
+
+
+@router.put("/clienti/{cid}/controllo")
+async def imposta_controllo(cid: int, body: ControlloIn, request: Request, user: User = Depends(require_admin),
+                            db: Session = Depends(get_db)):
+    """Soglia «fermo» e conservazione voluta. Si scrivono solo qui: sul PBS non cambia niente."""
+    c = _cliente(db, cid)
+    if not 1 <= body.giorni_fermo <= 60:
+        raise HTTPException(status_code=400, detail="Giorni non validi: da 1 a 60")
+    c.conservazione = stato_backup.controlla_conservazione(body.conservazione)
+    c.giorni_fermo = body.giorni_fermo
+    db.commit()
+    _audit(db, request, user, "client_salvanza_controllo", "salvanza", c.id,
+           f"fermo dopo {c.giorni_fermo} giorni, conservazione voluta {c.conservazione or 'non decisa'}")
+    return {"ok": True}
 
 
 @router.get("/clienti/{cid}/chiave")
@@ -327,7 +352,9 @@ async def rifai_pacchetto(pid: int, request: Request, user: User = Depends(requi
     """Link nuovo (pacchetto perso o link scaduto): il gettone vecchio si toglie subito."""
     p = _pc(db, pid)
     c = _cliente(db, p.cliente_id)
-    if p.stato == "attivo":
+    # Anche «in attesa»: se il PBS ha creato il gettone ma la risposta si è persa, il gettone c'è
+    # già e ogni nuovo download fallirebbe. Togliere un gettone che non c'è non è un errore.
+    if p.stato != "revocato":
         try:
             await pbs_cs.revoca_pc(_nodo(db, c.node_id), c.datastore, c.codice, p.nome)
         except pbs_cs.ErrorePBS as e:

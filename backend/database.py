@@ -1304,6 +1304,8 @@ class SalvanzaCliente(Base):
     cartelle = Column(JSON, nullable=True)
     orario = Column(String(5), nullable=True)
     esclusioni = Column(JSON, nullable=True)
+    giorni_fermo = Column(Integer, nullable=True)    # dopo quanti giorni un PC è «fermo» (None = di serie)
+    conservazione = Column(JSON, nullable=True)      # {"keep-daily": 14, …}: scritta, mai applicata da qui
     creato = Column(DateTime, default=datetime.utcnow)
     creato_da = Column(String(100), nullable=True)
 

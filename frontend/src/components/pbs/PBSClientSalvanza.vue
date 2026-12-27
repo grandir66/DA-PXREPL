@@ -54,11 +54,39 @@
             {{ t('clientSalvanza.chiaveImpronta', { f: c.chiave_impronta || '—' }) }} ·
             {{ t('clientSalvanza.cosaSalva', { cartelle: c.cartelle.join(', '), orario: c.orario }) }}
           </div>
+          <p v-if="c.lettura.motivo" class="cs-avviso">
+            ▲ {{ t(`clientSalvanza.lettura.${c.lettura.motivo}`) }}
+            <template v-if="c.lettura.quando">{{ t('clientSalvanza.lettura.ultima', { quando: dataOra(c.lettura.quando) }) }}</template>
+          </p>
+          <p v-else-if="daGuardare(c).length" class="cs-avviso">
+            ✕ {{ t('clientSalvanza.daGuardare', { pc: daGuardare(c).map(p => p.nome).join(', ') }) }}
+          </p>
+          <div class="cs-riga cs-piccolo">
+            <span>{{ t('clientSalvanza.fermoDopo', { n: c.giorni_fermo }) }} · {{ t('clientSalvanza.conservazione') }}:
+              <strong>{{ testoConservazione(c.conservazione) || t('clientSalvanza.nonDecisa') }}</strong></span>
+            <button class="btn btn-secondary btn-sm" @click="apriControllo(c)"><Icon name="settings" :size="14" /> {{ t('comune.modifica') }}</button>
+          </div>
+          <div class="cs-muted cs-piccolo">
+            <template v-if="c.lettura.motivo === 'mai_letto'">{{ t('clientSalvanza.pruneNonLetto') }}</template>
+            <template v-else-if="!c.prune_pbs.length">{{ t('clientSalvanza.pruneNessuno') }}</template>
+            <div v-for="j in c.prune_pbs" :key="j.job_id">
+              {{ t('clientSalvanza.pruneJob', { job: j.job_id, tiene: testoConservazione(j.tiene) || t('clientSalvanza.tuttiBackup') }) }}
+              <strong v-if="j.uguale === true">✓ {{ t('clientSalvanza.pruneUguale') }}</strong>
+              <strong v-else-if="j.uguale === false">▲ {{ t('clientSalvanza.pruneDiverso') }}</strong>
+            </div>
+          </div>
           <table class="data-table cs-tabella">
-            <thead><tr><th>{{ t('clientSalvanza.pc') }}</th><th>{{ t('comune.stato') }}</th><th>{{ t('clientSalvanza.gettone') }}</th><th>{{ t('clientSalvanza.ultimoPacchetto') }}</th><th></th></tr></thead>
+            <thead><tr><th>{{ t('clientSalvanza.pc') }}</th><th>{{ t('clientSalvanza.ultimoBackup') }}</th><th>{{ t('clientSalvanza.installazione') }}</th><th>{{ t('clientSalvanza.gettone') }}</th><th>{{ t('clientSalvanza.ultimoPacchetto') }}</th><th></th></tr></thead>
             <tbody>
               <tr v-for="p in c.pc" :key="p.id">
                 <td><strong>{{ p.nome }}</strong> <span class="cs-muted">{{ nomeSistema(p.sistema || 'windows') }}</span></td>
+                <td>
+                  <StatusPill v-bind="segnoBackup(p.backup)" :dot="false" />
+                  <div v-if="p.backup.ultimo" class="cs-piccolo">{{ dataOra(p.backup.ultimo) }}<template v-if="p.backup.con_avvisi"> · ▲ {{ t('clientSalvanza.conAvvisi') }}</template></div>
+                  <div v-if="p.backup.visto_dal" class="cs-muted">{{ t('clientSalvanza.vistoDal', { quando: dataOra(p.backup.visto_dal) }) }}</div>
+                  <div v-if="p.backup.in_corso" class="cs-muted">● {{ t('clientSalvanza.inCorso') }}</div>
+                  <div v-if="p.backup.ultimo_errore" class="cs-muted">✕ {{ t('clientSalvanza.ultimoErrore', { quando: dataOra(p.backup.ultimo_errore.quando), testo: p.backup.ultimo_errore.testo || '—' }) }}</div>
+                </td>
                 <td><StatusPill :label="p.stato === 'attivo' ? t('clientSalvanza.attivo') : p.stato === 'in_attesa' ? t('clientSalvanza.inAttesa') : t('clientSalvanza.revocato')"
                                 :tone="p.stato === 'attivo' ? 'success' : p.stato === 'in_attesa' ? 'warning' : 'neutral'"
                                 :icon="p.stato === 'attivo' ? 'check' : p.stato === 'in_attesa' ? 'alert-triangle' : 'x'" :dot="false" /></td>
@@ -69,7 +97,7 @@
                   <button v-if="p.stato !== 'revocato'" class="btn btn-danger btn-sm" :disabled="!!occupato" @click="revoca(p)">{{ t('clientSalvanza.revoca') }}</button>
                 </td>
               </tr>
-              <tr v-if="!c.pc.length"><td colspan="5" class="empty-state-cell">{{ t('clientSalvanza.nessunPC') }}</td></tr>
+              <tr v-if="!c.pc.length"><td colspan="6" class="empty-state-cell">{{ t('clientSalvanza.nessunPC') }}</td></tr>
             </tbody>
           </table>
         </article>
@@ -113,6 +141,23 @@
         <button class="btn btn-primary" :disabled="!!occupato || !nc.node_id || !nc.datastore || !nc.codice" @click="creaCliente">
           {{ occupato === 'cliente' ? t('clientSalvanza.creoInCorso') : t('clientSalvanza.crea') }}
         </button>
+      </template>
+    </ModalDialog>
+
+    <!-- Controllo e conservazione -->
+    <ModalDialog v-model:visible="controlloVisibile" :title="t('clientSalvanza.controlloTitolo')" width="520px">
+      <div class="form-group">
+        <label>{{ t('clientSalvanza.giorniFermo') }}</label>
+        <input v-model.number="ctl.giorni" type="number" min="1" max="60" class="form-input cs-stretto" />
+      </div>
+      <p class="cs-avviso">▲ {{ t('clientSalvanza.conservazioneNota') }}</p>
+      <div v-for="k in CAMPI" :key="k" class="form-group">
+        <label>{{ t(`clientSalvanza.keep.${k}`) }}</label>
+        <input v-model.number="ctl.tiene[k]" type="number" min="0" max="1000" class="form-input cs-stretto" />
+      </div>
+      <template #footer>
+        <button class="btn btn-secondary" @click="controlloVisibile = false">{{ t('comune.annulla') }}</button>
+        <button class="btn btn-primary" :disabled="!!occupato || !ctl.giorni" @click="salvaControllo">{{ t('comune.salva') }}</button>
       </template>
     </ModalDialog>
 
@@ -183,7 +228,7 @@ import StatusPill from '../ui/StatusPill.vue'
 import AdminGate from '../ui/AdminGate.vue'
 import ModalDialog from '../ModalDialog.vue'
 import QRCode from 'qrcode'
-import cs, { SISTEMI, salvaFile, type ClienteSalvanza, type InstallerStato, type NodoPBS, type PCSalvanza } from '../../services/clientSalvanza'
+import cs, { SISTEMI, salvaFile, type BackupPC, type ClienteSalvanza, type Conservazione, type InstallerStato, type NodoPBS, type PCSalvanza } from '../../services/clientSalvanza'
 import { confirmDangerous } from '../../stores/confirm'
 import { useToast, errorMessage } from '../../stores/toast'
 import { dataOra } from '../../utils/formato'
@@ -217,6 +262,46 @@ function nomeSistema(s: string): string {
     'macos-x64': t('clientSalvanza.sis.macos_x64'),
   }
   return nomi[s] || s
+}
+
+const CAMPI = ['last', 'daily', 'weekly', 'monthly', 'yearly'] as const
+const controlloVisibile = ref(false)
+const ctl = reactive<{ id: number; giorni: number; tiene: Record<string, number> }>({ id: 0, giorni: 4, tiene: {} })
+
+/** Parola e segno per lo stato del backup: mai solo il colore. */
+function segnoBackup(b: BackupPC): { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral'; icon: string } {
+  const label = t(`clientSalvanza.backup.${b.stato}`, { n: b.giorni ?? 0 })
+  if (b.stato === 'ok') return { label, tone: 'success', icon: 'check' }
+  if (b.stato === 'fermo' || b.stato === 'fallito') return { label, tone: 'danger', icon: 'x' }
+  if (b.stato === 'revocato' || b.stato === 'in_attesa') return { label, tone: 'neutral', icon: 'minus' }
+  return { label, tone: 'warning', icon: 'alert-triangle' }
+}
+
+function daGuardare(c: ClienteSalvanza): PCSalvanza[] {
+  return c.pc.filter(p => ['fermo', 'fallito', 'mai', 'nessuno_visto'].includes(p.backup.stato))
+}
+
+function testoConservazione(v: Conservazione): string {
+  return Object.entries(v).filter(([, n]) => n)
+    .map(([k, n]) => t(`clientSalvanza.keepBreve.${k.replace('keep-', '')}`, { n })).join(', ')
+}
+
+function apriControllo(c: ClienteSalvanza) {
+  ctl.id = c.id
+  ctl.giorni = c.giorni_fermo
+  ctl.tiene = Object.fromEntries(CAMPI.map(k => [k, c.conservazione['keep-' + k] || 0]))
+  controlloVisibile.value = true
+}
+
+async function salvaControllo() {
+  occupato.value = 'altro'
+  try {
+    // Un campo svuotato arriva come stringa vuota: vale zero, cioè «non impostato».
+    await cs.impostaControllo(ctl.id, ctl.giorni, Object.fromEntries(CAMPI.map(k => ['keep-' + k, Number(ctl.tiene[k]) || 0])))
+    toast.success(t('clientSalvanza.controlloSalvato'))
+    controlloVisibile.value = false
+    await carica()
+  } catch (e) { toast.error(errorMessage(e)) } finally { occupato.value = '' }
 }
 
 const manoVisibile = ref(false)
@@ -366,6 +451,7 @@ onMounted(carica)
 .cs-spazio { flex: 1; }
 .cs-muted { color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .cs-piccolo { margin: var(--space-1) 0 var(--space-2); }
+.cs-avviso { margin: var(--space-2) 0; font-weight: 600; }
 .cs-stretto { width: 8rem; }
 .cs-mono { font-family: var(--font-mono, monospace); font-size: var(--font-size-sm); word-break: break-all; }
 .cs-tabella { margin-top: var(--space-3); }

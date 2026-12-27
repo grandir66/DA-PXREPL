@@ -272,3 +272,87 @@ def test_carica_a_mano_riconosce_il_sistema(tmp_path):
         assert not installer.file_pronto("2.1.0", "windows")
         with pytest.raises(installer.ErroreInstaller):
             installer.carica("2.1.0", b"X", "", "altro.exe")
+
+
+# ---------------------------------------------------- ultimo backup e conservazione (28/12/2026)
+
+from datetime import datetime, timedelta  # noqa: E402
+
+ORA = datetime(2026, 12, 28, 12, 0)
+
+
+def _parco(db, nodo, *, creato=ORA - timedelta(days=10), letto=ORA - timedelta(minutes=10), accesa=True,
+           stato="attivo", task=()):
+    """Un PC, la lettura del PBS e i task `(giorni fa, esito)`; un task altrui dà la copertura."""
+    from database import PBSDatastoreStato, PBSTask, SalvanzaCliente, SalvanzaPC
+    from services import pbs_raccolta
+    pbs_raccolta.imposta(db, accesa)
+    c = SalvanzaCliente(node_id=nodo.id, datastore="Synology", codice="pc", nome="x", namespace="pc",
+                        utente_pbs="pc@pbs", chiave_cifrata="enc:v1:x")
+    db.add(c); db.commit()
+    p = SalvanzaPC(cliente_id=c.id, nome="PC-01", token_id="pc@pbs!PC-01", stato=stato, creato=creato)
+    db.add(p)
+    if letto:
+        db.add(PBSDatastoreStato(node_id=nodo.id, datastore="Synology", aggiornato=letto))
+    righe = [(20, "success", "altro@pbs")] + [(g, e, "pc@pbs!PC-01") for g, e in task]
+    for i, (g, e, chi) in enumerate(righe):
+        quando = ORA - timedelta(days=g)
+        db.add(PBSTask(node_id=nodo.id, upid=f"UPID:{i}", worker_type="backup", datastore="Synology", utente=chi,
+                       worker_id="Synology:pc:host/x", started_at=quando, esito=e,
+                       ended_at=None if e == "running" else quando, status="OK" if e == "success" else e))
+    db.commit()
+    return c, p
+
+
+@pytest.mark.parametrize("dati,atteso", [
+    ({"task": [(1, "success")]}, "ok"),
+    ({"task": [(1, "warning")]}, "ok"),
+    ({"task": [(5, "success")]}, "fermo"),
+    ({"task": [(5, "success"), (1, "failed")]}, "fermo"),
+    ({"task": [(2, "success"), (1, "failed")]}, "fallito"),
+    ({"task": [(2, "failed"), (1, "success")]}, "ok"),
+    ({}, "mai"),
+    ({"task": [(1, "failed")]}, "mai"),
+    ({"creato": ORA - timedelta(days=100)}, "nessuno_visto"),
+    ({"stato": "in_attesa"}, "in_attesa"),
+    ({"stato": "revocato", "task": [(9, "success")]}, "revocato"),
+    ({"task": [(5, "success")], "letto": ORA - timedelta(hours=3)}, "non_letto"),
+    ({"letto": None}, "non_letto"),
+    ({"accesa": False}, "non_letto"),
+])
+def test_stato_del_backup_di_un_pc(db, pbs_node, dati, atteso):
+    """«Mai arrivato» e «non riesco a leggere il PBS» sono cose diverse."""
+    from services.client_salvanza import stato_backup
+    c, p = _parco(db, pbs_node, **dati)
+    assert stato_backup.stati_pc(db, c, pbs_node, [p], ORA)["pc"][p.id]["stato"] == atteso
+
+
+def test_conservazione_si_scrive_e_non_tocca_il_pbs(client, db, admin_token, operator_token, pbs_node):
+    from database import PBSJobPianificato
+    from services import pbs_raccolta
+    c, _ = _parco(db, pbs_node)
+    for jid, conf in [("suo", {"ns": "pc", "keep-daily": 14}), ("radice", {"keep-last": 3}),
+                      ("solo-radice", {"max-depth": 0, "keep-last": 1}), ("altro", {"ns": "vm", "keep-last": 1}),
+                      ("spento", {"ns": "pc", "disable": True, "keep-last": 1})]:
+        db.add(PBSJobPianificato(node_id=pbs_node.id, tipo="prune", job_id=jid, datastore="Synology", config=conf))
+    db.commit()
+    via = f"/api/client-salvanza/clienti/{c.id}/controllo"
+    corpo = {"giorni_fermo": 7, "conservazione": {"keep-daily": 14, "keep-weekly": 0}}
+    with patch.object(pbs_raccolta, "_esegui", AsyncMock()) as sul_pbs:
+        assert client.put(via, headers=_h(operator_token), json=corpo).status_code == 403
+        assert client.put(via, headers=_h(admin_token), json=corpo).status_code == 200
+        for no in ({"keep-daily": -1}, {"keep-daily": "3"}, {"delete": 1}):
+            assert client.put(via, headers=_h(admin_token), json={"giorni_fermo": 7, "conservazione": no}).status_code == 400
+        assert client.put(via, headers=_h(admin_token), json={"giorni_fermo": 0}).status_code == 400
+        j = client.get("/api/client-salvanza/clienti", headers=_h(admin_token)).json()[0]
+    assert not sul_pbs.called
+    assert j["giorni_fermo"] == 7 and j["conservazione"] == {"keep-daily": 14}
+    assert {x["job_id"]: x["uguale"] for x in j["prune_pbs"]} == {"suo": True, "radice": False}
+
+
+def test_rifai_toglie_il_gettone_anche_a_un_pc_in_attesa(client, db, admin_token, pbs_node):
+    """Gettone creato sul PBS ma risposta persa: senza revoca ogni nuovo link fallirebbe."""
+    _, p = _parco(db, pbs_node, stato="in_attesa")
+    with patch.object(pbs_cs, "revoca_pc", AsyncMock()) as revoca:
+        assert client.post(f"/api/client-salvanza/pc/{p.id}/rifai", headers=_h(admin_token)).status_code == 200
+    assert revoca.call_count == 1

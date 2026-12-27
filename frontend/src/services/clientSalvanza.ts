@@ -15,7 +15,30 @@ export interface NodoPBS {
   datastores: string[]
 }
 
+export type StatoBackupPC =
+  'ok' | 'fermo' | 'fallito' | 'mai' | 'nessuno_visto' | 'non_letto' | 'in_attesa' | 'revocato'
+
+export interface BackupPC {
+  stato: StatoBackupPC
+  ultimo: string | null
+  giorni: number | null
+  con_avvisi: boolean
+  in_corso: boolean
+  ultimo_errore: { quando: string | null; testo: string | null } | null
+  visto_dal: string | null
+}
+
+export type Conservazione = Record<string, number>
+
+export interface PrunePBS {
+  job_id: string
+  schedule: string | null
+  tiene: Conservazione
+  uguale: boolean | null
+}
+
 export interface PCSalvanza {
+  backup: BackupPC
   id: number
   nome: string
   sistema: string
@@ -39,6 +62,10 @@ export interface ClienteSalvanza {
   cartelle: string[]
   orario: string
   esclusioni: string[]
+  giorni_fermo: number
+  conservazione: Conservazione
+  prune_pbs: PrunePBS[]
+  lettura: { motivo: 'nodo_assente' | 'spenta' | 'mai_letto' | 'vecchia' | null; quando: string | null }
   creato: string | null
   creato_da: string | null
   pc: PCSalvanza[]
@@ -87,6 +114,8 @@ export default {
   nodi: () => apiClient.get<NodoPBS[]>(`${B}/nodi`),
   clienti: () => apiClient.get<ClienteSalvanza[]>(`${B}/clienti`),
   creaCliente: (c: NuovoCliente) => apiClient.post<ClienteSalvanza>(`${B}/clienti`, c, { timeout: 180000 }),
+  impostaControllo: (id: number, giorni_fermo: number, conservazione: Conservazione) =>
+    apiClient.put(`${B}/clienti/${id}/controllo`, { giorni_fermo, conservazione }),
   chiave: (id: number) => apiClient.get(`${B}/clienti/${id}/chiave`, { responseType: 'blob' }),
   nuovoPC: (clienteId: number, nome: string, sistema = 'windows') =>
     apiClient.post<LinkInstallazione>(`${B}/clienti/${clienteId}/pc`, { nome, sistema }),

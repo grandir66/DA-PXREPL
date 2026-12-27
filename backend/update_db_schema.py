@@ -161,6 +161,10 @@ def update_schema():
             # Job con più VM (3.37.0). La tabella `replica_lotti` la crea create_all.
             _ensure_column(conn, "sync_jobs", "lotto_id", "INTEGER")
 
+            # Backup dei PC: soglia «fermo» e conservazione voluta.
+            _ensure_column(conn, "salvanza_clienti", "giorni_fermo", "INTEGER")
+            _ensure_column(conn, "salvanza_clienti", "conservazione", "JSON")
+
             # Parametri sync_method=pve_native (3.17.0): vzdump+scp+qmrestore
             # senza dipendenza da ZFS/BTRFS/PBS.
             _ensure_column(conn, "sync_jobs", "dump_dir", "VARCHAR(255)")
