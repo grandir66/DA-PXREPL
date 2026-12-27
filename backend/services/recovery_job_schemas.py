@@ -197,3 +197,4 @@ class DirectRestoreRequest(BaseModel):
     dest_vmid: Optional[int] = Field(None, gt=0, le=999999, description="VMID destinazione (opzionale)")
     dest_storage: Optional[str] = Field(None, description="Storage destinazione (opzionale)")
     vm_type: str = Field(default="qemu", pattern="^(qemu|lxc)$", description="Tipo VM")
+    sovrascrivi: bool = Field(default=False, description="Scrivi sopra alla macchina che ha già quel VMID")

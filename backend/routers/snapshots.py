@@ -12,7 +12,7 @@ import logging
 
 from database import get_db, Node, Dataset, User, JobLog, VMSnapshotConfig, SyncJob
 from services.ssh_service import ssh_service
-from services import argomenti_sicuri
+from services import argomenti_sicuri, stato_ospite
 from services.sanoid_service import sanoid_service, DEFAULT_TEMPLATES
 from routers.auth import get_current_user, require_operator, log_audit
 
@@ -213,6 +213,7 @@ async def rollback_snapshot(
         raise HTTPException(status_code=403, detail="Accesso negato a questo nodo")
     
     argomenti_sicuri.snapshot_completo(full_name)
+    await stato_ospite.esigi_dataset_fermo(node, full_name.split("@")[0])
     # Costruisci comando rollback
     force_flag = "-r" if force else ""
     cmd = f"zfs rollback {force_flag} {full_name}"

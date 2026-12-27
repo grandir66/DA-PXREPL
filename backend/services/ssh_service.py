@@ -3,6 +3,8 @@ SSH Service - Gestione connessioni SSH ai nodi Proxmox
 """
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
+
 import paramiko
 import socket
 import threading
@@ -58,6 +60,13 @@ class SSHService:
     # tempesta — ~2.000 connect falliti l'ora — teneva il nodo scartante.
     QUARANTENA_SEC = 60
 
+    # Sopra questo tempo massimo un comando è «lungo» (repliche, vzdump,
+    # ripristini, migrazioni: 3600 e 7200 s) e gira in un pool suo. Nel pool
+    # predefinito, min(32, CPU+4) thread, quattro corse di ore lasciavano in
+    # coda le chiamate delle pagine e i controlli dello scheduler.
+    COMANDO_LUNGO_S = 900
+    COMANDI_LUNGHI_INSIEME = 24
+
     def __init__(self):
         self._connections: Dict[str, paramiko.SSHClient] = {}
         # P-14/B11: il pool è letto/scritto da thread diversi (run_in_executor).
@@ -67,6 +76,8 @@ class SSHService:
         self._lock = threading.Lock()
         self._host_locks: Dict[str, threading.Lock] = {}
         self._quarantena: Dict[str, tuple] = {}  # key -> (scade_a, ultimo errore)
+        self._pool_lunghi = ThreadPoolExecutor(
+            max_workers=self.COMANDI_LUNGHI_INSIEME, thread_name_prefix="ssh-lungo")
         # Override se siamo root
         if os.geteuid() == 0:
             self.DEFAULT_KEY_PATH = "/root/.ssh/id_rsa"
@@ -209,10 +220,58 @@ class SSHService:
         e vivo (una replica di ore) non viene toccato.
         """
         while not channel.status_event.wait(self.ATTESA_ESITO_PASSO_S):
-            transport = channel.get_transport() if hasattr(channel, "get_transport") else None
-            if transport is not None and not transport.is_active():
-                raise ConnectionError(f"connessione SSH verso {hostname} caduta durante il comando")
+            self._alza_se_caduta(channel, hostname)
         return channel.recv_exit_status()
+
+    @staticmethod
+    def _alza_se_caduta(channel, hostname: str) -> None:
+        transport = channel.get_transport() if hasattr(channel, "get_transport") else None
+        if transport is not None and not transport.is_active():
+            raise ConnectionError(f"connessione SSH verso {hostname} caduta durante il comando")
+
+    def _leggi_mentre_gira(self, channel, hostname: str) -> Tuple[bytes, bytes]:
+        """Quello che il comando scrive, letto mentre gira, fino al suo esito.
+
+        Leggendo solo dopo l'esito, un comando che scrive più della finestra
+        SSH (2 MB) si fermava ad aspettare noi e noi lui: non finiva mai.
+        Nessun tempo massimo, come in `_attendi_esito`: un comando lungo e muto
+        non viene toccato, uno col trasporto morto sì.
+        """
+        uscita, errori = bytearray(), bytearray()
+        passo, controllo = 0.005, time.monotonic()
+        while not channel.status_event.is_set():
+            letto = False
+            while channel.recv_ready():
+                uscita += channel.recv(65536)
+                letto = True
+            while channel.recv_stderr_ready():
+                errori += channel.recv_stderr(65536)
+                letto = True
+            if letto:
+                passo = 0.005
+                continue
+            if time.monotonic() - controllo >= self.ATTESA_ESITO_PASSO_S:
+                self._alza_se_caduta(channel, hostname)
+                controllo = time.monotonic()
+            channel.status_event.wait(passo)
+            passo = min(passo * 2, 0.25)
+        return bytes(uscita), bytes(errori)
+
+    def _esegui(self, client, command: str, timeout: int, hostname: str) -> SSHResult:
+        stdin, stdout, stderr = client.exec_command(command, timeout=timeout)
+        uscita, errori = self._leggi_mentre_gira(stdout.channel, hostname)
+        exit_code = self._attendi_esito(stdout.channel, hostname)
+        uscita += stdout.read()          # quel che resta dopo l'esito, fino alla chiusura
+        errori += stderr.read()
+        return SSHResult(
+            success=(exit_code == 0),
+            stdout=uscita.decode('utf-8', errors='replace'),
+            stderr=errori.decode('utf-8', errors='replace'),
+            exit_code=exit_code
+        )
+
+    def _pool(self, timeout: Optional[int]) -> Optional[ThreadPoolExecutor]:
+        return self._pool_lunghi if timeout and timeout > self.COMANDO_LUNGO_S else None
 
     async def execute(
         self,
@@ -228,18 +287,7 @@ class SSHService:
         def _execute():
             try:
                 client = self._get_client(hostname, port, username, key_path)
-                stdin, stdout, stderr = client.exec_command(command, timeout=timeout)
-                
-                exit_code = self._attendi_esito(stdout.channel, hostname)
-                stdout_text = stdout.read().decode('utf-8', errors='replace')
-                stderr_text = stderr.read().decode('utf-8', errors='replace')
-                
-                return SSHResult(
-                    success=(exit_code == 0),
-                    stdout=stdout_text,
-                    stderr=stderr_text,
-                    exit_code=exit_code
-                )
+                return self._esegui(client, command, timeout, hostname)
             except HostInQuarantena as e:
                 # Già loggato il connect che l'ha causata: qui non si grida.
                 logger.debug(str(e))
@@ -254,7 +302,7 @@ class SSHService:
                 )
         
         loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(None, _execute)
+        return await loop.run_in_executor(self._pool(timeout), _execute)
     
     async def execute_script_from_content(
         self,
@@ -281,10 +329,7 @@ class SSHService:
                 sftp.chmod(remote_tmp_path, 0o755)
                 
                 # 2. Execute script
-                stdin, stdout, stderr = client.exec_command(remote_tmp_path, timeout=timeout)
-                exit_code = self._attendi_esito(stdout.channel, hostname)
-                stdout_text = stdout.read().decode('utf-8', errors='replace')
-                stderr_text = stderr.read().decode('utf-8', errors='replace')
+                esito = self._esegui(client, remote_tmp_path, timeout, hostname)
                 
                 # 3. Cleanup
                 try:
@@ -292,12 +337,7 @@ class SSHService:
                 except:
                     pass
                 
-                return SSHResult(
-                    success=(exit_code == 0),
-                    stdout=stdout_text,
-                    stderr=stderr_text,
-                    exit_code=exit_code
-                )
+                return esito
             except HostInQuarantena as e:
                 logger.debug(str(e))
                 return SSHResult(success=False, stdout="", stderr=str(e), exit_code=-1)
@@ -319,7 +359,7 @@ class SSHService:
                 if sftp: sftp.close()
 
         loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(None, _execute_script)
+        return await loop.run_in_executor(self._pool(timeout), _execute_script)
     
     async def test_connection(
         self,
