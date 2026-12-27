@@ -203,7 +203,7 @@ Visto nel codice: nessun gettone API in uso (`api_keys` senza rotte), quindi la 
 - Minori della revisione, non fatti (da decidere con Riccardo): accendere la 2FA dal profilo senza chiedere la password attuale (con un gettone rubato si chiude fuori il titolare); il cambio password non revoca i gettoni (con `versione_token` basterebbe una riga, ma butterebbe fuori anche la sessione corrente senza un gettone nuovo).
 - [x] Rilascio 3.44.0 da `main` (11/12): commit `8928dff`, tag e release `v3.44.0`, cancello del backend 738 verdi
 - [x] **Domarc (CT 332) alla 3.44.0 dall'11/12, 01:20** (Riccardo: «Sì, aggiorna Domarc»): nessuna corsa in piedi prima, orologio del CT sincronizzato (NTP sì); snapshot `pre-2fa-20261211` del CT 332 su DA-PX-04 e copia `/var/lib/dapx-unified/dapx.db.pre-2fa-20261211` (600); `update.sh` con esito 0, frontend ricompilato sul CT (`qrcode` installato), sei colonne nuove su `users` e tabella `codici_recupero_2fa`. Verifica: health 3.44.0 healthy, scheduler running; le rotte nuove rispondono (401 senza gettone o con sfida finta; `openapi.json` in esercizio è spento di proposito); obbligo `nessuno`, 0 utenti su 1 con la 2FA; `azzera_2fa.py --elenca` funziona; journal dei 10 minuti dopo senza errori né parole sensibili.
-- [ ] **Riccardo accende la 2FA sul suo utente** a Domarc (Profilo → Verifica in due passaggi) col telefono e salva i codici di recupero. Lo snapshot `pre-2fa-20261211` resta sul CT 332 (Riccardo, 11/12: «Tienilo ancora»): si toglie solo quando lo dice lui (`pct delsnapshot 332 pre-2fa-20261211` su DA-PX-04). Non visto a schermo a Domarc.
+- [ ] **Riccardo accende la 2FA sul suo utente** a Domarc (Profilo → Verifica in due passaggi) col telefono e salva i codici di recupero. Lo snapshot `pre-2fa-20261211` è stato tolto il 27/12 con gli altri vecchi del CT 332. Quello stato resta nel backup del 10/12 alle 19:35 e in `/var/lib/dapx-unified/dapx.db.pre-2fa-20261211`; se la 2FA chiude fuori basta `azzera_2fa.py` da root sul CT. Non visto a schermo a Domarc.
 - [x] Consuntivo nel piano
 - Visto durante il giro, da fare a parte: la pagina Impostazioni aperta da un operator chiede `/api/settings/auth/config` (solo admin) e mostra «Errore nel caricamento delle impostazioni»; difetto vecchio, non della 2FA.
 - DTS non si tocca finché non lo dice Riccardo.
@@ -830,7 +830,7 @@ Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli 
 - [x] Riccardo, 11/12: «Sì, aggiorna DTS». LXC 124 su DTS-PX-04 dalla 3.49.0 alla 3.49.1 alle 15:20, nessuna copia in corso; snapshot `pre-pxrepl-3491-20261211` prima. Dopo: «healthy», nessun errore nel registro.
 - [ ] Da leggere: la corsa delle 02:00 del 12/12 di «Funzione» deve chiudere «con avvisi» con l'elenco delle cartelle non lette, e mandare l'avviso.
 - [ ] Sul Synology-DTS2 il permesso di lettura all'utente della copia resta da dare (Riccardo): finché manca, quelle cartelle non sono nella copia.
-- [ ] Snapshot dell'LXC 124 da togliere quando Riccardo lo dice: cinque, dal `pre-pxrepl-3395-20261210` al `pre-pxrepl-3491-20261211`. Sull'LXC 332 c'è `pre-pxrepl-3491-20261211`.
+- [ ] Snapshot dell'LXC 124 da togliere quando Riccardo lo dice: cinque, dal `pre-pxrepl-3395-20261210` al `pre-pxrepl-3491-20261211`. Sull'LXC 332 resta solo `pre-pxrepl-3630-20261226` (27/12).
 
 ## 2026-12-13 — Agente Windows per PBS (voltpods/Windows-Agent-for-PBS)
 
