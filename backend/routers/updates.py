@@ -16,11 +16,15 @@ from datetime import datetime
 import json
 import httpx
 
-from database import get_db, SessionLocal
+from database import DATABASE_PATH, get_db, SessionLocal
 from routers.auth import require_admin, User
+from services import corse_aperte
 
 router = APIRouter(prefix="/api/updates", tags=["updates"])
 logger = logging.getLogger(__name__)
+
+# Avvio di questo processo: le righe del registro più vecchie non sono corse sue.
+AVVIO_PROCESSO = datetime.utcnow()
 
 # Stato aggiornamento globale
 update_status = {
@@ -566,9 +570,20 @@ async def get_update_status(user: User = Depends(require_admin)):
     )
 
 
+@router.get("/corse-aperte")
+def elenco_corse_aperte(user: User = Depends(require_admin)):
+    """Le corse che il riavvio interromperebbe. `noto: false` = non si sa."""
+    try:
+        return {"noto": True, "motivo": None, **corse_aperte.leggi(DATABASE_PATH, AVVIO_PROCESSO)}
+    except corse_aperte.StatoIgnoto as e:
+        logger.warning(f"Corse aperte non leggibili: {e}")
+        return {"noto": False, "motivo": str(e), "aperte": [], "residue": []}
+
+
 @router.post("/start", response_model=UpdateStartResponse)
 async def start_update(
     background_tasks: BackgroundTasks,
+    anche_con_corse_aperte: bool = False,
     user: User = Depends(require_admin)
 ):
     """Avvia aggiornamento"""
@@ -577,6 +592,13 @@ async def start_update(
     if update_status["in_progress"]:
         raise HTTPException(status_code=409, detail="Aggiornamento già in corso")
     
+    if not anche_con_corse_aperte:
+        stato = await asyncio.to_thread(elenco_corse_aperte, user)
+        if not stato["noto"]:
+            raise HTTPException(status_code=409, detail="Non si riesce a sapere se ci sono repliche o backup in corso: aggiornamento non avviato")
+        if stato["aperte"]:
+            raise HTTPException(status_code=409, detail="Ci sono repliche o backup in corso: aggiornamento non avviato")
+
     # Avvia aggiornamento in background
     background_tasks.add_task(run_update_process)
     

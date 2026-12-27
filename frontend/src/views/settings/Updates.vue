@@ -82,10 +82,23 @@
  <li>{{ t('aggiornamenti.avviso3') }}</li>
  </ul>
  </div>
- <button 
+ <div v-if="blocco" class="warning-box" role="alert">
+ <strong><Icon name="alert-triangle" :size="14" /> {{ blocco.noto ? t('aggiornamenti.corseAperte') : t('aggiornamenti.corseIgnote') }}</strong>
+ <ul v-if="blocco.aperte.length">
+ <li v-for="(c, i) in blocco.aperte" :key="i">{{ descriviCorsa(c) }}</li>
+ </ul>
+ <p v-if="!blocco.noto && blocco.motivo">{{ blocco.motivo }}</p>
+ <p>{{ blocco.noto ? t('aggiornamenti.corseNota') : t('aggiornamenti.corseIgnoteNota') }}</p>
+ <div class="blocco-azioni">
+ <button class="btn btn-secondary" @click="startUpdate(false)" :disabled="avvio">{{ t('aggiornamenti.corseRicontrolla') }}</button>
+ <button class="btn btn-danger" @click="startUpdate(true)" :disabled="avvio">{{ t('aggiornamenti.corseProcedi') }}</button>
+ </div>
+ </div>
+ <button
+ v-else
  class="btn btn-success btn-lg" 
- @click="startUpdate" 
- :disabled="updateStatus?.in_progress"
+ @click="startUpdate(false)" 
+ :disabled="avvio || updateStatus?.in_progress"
  >
  {{ updateStatus?.in_progress ? t('aggiornamenti.inCorso') : t('aggiornamenti.avvia') }}
  </button>
@@ -135,10 +148,13 @@ import AdminGate from '../../components/ui/AdminGate.vue';
 import Icon from '../../components/ui/Icon.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import updatesService from '../../services/updates';
-import type { UpdateCheckResult, UpdateStatus } from '../../services/updates';
+import { errorMessage, useToast } from '../../stores/toast';
+import { dataOra } from '../../utils/formato';
+import type { CorsaAperta, CorseAperte, UpdateCheckResult, UpdateStatus } from '../../services/updates';
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
+const toast = useToast()
 
 const currentVersion = ref<string>('');
 const updateInfo = ref<UpdateCheckResult | null>(null);
@@ -187,14 +203,53 @@ const checkForUpdates = async () => {
  }
 };
 
-const startUpdate = async () => {
+// Il riavvio tronca repliche e backup in corso: se ce ne sono, o se non si
+// riesce a saperlo, si mostra l'elenco e serve un secondo gesto esplicito.
+const blocco = ref<CorseAperte | null>(null);
+const avvio = ref(false);
+
+const startUpdate = async (ancheConCorseAperte: boolean) => {
+ avvio.value = true;
  try {
- await updatesService.startUpdate();
+ if (!ancheConCorseAperte) {
+ const corse = (await updatesService.getCorseAperte()).data;
+ blocco.value = !corse.noto || corse.aperte.length ? corse : null;
+ if (blocco.value) return;
+ }
+ await updatesService.startUpdate(ancheConCorseAperte);
+ blocco.value = null;
  // Avvia polling stato
  startStatusPolling();
  } catch (error) {
- console.error('Errore avvio aggiornamento:', error);
+ toast.error(t('aggiornamenti.erroreAvvio'), errorMessage(error));
+ } finally {
+ avvio.value = false;
  }
+};
+
+const tipoCorsa = (tipo: string): string => {
+ const nomi: Record<string, string> = {
+ sync: t('aggiornamenti.cSync'),
+ recovery: t('aggiornamenti.cRecovery'),
+ backup: t('aggiornamenti.cBackup'),
+ host_backup: t('aggiornamenti.cHost'),
+ file_replication: t('aggiornamenti.cFile'),
+ migration: t('aggiornamenti.cMigrazione'),
+ nas_sync: t('aggiornamenti.cNas'),
+ vm_snapshot: t('aggiornamenti.cSnapshot'),
+ replica_pbs: t('aggiornamenti.cReplicaPbs'),
+ restore: t('aggiornamenti.cRestore'),
+ };
+ return nomi[tipo] ?? tipo;
+};
+
+const descriviCorsa = (c: CorsaAperta): string => {
+ let testo = tipoCorsa(c.tipo);
+ if (c.nome) testo += `: ${c.nome}`;
+ else if (c.nodo) testo += ` · ${c.nodo}`;
+ if (c.vm_id) testo += ` — VM ${c.vm_nome || t('aggiornamenti.vmSenzaNome')} (${c.vm_id})`;
+ if (c.inizio) testo += ` · ${dataOra(c.inizio)}`;
+ return testo;
 };
 
 const fetchStatus = async () => {
@@ -363,6 +418,13 @@ onUnmounted(() => {
 .warning-box ul {
  margin: 0.5rem 0 0 1.5rem;
  padding: 0;
+}
+
+.blocco-azioni {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 12px;
+ margin-top: 1rem;
 }
 
 .btn-lg {

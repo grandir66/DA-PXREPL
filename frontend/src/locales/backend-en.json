@@ -12,6 +12,8 @@
   "Accesso negato al nuovo nodo sorgente": "Access denied to the new source node",
   "Account disabilitato": "Account disabled",
   "Aggiornamento già in corso": "Update already in progress",
+  "Ci sono repliche o backup in corso: aggiornamento non avviato": "Replications or backups are running: update not started",
+  "Non si riesce a sapere se ci sono repliche o backup in corso: aggiornamento non avviato": "Cannot tell whether replications or backups are running: update not started",
   "Autenticazione richiesta": "Authentication required",
   "Azione non valida": "Invalid action",
   "Backup già in esecuzione": "Backup already running",

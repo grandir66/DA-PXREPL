@@ -9,14 +9,17 @@
  <div class="settings-layout">
  <!-- Sidebar Navigation -->
  <div class="settings-sidebar">
- <div class="nav-item" :class="{ active: activeTab === 'general' }" @click="activeTab = 'general'">
+ <div class="nav-item" :class="{ active: activeTab === 'general' }" @click="activeTab = 'general'" v-if="isAdmin">
  <Icon name="wrench" :size="14" /> {{ t('impostazioni.sGenerale') }}
  </div>
- <div class="nav-item" :class="{ active: activeTab === 'notifications' }" @click="activeTab = 'notifications'">
+ <div class="nav-item" :class="{ active: activeTab === 'notifications' }" @click="activeTab = 'notifications'" v-if="isAdmin">
  <Icon name="bell" :size="14" /> {{ t('impostazioni.sNotifiche') }}
  </div>
  <div class="nav-item" :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'" v-if="isAdmin">
  <Icon name="users" :size="14" /> {{ t('impostazioni.sUtenti') }}
+ </div>
+ <div class="nav-item" :class="{ active: activeTab === 'accessi' }" @click="activeTab = 'accessi'" v-if="isAdmin">
+ <Icon name="shield" :size="14" /> {{ t('impostazioni.sAccessi') }}
  </div>
  <div class="nav-item" :class="{ active: activeTab === 'profile' }" @click="activeTab = 'profile'">
  <Icon name="user" :size="14" /> {{ t('impostazioni.sProfilo') }}
@@ -35,7 +38,7 @@
  <!-- Content Area -->
  <div class="settings-content">
  <!-- GENERAL TAB -->
- <div v-if="activeTab === 'general'" class="card">
+ <div v-if="activeTab === 'general' && isAdmin" class="card">
  <h3>{{ t('impostazioni.auth') }}</h3>
  <div class="card-body" v-if="authConfig">
  <div class="form-group">
@@ -189,6 +192,11 @@
  <UserManagement />
  </div>
 
+ <!-- ACCESSI TAB -->
+ <div v-if="activeTab === 'accessi' && isAdmin" class="card">
+ <RegistroAccessi />
+ </div>
+
  <!-- PROFILE TAB -->
  <div v-if="activeTab === 'profile'" class="card">
  <UserProfile />
@@ -230,6 +238,7 @@ import authService, { type ObbligoDueFattori } from '../services/auth';
 import PageHeader from '../components/ui/PageHeader.vue';
 import Icon from '../components/ui/Icon.vue';
 import UserManagement from './settings/UserManagement.vue';
+import RegistroAccessi from './settings/RegistroAccessi.vue';
 import UserProfile from './settings/UserProfile.vue';
 import Certificates from './settings/Certificates.vue';
 import SSHKeys from './settings/SSHKeys.vue';
@@ -255,6 +264,11 @@ onMounted(async () => {
  // Load user info for permissions
  const userRes = await authService.getMe();
  currentUser.value = userRes.data;
+ // Notifiche e accesso li legge solo un admin: agli altri resta il profilo.
+ if (!isAdmin.value) {
+ activeTab.value = 'profile';
+ return;
+ }
 
  // Load settings
  const [notifRes, authRes] = await Promise.all([
@@ -263,7 +277,7 @@ onMounted(async () => {
  ]);
  notifications.value = notifRes.data;
  authConfig.value = authRes.data;
- if (isAdmin.value) await Promise.all([caricaRecupero(), caricaObbligo()]);
+ await Promise.all([caricaRecupero(), caricaObbligo()]);
  } catch (e) {
  toast.error(t('impostazioni.erroreCarico'), errorMessage(e));
  }

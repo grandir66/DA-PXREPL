@@ -997,7 +997,8 @@
     "erroreRiepilogo": "Errore nell'invio del riepilogo",
     "recuperoAcceso": "Recupero all'avvio acceso",
     "recuperoSpento": "Recupero all'avvio spento",
-    "provaInviata": "Prova {canale} inviata"
+    "provaInviata": "Prova {canale} inviata",
+    "sAccessi": "Accessi"
   },
   "aggiornamenti": {
     "titolo": "Aggiornamenti",
@@ -1025,7 +1026,25 @@
     "terminale": "Aggiornamento da terminale",
     "terminaleNota": "In alternativa puoi lanciare l'aggiornamento dal terminale:",
     "erroreStorico": "Impossibile caricare CHANGELOG.md",
-    "ultimoControllo": "Ultimo controllo: {quando}"
+    "ultimoControllo": "Ultimo controllo: {quando}",
+    "corseAperte": "Ci sono repliche o backup in corso",
+    "corseNota": "Il riavvio li interromperebbe a metà. Aspetta che finiscano, oppure procedi lo stesso.",
+    "corseIgnote": "Non si riesce a sapere se ci sono repliche o backup in corso",
+    "corseIgnoteNota": "Se ce ne sono, il riavvio li interrompe a metà.",
+    "corseRicontrolla": "Ricontrolla e avvia",
+    "corseProcedi": "Aggiorna lo stesso",
+    "erroreAvvio": "Aggiornamento non avviato",
+    "vmSenzaNome": "senza nome",
+    "cSync": "Replica VM",
+    "cRecovery": "Ripristino via PBS",
+    "cBackup": "Backup PBS",
+    "cHost": "Backup host",
+    "cFile": "Replica file",
+    "cMigrazione": "Migrazione",
+    "cNas": "Copia NAS",
+    "cSnapshot": "Snapshot VM",
+    "cReplicaPbs": "Replica via PBS",
+    "cRestore": "Ripristino"
   },
   "chiaviSsh": {
     "titolo": "Chiavi SSH",
@@ -2540,5 +2559,31 @@
     "erroreCrea": "Chiave non creata",
     "erroreSpegni": "Pannello non spento",
     "erroreCopia": "Copia non riuscita"
+  },
+  "accessi": {
+    "titolo": "Registro degli accessi",
+    "aiuto": "Chi è entrato e chi ha provato a entrare nell'interfaccia. Le righe restano un anno. Il MAC c'è solo per chi è sulla stessa rete di DA-PXREPL.",
+    "esito": "Esito",
+    "riusciti": "Riusciti",
+    "falliti": "Falliti",
+    "riuscito": "Riuscito",
+    "fallito": "Fallito",
+    "ip": "Indirizzo IP",
+    "mac": "MAC",
+    "quanti": "Righe",
+    "filtra": "Filtra",
+    "valoreIntero": "valore intero",
+    "quando": "Data e ora",
+    "motivo": "Dettaglio",
+    "programma": "Browser o programma",
+    "vuoto": "Nessun accesso con questi filtri",
+    "conto": "{n} accessi, dal più recente",
+    "contoTetto": "Gli ultimi {n} accessi: possono essercene altri più vecchi",
+    "erroreCarico": "Registro non caricato",
+    "mMetodo": "Metodo: {metodo}",
+    "mPassword": "Password sbagliata",
+    "mUtente": "Utente inesistente",
+    "mProxmox": "Rifiutato da Proxmox",
+    "mCodice": "Codice di verifica sbagliato"
   }
 }
