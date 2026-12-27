@@ -5,6 +5,56 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.64.0] - 2026-12-27
+
+Terza parte della revisione di fine anno: la conservazione dei backup host lavora davvero, un avviso non arrivato si ripete, i comandi lunghi non fermano le pagine.
+
+**Da sapere prima di aggiornare**: la conservazione dei backup host finora non vedeva gli archivi col nome del nodo e non li toglieva. Alla prima corsa dopo l'aggiornamento restano solo gli ultimi N previsti dal job («Mantieni ultimi»): se ne servono di più, il numero va alzato prima.
+
+### Correzioni
+- Backup della configurazione degli host: elenco e conservazione cercavano `proxmox-*`, mentre gli archivi si chiamano `<nodo>-pve-config-…`; sui nodi si accumulavano tutti. Ora si contano a parte PVE e PBS, e in una cartella condivisa ogni nodo vede e toglie solo i suoi. Un archivio che non si riesce a togliere si legge nel messaggio del job (`backend/services/host_backup_service.py`).
+- Backup host con destinazione fuori da `/var/backups` (per esempio un NAS): gli archivi vecchi non si potevano cancellare, né dal job né a mano. Ora sì, solo se stanno nella cartella del job e hanno il nome di un nostro archivio.
+- Avvisi: «mandato» vuol dire che almeno un canale l'ha preso. Con la posta giù gli avvisi (repliche in ritardo, UUID duplicati, VM spostate, avvio delle repliche, controllo bloccato, PBS, FallBCK) si segnavano come mandati e tacevano per un giorno; ora si riprovano al controllo successivo.
+- «La replica sta ancora girando?»: si confrontano i nomi interi. Prima il disco 1 si confondeva col 10, e la copia della stessa sorgente verso un altro nodo faceva sembrare in corso una replica fallita.
+- Un comando ssh che scrive più di 2 MB non finiva mai: l'uscita ora si legge mentre il comando lavora.
+
+### Ottimizzazioni
+- Repliche, vzdump, ripristini e migrazioni girano in un gruppo di thread loro: prima occupavano per ore quelli delle pagine e dei controlli.
+- Durante l'aggiornamento dall'interfaccia l'applicazione continua a rispondere e lo scheduler a lavorare.
+
+## [3.63.0] - 2026-12-26
+
+Seconda parte della revisione di fine anno: una replica è riuscita se la copia è arrivata, e il ripristino dalla pagina VM guarda dove scrive.
+
+### Modifiche
+- Esito di una replica seguita in sottofondo (ssh caduto, tempo massimo superato, servizio riavviato): si legge se lo snapshot di quella corsa è arrivato a destinazione, confrontando il guid sui due nodi. Prima bastava che il dataset esistesse, quindi una corsa interrotta a metà risultava «Riuscita» (`backend/services/prova_replica.py`).
+- Se un nodo non risponde l'esito non si deduce: la corsa resta aperta e si riprova, e dopo 12 ore si chiude come fallita con il motivo. Prima «non risponde» valeva «ha finito».
+- Replica completa con la copia vecchia messa da parte: la vecchia si toglie solo dopo aver letto sui nodi che la nuova è arrivata. Se non si riesce a sapere, non si tocca nessuna delle due e il job lo dice.
+- Una corsa in attesa del suo turno non viene più chiusa dal controllo periodico.
+- Una replica chiusa in sottofondo come fallita manda l'avviso come le altre.
+- Ripristino dalla pagina VM: legge com'è l'id di arrivo. Se è di un'altra macchina rifiuta; se è della macchina del backup chiede conferma nominandola, e solo a macchina spenta. L'esito va nel registro dei job (`POST /api/vms/node/{id}/vm/{vmid}/restore`).
+
+### Correzioni
+- Ripristino di una VM con «avvia dopo il ripristino»: `qmrestore` non ha l'opzione `--start` e si fermava senza ripristinare. Ora la VM si avvia dopo, con `qm start`; se non parte, il ripristino resta riuscito e lo si dice.
+- Ripristino di un container dalla pagina VM: usava il comando delle VM e falliva sempre. Il tipo ora si legge dal backup.
+- Una replica completa durata più del tempo massimo dell'ssh ripartiva da capo a ogni corsa.
+
+## [3.62.0] - 2026-12-26
+
+Revisione di fine anno: le operazioni che toccano i dischi leggono prima com'è la macchina, e un «non lo so» le ferma.
+
+### Modifiche
+- Ripristino da un backup PBS sopra un VMID occupato: la macchina che c'è non viene più eliminata prima. Si scrive sopra con `--force` solo se è spenta, è dello stesso tipo e il backup si legge; prima, se il ripristino falliva, non restava niente (`backend/services/pbs_service.py`). Dal pannello PBS, se l'id è occupato, la conferma dice quale macchina si sovrascrive e su quale nodo.
+- Job di recovery (backup + restore): scrive sopra solo alla copia che ha creato lui. Alla prima corsa, o dopo aver cambiato la destinazione, un id occupato ferma il job con il motivo.
+- Rollback ZFS (pagina VM, pagina Snapshot, copie di un job): parte solo se la macchina che usa il disco è spenta, riconosciuta dalla configurazione del nodo e non dal numero nel nome del disco. Se lo snapshot manca su un disco non se ne tocca nessuno; un disco che fallisce è un errore e non più «Rollback eseguito» (`backend/services/stato_ospite.py`).
+- Rimozione di un nodo dal cluster: se le macchine del nodo o il suo stato non si leggono, il nodo non si toglie. La lettura non passa più da `jq`, che su un nodo può mancare e faceva risultare il nodo vuoto.
+
+### Correzioni
+- Elenco dei dischi ZFS di una VM: la VM 100 comprendeva anche i dischi della 1000, 1001… se stavano nello stesso pool. Riguardava snapshot, clone, rollback ed eliminazione degli snapshot.
+- Job di recovery: non arrivava in fondo, mancavano degli import (`backend/services/recovery_job_execution.py`).
+- Replica file con `rsync`: gli avanzamenti riempivano il tubo di uscita e la copia restava «in corso» per sempre. Ora si leggono mentre arrivano, e se `rsync` tace per due ore viene fermato (`DAPX_RSYNC_SILENZIO_S`).
+- Job di replica: dataset e opzioni aggiuntive di `syncoid` si controllano quando il job si salva, con la frase che dice cosa non va, non alla prima corsa.
+
 ## [3.61.2] - 2026-12-25
 
 ### Correzioni

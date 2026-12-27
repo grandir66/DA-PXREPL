@@ -1,5 +1,22 @@
 # TASKS — DA-PXREPL
 
+## 2026-12-27 — Revisione di fine anno: conservazione, avvisi, comandi lunghi (3.64.0)
+
+- [x] Conservazione ed elenco dei backup host, avvisi mandati solo se arrivati, stato della replica coi nomi interi, comandi lunghi in un gruppo di thread loro, aggiornamento che non ferma l'applicazione. Prove in `backend/tests/test_seconda_mano_2026_12_27.py`, 14 viste fallire sul codice di prima; suite 957 verdi.
+- [ ] Riccardo: installare la 3.64.0 a Domarc? Alla prima corsa notturna la conservazione toglie dai nodi gli archivi vecchi della configurazione (circa 104 per nodo, ne restano 7 come dice il job). Se ne servono di più, prima si alza «Mantieni ultimi».
+- [ ] DTS alla 3.63.0 dal 27/12: la 3.64.0 quando lo dice Riccardo, stessa avvertenza.
+
+## 2026-12-26 — Revisione di fine anno: operazioni sui dischi (3.62.0)
+
+- [x] Dischi di una VM con l'id intero (la 100 prendeva quelli della 1000), rollback solo a macchina spenta, ripristino PBS senza eliminare prima, rimozione di un nodo solo se il cluster si legge, `rsync` letto mentre lavora, job di recovery che arriva in fondo. Prove in `backend/tests/test_operazioni_distruttive_2026_12_26.py`, viste fallire sul codice di prima; comandi di lettura provati su DA-PX-01 (Proxmox 9.3.1).
+- [x] I 18 job di replica di Domarc passano tutti i controlli nuovi (letti il 26/12); a Domarc non ci sono job di recovery né di copia file con `rsync`.
+- [x] **3.62.0 rilasciata e installata a Domarc** (26/12, snapshot `pre-pxrepl-3620-20261226` del CT 332 su DA-PX-04): health a posto, stato delle macchine letto sui nodi veri, rollback su una accesa fermato.
+- [ ] Mai provato dal vivo: un ripristino vero sopra una macchina spenta (serve una VM di prova) e un job di recovery completo.
+- [x] (26/12, 3.63.0) Ripristino dalla pagina VM: id di arrivo letto prima, conferma solo per la macchina del backup e spenta, esito nel registro dei job. Trovato rifacendolo: `qmrestore` non ha `--start`, quindi «avvia dopo il ripristino» non ripristinava niente.
+- [x] (26/12, 3.63.0) Esito di una replica provato con lo snapshot arrivato (guid uguale sui due nodi), tre esiti compreso «non si sa». Prove in `backend/tests/test_replica_provata_2026_12_26.py`, 11 viste fallire sul codice di prima.
+- [x] **3.63.0 rilasciata e installata a Domarc** (26/12 sera, snapshot `pre-pxrepl-3630-20261226` del CT 332 su DA-PX-04): health 3.63.0, i job veri letti senza eseguirne.
+- [ ] Ripristino dalla pagina VM: il campo «Nome della VM» del pannello non viene mai mandato al server. O si collega o si toglie.
+
 ## 2026-12-21 — Le repliche di VM UEFI non partono: disco EFI non replicato (Riccardo, 21/12)
 
 Riccardo, da DTS: «dopo dovremo correggere da-pxrepl». Trovato a DTS (3.58.3) su tre repliche di VM UEFI (quali: area clienti): il `.conf` della replica cita `efidisk0`, nessun job lo copia, `qm showcmd` rifiuta l'avvio («no zvol device link»). Chiude la questione lasciata aperta il 09/12 (tappa C, Domarc 20009).
@@ -7,7 +24,7 @@ Riccardo, da DTS: «dopo dovremo correggere da-pxrepl». Trovato a DTS (3.58.3) 
 - [x] (21/12, 3.61.0) Replicare `efidisk` e `tpmstate` con gli altri dischi della VM. Oggi `find_vm_dataset` (`services/proxmox_service.py`) cerca solo `scsi|sata|virtio|ide|mp`; guardare anche `classify_vm_disk`
 - [x] (21/12, `services/avvio_repliche.py`; comandi provati in sola lettura a DTS: trova le tre VM e nessun'altra) Repliche esistenti: segnalare i dischi citati nel `.conf` di destinazione che là non esistono (controllo in sola lettura, es. `qm showcmd`), non solo aggiungere i job
 - [x] (21/12, stesso controllo; avvisa, non corregge) La configurazione della replica resta quella del giorno della registrazione: a DTS una aveva `hotplug …memory` con `numa: 0`, che blocca l'avvio, mentre l'originale oggi è diverso. Avvisare quando si scostano
-- [ ] DTS: i tre dischi EFI sono stati copiati a mano il 21/12 (snapshot `@efi-20261221`), senza snapshot in comune con syncoid: non serve più toglierli a mano: «Aggiungi i dischi mancanti» li fa mettere da parte e ricopiare alla prima corsa. Da fare dopo l'aggiornamento di DTS (quando lo dice Riccardo), poi leggere la prima corsa. **27/12**: DTS alla 3.63.0, job EFI aggiunti (22, 23, 24) chiamando `aggiungi_dischi_mancanti` dal CT, con `richiede_replica_completa`: è il primo caso vero di «volume EFI già presente»; prime corse 27/12 19:00 (101) e 28/12 (122, 109)
+- [ ] DTS: i tre dischi EFI sono stati copiati a mano il 21/12 (snapshot `@efi-20261221`), senza snapshot in comune con syncoid: non serve più toglierli a mano: «Aggiungi i dischi mancanti» li fa mettere da parte e ricopiare alla prima corsa. DTS è alla 3.63.0 dal 27/12, quindi ora si può; poi leggere la prima corsa
 - [x] (21/12) **3.61.0 rilasciata e installata a Domarc** (Riccardo: «Sì, aprila»): snapshot `pre-pxrepl-3610-20261221` del CT 332 su DA-PX-04, `update.sh`, health healthy, nessun errore nel journal. Prove complete, lint e build verdi. DTS non toccata
 - [x] (21/12) Controllo nuovo a Domarc: **nessuna delle 10 repliche su PX-NAS si avvierebbe**; stesso esito e stesso motivo di `qm showcmd` lanciato a mano su tutte e dieci
 - [x] (21/12) Corsa vera col disco EFI sulla replica 35456 (VM 444 DA-WAZUH): aggiunto `efidisk0` (job 17), corsa della VM riuscita (scsi0 incrementale 15 GB in 371 s, EFI in 1 s), snapshot syncoid dell'EFI con lo stesso guid sui due lati, `qm showcmd 35456` da 1 a 0. Replica mai accesa. Lanciata dal CT col codice del prodotto, non dall'interfaccia. Non provato: il caso «volume EFI già presente, messo da parte» (è quello di DTS)
@@ -186,7 +203,7 @@ Visto nel codice: nessun gettone API in uso (`api_keys` senza rotte), quindi la 
 - Minori della revisione, non fatti (da decidere con Riccardo): accendere la 2FA dal profilo senza chiedere la password attuale (con un gettone rubato si chiude fuori il titolare); il cambio password non revoca i gettoni (con `versione_token` basterebbe una riga, ma butterebbe fuori anche la sessione corrente senza un gettone nuovo).
 - [x] Rilascio 3.44.0 da `main` (11/12): commit `8928dff`, tag e release `v3.44.0`, cancello del backend 738 verdi
 - [x] **Domarc (CT 332) alla 3.44.0 dall'11/12, 01:20** (Riccardo: «Sì, aggiorna Domarc»): nessuna corsa in piedi prima, orologio del CT sincronizzato (NTP sì); snapshot `pre-2fa-20261211` del CT 332 su DA-PX-04 e copia `/var/lib/dapx-unified/dapx.db.pre-2fa-20261211` (600); `update.sh` con esito 0, frontend ricompilato sul CT (`qrcode` installato), sei colonne nuove su `users` e tabella `codici_recupero_2fa`. Verifica: health 3.44.0 healthy, scheduler running; le rotte nuove rispondono (401 senza gettone o con sfida finta; `openapi.json` in esercizio è spento di proposito); obbligo `nessuno`, 0 utenti su 1 con la 2FA; `azzera_2fa.py --elenca` funziona; journal dei 10 minuti dopo senza errori né parole sensibili.
-- [ ] **Riccardo accende la 2FA sul suo utente** a Domarc (Profilo → Verifica in due passaggi) col telefono e salva i codici di recupero. Lo snapshot `pre-2fa-20261211` resta sul CT 332 (Riccardo, 11/12: «Tienilo ancora»): si toglie solo quando lo dice lui (`pct delsnapshot 332 pre-2fa-20261211` su DA-PX-04). Non visto a schermo a Domarc.
+- [ ] **Riccardo accende la 2FA sul suo utente** a Domarc (Profilo → Verifica in due passaggi) col telefono e salva i codici di recupero. Lo snapshot `pre-2fa-20261211` è stato tolto il 27/12 con gli altri vecchi del CT 332. Quello stato resta nel backup del 10/12 alle 19:35 e in `/var/lib/dapx-unified/dapx.db.pre-2fa-20261211`; se la 2FA chiude fuori basta `azzera_2fa.py` da root sul CT. Non visto a schermo a Domarc.
 - [x] Consuntivo nel piano
 - Visto durante il giro, da fare a parte: la pagina Impostazioni aperta da un operator chiede `/api/settings/auth/config` (solo admin) e mostra «Errore nel caricamento delle impostazioni»; difetto vecchio, non della 2FA.
 - DTS non si tocca finché non lo dice Riccardo.
@@ -813,7 +830,7 @@ Riccardo: VM Windows 11 da trasformare in template da dare agli utenti, con gli 
 - [x] Riccardo, 11/12: «Sì, aggiorna DTS». LXC 124 su DTS-PX-04 dalla 3.49.0 alla 3.49.1 alle 15:20, nessuna copia in corso; snapshot `pre-pxrepl-3491-20261211` prima. Dopo: «healthy», nessun errore nel registro.
 - [ ] Da leggere: la corsa delle 02:00 del 12/12 di «Funzione» deve chiudere «con avvisi» con l'elenco delle cartelle non lette, e mandare l'avviso.
 - [ ] Sul Synology-DTS2 il permesso di lettura all'utente della copia resta da dare (Riccardo): finché manca, quelle cartelle non sono nella copia.
-- [ ] Snapshot dell'LXC 124 da togliere quando Riccardo lo dice: cinque, dal `pre-pxrepl-3395-20261210` al `pre-pxrepl-3491-20261211`. Sull'LXC 332 c'è `pre-pxrepl-3491-20261211`.
+- [ ] Snapshot dell'LXC 124 da togliere quando Riccardo lo dice: cinque, dal `pre-pxrepl-3395-20261210` al `pre-pxrepl-3491-20261211`. Sull'LXC 332 resta solo `pre-pxrepl-3630-20261226` (27/12).
 
 ## 2026-12-13 — Agente Windows per PBS (voltpods/Windows-Agent-for-PBS)
 

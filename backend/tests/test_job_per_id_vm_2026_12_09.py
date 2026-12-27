@@ -246,7 +246,11 @@ async def _rimasta(db, scenario):
     jobs[0].last_status = "success"
     db.commit()
     chiudi = AsyncMock(return_value=(True, "replica vecchia tolta"))
+    # Dal 26/12/2026 non basta lo stato scritto: la copia nuova si legge sui nodi.
+    arrivata = AsyncMock(return_value=SimpleNamespace(riuscita=True, motivo=""))
     with _corsa(db, _posizione(db, "uguale", n1_id, "px-01", ""), _syncoid_ok()), \
+            patch("services.syncoid_service.syncoid_service.stato_replica", AsyncMock(return_value=False)), \
+            patch("services.prova_replica.prova_replica", arrivata), \
             patch("services.replica_completa.chiudi", chiudi):
         await execute_sync_job_task(jid)
     assert chiudi.await_args.kwargs["riuscita"] is True

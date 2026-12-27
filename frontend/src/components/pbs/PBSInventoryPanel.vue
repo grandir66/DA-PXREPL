@@ -394,14 +394,22 @@ async function executeRestore() {
   if (!await confirmDangerous(t('pbs.confRipristino', { nome: restoreBackup.value.vm_name || bid }))) return
   restoring.value = true
   try {
-    await pbsInventoryService.directRestore({
+    const richiesta = {
       pbs_node_id: filters.pbsNodeId,
       backup_id: bid,
       dest_node_id: restoreForm.destNodeId,
       dest_vmid: restoreForm.destVmid || restoreBackup.value.vmid || undefined,
       dest_storage: restoreForm.destStorage || undefined,
-      vm_type: restoreBackup.value.vm_type === 'lxc' ? 'lxc' : 'qemu',
-    })
+      vm_type: restoreBackup.value.vm_type === 'lxc' ? 'lxc' as const : 'qemu' as const,
+    }
+    try {
+      await pbsInventoryService.directRestore(richiesta)
+    } catch (e) {
+      // 409 = su quel nodo l'id è già di una macchina: il messaggio la nomina.
+      if ((e as { response?: { status?: number } }).response?.status !== 409) throw e
+      if (!await confirmDangerous(t('pbs.confSovrascrivi', { motivo: errorMessage(e) }))) return
+      await pbsInventoryService.directRestore({ ...richiesta, sovrascrivi: true })
+    }
     toast.success(t('pbs.ripristinoFatto'))
     restoreVisible.value = false
   } catch (e) {

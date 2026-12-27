@@ -744,17 +744,19 @@ class ProxmoxService:
                 # Verifica se il parent contiene subvol per la VM
                 result = await ssh_service.execute(
                     hostname=hostname,
-                    command=f"zfs list -r -H -o name {parent} 2>/dev/null | grep -E 'vm-{vmid}|subvol-{vmid}'",
+                    # Il trattino dopo l'id e la fine della riga servono: senza, la
+                    # VM 100 prendeva anche i dischi della 1000 (26/12/2026).
+                    command=f"zfs list -r -H -o name {parent} 2>/dev/null | grep -E '/(vm|subvol|base)-{int(vmid)}-[^/]*$'",
                     port=port,
                     username=username,
                     key_path=key_path
                 )
                 if result.success:
                     for line in result.stdout.strip().split('\n'):
-                        if line and line not in datasets:
+                        if re.search(rf"/(vm|subvol|base)-{int(vmid)}-[^/]*$", line) and line not in datasets:
                             datasets.append(line)
         
-        return list(set(datasets))
+        return sorted(set(datasets))
     
     @staticmethod
     def derive_zfs_storage_name(storage_name: Optional[str], zfs_pool: str) -> str:

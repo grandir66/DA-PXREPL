@@ -337,13 +337,14 @@ async def run_host_backup_job(
         
         if result['success']:
             # Applica retention
-            await host_backup_service.apply_retention(
+            conservazione = await host_backup_service.apply_retention(
                 hostname=node.hostname,
                 port=node.ssh_port,
                 username=node.ssh_user,
                 key_path=node.ssh_key_path,
                 backup_path=job.dest_path,
-                keep_last=job.keep_last
+                keep_last=job.keep_last,
+                node_name=node.name
             )
             
             job.current_status = "completed"
@@ -356,7 +357,10 @@ async def run_host_backup_job(
             job.last_error = None
             
             log.status = "success"
-            log.message = f"Backup {host_type.upper()} completato: {result['backup_name']} ({result['size_human']})"
+            log.message = (
+                f"Backup {host_type.upper()} completato: {result['backup_name']} ({result['size_human']})"
+                + host_backup_service.frase_conservazione(conservazione)
+            )
             log.completed_at = end_time
             log.duration = duration
 
@@ -566,7 +570,8 @@ async def list_node_backups(
         port=node.ssh_port,
         username=node.ssh_user,
         key_path=node.ssh_key_path,
-        backup_path=backup_path
+        backup_path=backup_path,
+        node_name=node.name
     )
     
     return {
@@ -656,11 +661,13 @@ async def delete_node_backup(
     """Elimina un backup da un nodo."""
     node = _require_node(db, user, node_id)
 
-    full_path = _safe_join(_cartella_backup(db, node, backup_path), backup_file)
+    cartella = _cartella_backup(db, node, backup_path)
+    full_path = _safe_join(cartella, backup_file)
     
     result = await host_backup_service.delete_host_backup(
         hostname=node.hostname,
         backup_path=full_path,
+        cartella=cartella,
         port=node.ssh_port,
         username=node.ssh_user,
         key_path=node.ssh_key_path
@@ -690,7 +697,8 @@ async def apply_node_retention(
         username=node.ssh_user,
         key_path=node.ssh_key_path,
         backup_path=backup_path,
-        keep_last=policy.keep_last
+        keep_last=policy.keep_last,
+        node_name=node.name
     )
     
-    return {"success": True, "node_name": node.name, **result}
+    return {"node_name": node.name, **result}
