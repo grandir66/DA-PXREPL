@@ -344,7 +344,7 @@ async def manda_avvisi(db, node, finiti: List[Any], adesso: datetime,
     non prima di `RIPETI_AVVISO_S`. L'esito al collettore è già partito: qui non si rimanda.
     """
     from database import SystemConfig  # noqa: PLC0415
-    from services.notification_service import notification_service  # noqa: PLC0415
+    from services.notification_service import avviso_partito, notification_service  # noqa: PLC0415
 
     partiti = 0
     rotti = [t for t in finiti if t.esito in ("warning", "failed") and _da_mandare(t)]
@@ -364,7 +364,7 @@ async def manda_avvisi(db, node, finiti: List[Any], adesso: datetime,
             destination=", ".join(sorted({t.datastore for t in rotti if t.datastore})) or "—",
             details="\n".join(righe), is_scheduled=True, notify_mode="always", job_type="backup",
             esito_registrato=True)
-        partiti += 1 if r.get("sent") else 0
+        partiti += 1 if avviso_partito(r, "Task PBS non riusciti") else 0
 
     stato = avvisi_di_stato(db, node, adesso)
     riga = db.query(SystemConfig).filter(SystemConfig.key == _CHIAVE_AVVISI).first()
@@ -386,7 +386,7 @@ async def manda_avvisi(db, node, finiti: List[Any], adesso: datetime,
             status="warning", source=node.name, destination="—",
             details="\n".join("• " + f for _, f in nuovi), is_scheduled=True, notify_mode="always",
             job_type="backup", esito_registrato=True)
-        if r.get("sent"):
+        if avviso_partito(r, "Avvisi sui datastore PBS"):
             partiti += 1
             for chiave, _ in nuovi:
                 inviati[chiave] = adesso.isoformat()

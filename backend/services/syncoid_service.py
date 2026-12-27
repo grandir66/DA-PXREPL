@@ -4,7 +4,7 @@ Syncoid Service - Gestione replica ZFS tra nodi
 
 import asyncio
 from datetime import datetime
-from typing import Optional, Dict, Tuple
+from typing import Dict, List, Optional, Tuple
 import logging
 import re
 import shlex
@@ -46,6 +46,36 @@ def _assert_user(value: str, label: str = "user") -> str:
     if value is None or not _USER_RE.match(value):
         raise ValueError(f"{label} non valido: {value!r}")
     return value
+
+
+def _parole(riga: str) -> List[str]:
+    """Gli argomenti di un processo: `sh -c` li porta ancora fra apici."""
+    return [p.strip("'\"") for p in riga.split()]
+
+
+def _c_e_syncoid(processi: Optional[str], sorgente: str, dest_host: Optional[str], destinazione: str) -> bool:
+    """C'è un syncoid che copia proprio `sorgente` su `destinazione`? Tutte e due
+    possono avere davanti `utente@host:`."""
+    for riga in (processi or "").splitlines():
+        parole = _parole(riga)
+        if not any(p == sorgente or p.partition(":")[2] == sorgente for p in parole):
+            continue
+        for p in parole:
+            if p == destinazione:                      # destinazione sul nodo stesso
+                return True
+            host, _, dataset = p.partition(":")
+            if dataset == destinazione and (not dest_host or host.rpartition("@")[2] == dest_host):
+                return True
+    return False
+
+
+def _c_e_receive(processi: Optional[str], destinazione: str) -> bool:
+    """C'è un `zfs receive` su `destinazione` o su un suo figlio (corsa ricorsiva)?"""
+    return any(
+        p == destinazione or p.startswith(destinazione + "/")
+        for riga in (processi or "").splitlines()
+        for p in _parole(riga)
+    )
 
 
 class SyncoidService:
@@ -641,38 +671,32 @@ class SyncoidService:
         sui nodi (es. timeout SSH lato dapx mentre il transfer prosegue).
         None se un nodo non ha risposto: non è «finita» (26/12/2026).
         """
-        ds = source_dataset.replace("'", "").replace('"', "")
-        dest_ds = dest_dataset.replace("'", "").replace('"', "")
-        dest_h = dest_host.replace("'", "").replace('"', "")
-
         try:
-            # ps + grep '[s]yncoid' / '[z]fs …' evita il falso positivo di
-            # pgrep -af che matcha la shell del comando diagnostico stesso.
+            # Si leggono i processi e si confrontano i nomi interi qui (27/12/2026):
+            # con `grep -F` il disco 1 prendeva anche il 10, e il solo `zfs send`,
+            # che non dice dove spedisce, faceva sembrare viva una corsa fallita
+            # mentre un altro job copiava la stessa sorgente altrove. Un `zfs send`
+            # rimasto orfano si vede dal suo `zfs receive` a destinazione.
             on_executor = await ssh_service.execute(
                 hostname=executor_host,
-                command=(
-                    f"(ps -eo args= 2>/dev/null | grep '[s]yncoid' | grep -F '{ds}' | grep -F '{dest_h}'; "
-                    f"ps -eo args= 2>/dev/null | grep '[z]fs send' | grep -F '{ds}') 2>/dev/null | head -1"
-                ),
+                command="ps -eo args= 2>/dev/null | grep '[s]yncoid' | head -500",
                 port=executor_port,
                 username=executor_user,
                 key_path=executor_key,
                 timeout=15,
             )
-            if (on_executor.stdout or "").strip():
+            if _c_e_syncoid(on_executor.stdout, source_dataset, dest_host, dest_dataset):
                 return True
 
             on_dest = await ssh_service.execute(
                 hostname=dest_host,
-                command=(
-                    f"ps -eo args= 2>/dev/null | grep '[z]fs receive' | grep -F '{dest_ds}' 2>/dev/null | head -1"
-                ),
+                command="ps -eo args= 2>/dev/null | grep '[z]fs receive' | head -500",
                 port=dest_port,
                 username=dest_user,
                 key_path=dest_key,
                 timeout=15,
             )
-            if (on_dest.stdout or "").strip():
+            if _c_e_receive(on_dest.stdout, dest_dataset):
                 return True
             # La pipeline finisce con `head`, che dà 0 anche senza righe: ogni
             # altro codice è il trasporto o la shell che non ha risposto.

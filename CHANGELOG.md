@@ -5,6 +5,23 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.64.0] - 2026-12-27
+
+Terza parte della revisione di fine anno: la conservazione dei backup host lavora davvero, un avviso non arrivato si ripete, i comandi lunghi non fermano le pagine.
+
+**Da sapere prima di aggiornare**: la conservazione dei backup host finora non vedeva gli archivi col nome del nodo e non li toglieva. Alla prima corsa dopo l'aggiornamento restano solo gli ultimi N previsti dal job («Mantieni ultimi»): se ne servono di più, il numero va alzato prima.
+
+### Correzioni
+- Backup della configurazione degli host: elenco e conservazione cercavano `proxmox-*`, mentre gli archivi si chiamano `<nodo>-pve-config-…`; sui nodi si accumulavano tutti. Ora si contano a parte PVE e PBS, e in una cartella condivisa ogni nodo vede e toglie solo i suoi. Un archivio che non si riesce a togliere si legge nel messaggio del job (`backend/services/host_backup_service.py`).
+- Backup host con destinazione fuori da `/var/backups` (per esempio un NAS): gli archivi vecchi non si potevano cancellare, né dal job né a mano. Ora sì, solo se stanno nella cartella del job e hanno il nome di un nostro archivio.
+- Avvisi: «mandato» vuol dire che almeno un canale l'ha preso. Con la posta giù gli avvisi (repliche in ritardo, UUID duplicati, VM spostate, avvio delle repliche, controllo bloccato, PBS, FallBCK) si segnavano come mandati e tacevano per un giorno; ora si riprovano al controllo successivo.
+- «La replica sta ancora girando?»: si confrontano i nomi interi. Prima il disco 1 si confondeva col 10, e la copia della stessa sorgente verso un altro nodo faceva sembrare in corso una replica fallita.
+- Un comando ssh che scrive più di 2 MB non finiva mai: l'uscita ora si legge mentre il comando lavora.
+
+### Ottimizzazioni
+- Repliche, vzdump, ripristini e migrazioni girano in un gruppo di thread loro: prima occupavano per ore quelli delle pagine e dei controlli.
+- Durante l'aggiornamento dall'interfaccia l'applicazione continua a rispondere e lo scheduler a lavorare.
+
 ## [3.63.0] - 2026-12-26
 
 Seconda parte della revisione di fine anno: una replica è riuscita se la copia è arrivata, e il ripristino dalla pagina VM guarda dove scrive.

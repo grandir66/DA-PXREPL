@@ -26,6 +26,9 @@ macchina; se non si legge, non partono.
 **3.63.0**: una replica è riuscita solo se il suo snapshot è arrivato; se
 un nodo non risponde la corsa resta aperta.
 
+**3.64.0**: la conservazione dei backup host lavora davvero (prima gli
+archivi si accumulavano), un avviso non arrivato si ripete.
+
 **Trappola corrente**: il rilascio si fa solo da `main` e finisce alla
 release di GitHub (`.claude/rules/rilascio.md`): l'8 settembre una versione
 nata su un ramo 35 commit indietro non arrivò mai su `main`.

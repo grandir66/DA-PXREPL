@@ -13,7 +13,8 @@ from croniter import croniter
 from sqlalchemy.orm import Session
 
 from database import SessionLocal, SyncJob, JobLog, Node, NotificationConfig, SystemConfig, HostBackupJob, MigrationJob, FileReplicationJob, BackupJob, RecoveryJob
-from services.notification_service import notification_service
+from services.notification_service import avviso_partito, notification_service
+from services.notification_service import consegnato as _riepilogo_consegnato
 from services.host_backup_service import host_backup_service
 from services.host_info_service import host_info_service
 from services.cache_service import cache_service
@@ -103,27 +104,6 @@ def compute_initial_next_run(
     return next_future
 
 
-def _riepilogo_consegnato(result: dict) -> Optional[bool]:
-    """Il riepilogo è arrivato a qualcuno?
-
-    Tre risposte, non due, ed è la ragione per cui questa funzione esiste:
-
-    * ``True``  — almeno un canale l'ha accettato: giornata fatta.
-    * ``False`` — si è provato e nessun canale l'ha preso (SMTP giù, token
-      Telegram scaduto): vale la pena ritentare.
-    * ``None``  — non c'era niente da mandare (notifiche non configurate,
-      nessun canale acceso, nessun job): ritentare non cambierebbe nulla.
-
-    `send_daily_summary` mette ``sent: True`` appena decide di provarci; se
-    l'invio poi fallisce lo dice solo dentro ``channels``. Leggere il primo e
-    non i secondi è esattamente l'errore che faceva perdere il riepilogo.
-    """
-    if not result.get("sent"):
-        return None
-    canali = result.get("channels") or {}
-    if not canali:
-        return None
-    return any(bool(c.get("success")) for c in canali.values())
 
 
 class SchedulerService:
@@ -441,7 +421,7 @@ class SchedulerService:
                 notify_mode="always",
                 job_type="sync",
             )
-            if esito.get("sent"):
+            if avviso_partito(esito, "Check bloccato"):
                 self._ultimo_avviso_check[nome] = adesso
         except Exception as e:
             logger.debug("Avviso check bloccato non inviato: %s", e)
@@ -577,8 +557,7 @@ class SchedulerService:
             result = await notification_service.send_replication_overdue_alert(
                 report.get("overdue_groups") or []
             )
-            if not result.get("sent"):
-                logger.debug("Alert replica in ritardo non inviato: %s", result.get("reason"))
+            if not avviso_partito(result, "Replica in ritardo"):
                 return
 
             if last_alert_cfg:
@@ -654,8 +633,7 @@ class SchedulerService:
 
             logger.warning("UUID SMBIOS duplicati: %s coppie — invio alert", len(duplicati))
             result = await notification_service.send_uuid_duplicati_alert(duplicati)
-            if not result.get("sent"):
-                logger.debug("Alert uuid duplicati non inviato: %s", result.get("reason"))
+            if not avviso_partito(result, "UUID duplicati"):
                 return
 
             if last_alert_cfg:
@@ -734,7 +712,7 @@ class SchedulerService:
                 ),
                 is_scheduled=True, notify_mode="always", job_type="sync",
             )
-            if not result.get("sent"):
+            if not avviso_partito(result, "Repliche con avvio automatico"):
                 return
             valore = f"{now.isoformat()}|{chiave}"
             if cfg:
@@ -793,7 +771,7 @@ class SchedulerService:
                 ),
                 is_scheduled=True, notify_mode="always", job_type="sync",
             )
-            if not result.get("sent"):
+            if not avviso_partito(result, "VM spostate"):
                 return
             valore = f"{now.isoformat()}|{chiave}"
             if cfg:
@@ -847,7 +825,7 @@ class SchedulerService:
                 details="\n".join(frase(r) for r in sorted(viste, key=lambda r: (r["avvio"] != "no", r["vm_id"]))),
                 is_scheduled=True, notify_mode="always", job_type="sync",
             )
-            if not result.get("sent"):
+            if not avviso_partito(result, "Avvio delle repliche"):
                 return
             valore = f"{now.isoformat()}|{chiave}"
             if cfg:
@@ -1510,13 +1488,14 @@ class SchedulerService:
             
             if result['success']:
                 # Applica retention
-                await host_backup_service.apply_retention(
+                conservazione = await host_backup_service.apply_retention(
                     hostname=node.hostname,
                     port=node.ssh_port,
                     username=node.ssh_user,
                     key_path=node.ssh_key_path,
                     backup_path=job.dest_path,
-                    keep_last=job.keep_last
+                    keep_last=job.keep_last,
+                    node_name=node.name
                 )
                 
                 job.current_status = "completed"
@@ -1529,7 +1508,10 @@ class SchedulerService:
                 job.last_error = None
                 
                 log_entry.status = "success"
-                log_entry.message = f"Backup {host_type.upper()} completato: {result['backup_name']} ({result['size_human']})"
+                log_entry.message = (
+                    f"Backup {host_type.upper()} completato: {result['backup_name']} ({result['size_human']})"
+                    + host_backup_service.frase_conservazione(conservazione)
+                )
                 log_entry.completed_at = end_time
                 log_entry.duration = duration
                 

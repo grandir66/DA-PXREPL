@@ -1,5 +1,11 @@
 # TASKS — DA-PXREPL
 
+## 2026-12-27 — Revisione di fine anno: conservazione, avvisi, comandi lunghi (3.64.0)
+
+- [x] Conservazione ed elenco dei backup host, avvisi mandati solo se arrivati, stato della replica coi nomi interi, comandi lunghi in un gruppo di thread loro, aggiornamento che non ferma l'applicazione. Prove in `backend/tests/test_seconda_mano_2026_12_27.py`, 14 viste fallire sul codice di prima; suite 957 verdi.
+- [ ] Riccardo: installare la 3.64.0 a Domarc? Alla prima corsa notturna la conservazione toglie dai nodi gli archivi vecchi della configurazione (circa 104 per nodo, ne restano 7 come dice il job). Se ne servono di più, prima si alza «Mantieni ultimi».
+- [ ] DTS alla 3.63.0 dal 27/12: la 3.64.0 quando lo dice Riccardo, stessa avvertenza.
+
 ## 2026-12-26 — Revisione di fine anno: operazioni sui dischi (3.62.0)
 
 - [x] Dischi di una VM con l'id intero (la 100 prendeva quelli della 1000), rollback solo a macchina spenta, ripristino PBS senza eliminare prima, rimozione di un nodo solo se il cluster si legge, `rsync` letto mentre lavora, job di recovery che arriva in fondo. Prove in `backend/tests/test_operazioni_distruttive_2026_12_26.py`, viste fallire sul codice di prima; comandi di lettura provati su DA-PX-01 (Proxmox 9.3.1).
@@ -18,7 +24,7 @@ Riccardo, da DTS: «dopo dovremo correggere da-pxrepl». Trovato a DTS (3.58.3) 
 - [x] (21/12, 3.61.0) Replicare `efidisk` e `tpmstate` con gli altri dischi della VM. Oggi `find_vm_dataset` (`services/proxmox_service.py`) cerca solo `scsi|sata|virtio|ide|mp`; guardare anche `classify_vm_disk`
 - [x] (21/12, `services/avvio_repliche.py`; comandi provati in sola lettura a DTS: trova le tre VM e nessun'altra) Repliche esistenti: segnalare i dischi citati nel `.conf` di destinazione che là non esistono (controllo in sola lettura, es. `qm showcmd`), non solo aggiungere i job
 - [x] (21/12, stesso controllo; avvisa, non corregge) La configurazione della replica resta quella del giorno della registrazione: a DTS una aveva `hotplug …memory` con `numa: 0`, che blocca l'avvio, mentre l'originale oggi è diverso. Avvisare quando si scostano
-- [ ] DTS: i tre dischi EFI sono stati copiati a mano il 21/12 (snapshot `@efi-20261221`), senza snapshot in comune con syncoid: non serve più toglierli a mano: «Aggiungi i dischi mancanti» li fa mettere da parte e ricopiare alla prima corsa. Da fare dopo l'aggiornamento di DTS (quando lo dice Riccardo), poi leggere la prima corsa
+- [ ] DTS: i tre dischi EFI sono stati copiati a mano il 21/12 (snapshot `@efi-20261221`), senza snapshot in comune con syncoid: non serve più toglierli a mano: «Aggiungi i dischi mancanti» li fa mettere da parte e ricopiare alla prima corsa. DTS è alla 3.63.0 dal 27/12, quindi ora si può; poi leggere la prima corsa
 - [x] (21/12) **3.61.0 rilasciata e installata a Domarc** (Riccardo: «Sì, aprila»): snapshot `pre-pxrepl-3610-20261221` del CT 332 su DA-PX-04, `update.sh`, health healthy, nessun errore nel journal. Prove complete, lint e build verdi. DTS non toccata
 - [x] (21/12) Controllo nuovo a Domarc: **nessuna delle 10 repliche su PX-NAS si avvierebbe**; stesso esito e stesso motivo di `qm showcmd` lanciato a mano su tutte e dieci
 - [x] (21/12) Corsa vera col disco EFI sulla replica 35456 (VM 444 DA-WAZUH): aggiunto `efidisk0` (job 17), corsa della VM riuscita (scsi0 incrementale 15 GB in 371 s, EFI in 1 s), snapshot syncoid dell'EFI con lo stesso guid sui due lati, `qm showcmd 35456` da 1 a 0. Replica mai accesa. Lanciata dal CT col codice del prodotto, non dall'interfaccia. Non provato: il caso «volume EFI già presente, messo da parte» (è quello di DTS)
