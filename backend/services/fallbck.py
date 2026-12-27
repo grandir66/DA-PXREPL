@@ -339,7 +339,7 @@ def corse_da_avvisare(righe: List[dict], gia: Dict[str, str]) -> List[dict]:
 
 async def controlla_e_avvisa(db, adesso: datetime) -> int:
     """Un giro: legge le corse, avvisa sulle nuove non riuscite. Torna quante ne ha avvisate."""
-    from services.notification_service import notification_service  # noqa: PLC0415
+    from services.notification_service import avviso_partito, notification_service  # noqa: PLC0415
     righe = await corse(db, 200)
     riga = _riga(db, _CHIAVE_VISTE)
     try:
@@ -361,7 +361,7 @@ async def controlla_e_avvisa(db, adesso: datetime) -> int:
                   else f"FallBCK: {len(nuove)} backup di applicazioni non riusciti"),
         status="failed", source="FallBCK", destination="PBS", details=dettagli,
         is_scheduled=True, notify_mode="always", job_type="backup", esito_registrato=True)
-    if esito.get("sent"):
+    if avviso_partito(esito, "Corse di FallBCK"):
         for r in nuove:
             gia[r["id"]] = adesso.isoformat()
         tenute = {r["id"] for r in righe if r.get("id")}
