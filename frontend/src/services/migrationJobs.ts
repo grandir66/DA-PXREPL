@@ -17,6 +17,21 @@ export interface MigrationJob {
     last_run?: string;
     last_status?: string;
     last_duration?: number;
+    last_error?: string | null;
+    nuovi_mac?: boolean | null;
+    hw_config?: Record<string, unknown> | null;
+}
+
+/** La VM trovata sulla destinazione: si sostituisce solo rimandando `conferma`. */
+export interface EsitoAvvio {
+    success: boolean;
+    message: string;
+    requires_confirmation?: boolean;
+    propria?: boolean;
+    existing_vm_id?: number;
+    existing_vm_name?: string;
+    dest_node?: string;
+    conferma?: string;
 }
 
 export default {
@@ -28,12 +43,16 @@ export default {
         return apiClient.post('/migration-jobs', job);
     },
 
+    updateJob(id: string, job: Record<string, unknown>) {
+        return apiClient.put(`/migration-jobs/${id}`, job);
+    },
+
     deleteJob(id: string) {
         return apiClient.delete(`/migration-jobs/${id}`);
     },
 
-    runJob(id: string, force = false) {
-        return apiClient.post(`/migration-jobs/${id}/run`, null, { params: { force } });
+    runJob(id: string, conferma?: string) {
+        return apiClient.post<EsitoAvvio>(`/migration-jobs/${id}/run`, null, { params: conferma ? { conferma } : {} });
     },
 
     toggleJob(id: string) {

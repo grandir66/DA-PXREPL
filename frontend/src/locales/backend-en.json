@@ -1,4 +1,6 @@
 {
+  "Lo spostamento non può cambiare l'id della VM: togli l'id di destinazione o usa la copia": "A move cannot change the VM ID: remove the destination ID or use copy",
+  "Il job è in esecuzione: aspetta che finisca": "The job is running: wait for it to finish",
   "API endpoint not found": "API endpoint not found",
   "Accesso negato": "Access denied",
   "Accesso negato a questo nodo": "Access denied to this node",

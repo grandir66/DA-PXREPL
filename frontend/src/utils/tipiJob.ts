@@ -1,7 +1,7 @@
 // Un tipo di job = un'icona (forma) e una famiglia (colore). Riccardo, 14/12/2026:
 // «distinguiamo per colore le repliche dai backup e dalle migrazioni, e così anche le
 // voci del menu». Le famiglie si distinguono anche per luminanza (Riccardo è daltonico):
-// repliche ciano, backup chiaro con segno navy, migrazioni giallo, snapshot grigio.
+// repliche ciano, backup chiaro con segno navy, migrazioni lilla (il giallo è degli avvisi), snapshot grigio.
 // Base per l'elenco unico dei job: chi mostra un tipo di job passa da qui.
 
 export type FamigliaJob = 'replica' | 'backup' | 'migrazione' | 'snapshot'

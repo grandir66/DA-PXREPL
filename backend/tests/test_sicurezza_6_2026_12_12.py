@@ -68,7 +68,7 @@ def _migra(monkeypatch, risposte, **extra):
     monkeypatch.setattr(m.ssh_service, "execute", execute)
     monkeypatch.setattr(m.asyncio, "sleep", niente)
     dati = dict(source_hostname="sorg", dest_hostname="dest", vm_id=100, vm_type="qemu",
-                migration_type="copy", force_overwrite=True, create_snapshot=False)
+                migration_type="copy", create_snapshot=False)
     dati.update(extra)
     esito = asyncio.run(m.migration_service.migrate_vm(**dati))
     return esito, visti
@@ -82,6 +82,8 @@ def test_stesso_nodo_stessa_vm_non_cancella_la_sorgente(monkeypatch):
 
 def test_backup_fallito_non_cancella_la_destinazione(monkeypatch):
     def risposte(c, h):
+        if "DAPX_LOCALE" in c:
+            return _ris(True, "DAPX_LOCALE nodes/dest\nDAPX_FINE\n")
         if c.startswith("vzdump"):
             return _ris(False)
         if "mktemp -d" in c:
@@ -91,12 +93,14 @@ def test_backup_fallito_non_cancella_la_destinazione(monkeypatch):
         return _ris(True, "900" if c.startswith("df ") else "10")
 
     esito, visti = _migra(monkeypatch, risposte)
-    assert esito["success"] is False
+    assert esito["success"] is False and esito["phase"] == "backup"
     assert not any("destroy" in c for _, c in visti)
 
 
 def test_archivio_fuori_dalla_cartella_della_corsa_rifiutato(monkeypatch):
     def risposte(c, h):
+        if "DAPX_LOCALE" in c:
+            return _ris(True, "DAPX_LOCALE nodes/dest\nDAPX_FINE\n")
         if "mktemp -d" in c:
             return _ris(True, "/var/tmp/dapx-migr-Ab12Cd34\n")
         if c.startswith("ls -t"):

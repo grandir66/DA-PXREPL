@@ -12,7 +12,7 @@ import json
 import time
 from datetime import datetime
 
-from services import argomenti_sicuri
+from services import argomenti_sicuri, copia_segno
 from services.ssh_service import ssh_service, SSHResult
 from services.logging_config import get_logger, get_operation_logger, OperationLogger
 
@@ -41,7 +41,10 @@ class MigrationService:
         dest_port: int = 22,
         dest_user: str = "root",
         dest_key: str = "/root/.ssh/id_rsa",
-        force_overwrite: bool = False  # Se True, elimina VM esistente senza conferma
+        vm_name: Optional[str] = None,
+        segno: Optional[str] = None,  # segno del job nelle note della copia (copia_segno)
+        conferma: Optional[str] = None,  # impronta della VM che una persona ha accettato di sostituire
+        nuovi_mac: bool = False
     ) -> Dict:
         """
         Migra/copia una VM tra nodi Proxmox usando funzionalità native.
@@ -77,6 +80,7 @@ class MigrationService:
         
         # Determina VMID destinazione
         target_vmid = dest_vm_id if dest_vm_id else vm_id
+        chi = f"{vm_id} «{vm_name or 'senza nome'}»"
         
         # Verifica che la VM esista sulla sorgente
         check_cmd = f"{cmd} status {vm_id} 2>/dev/null"
@@ -97,61 +101,13 @@ class MigrationService:
             logger.error(f"[MIGRATION] Stderr: {check_result.stderr}")
             return {
                 "success": False,
-                "message": f"VM {vm_id} ({vm_type}) non trovata su {source_hostname}. Verifica che la VM esista e sia accessibile.",
+                "message": f"VM {chi} ({vm_type}) non trovata su {source_hostname}. Verifica che la VM esista e sia accessibile.",
                 "error": check_result.stderr or f"Comando '{check_cmd}' fallito con exit code {check_result.exit_code}",
                 "phase": "check_source_vm",
                 "exit_code": check_result.exit_code,
                 "command": check_cmd,
                 "source_host": source_hostname
             }
-        
-        # Crea snapshot se richiesto
-        snapshot_name = None
-        if create_snapshot:
-            snapshot_name = f"migration-{int(time.time())}"
-            snap_cmd = f"{cmd} snapshot {vm_id} {snapshot_name} --description 'Pre-migration snapshot'"
-            snap_result = await ssh_service.execute(
-                hostname=source_hostname,
-                command=snap_cmd,
-                port=source_port,
-                username=source_user,
-                key_path=source_key,
-                timeout=300
-            )
-            
-            if not snap_result.success:
-                logger.warning(f"[MIGRATION] Snapshot pre-migrazione fallito (non bloccante)")
-                logger.warning(f"[MIGRATION] Comando: {snap_cmd}")
-                logger.warning(f"[MIGRATION] Stderr: {snap_result.stderr}")
-                # Continua comunque la migrazione
-        
-        # Costruisci comando di migrazione
-        # qm migrate <vmid> <target> [OPTIONS] - per migrazione tra nodi
-        # pct migrate <vmid> <target> [OPTIONS] - per LXC
-        
-        migrate_options = []
-        
-        # Target: user@hostname
-        target = f"{dest_user}@{dest_hostname}"
-        if dest_port != 22:
-            target = f"{dest_user}@{dest_hostname}:{dest_port}"
-        
-        # VMID destinazione
-        if dest_vm_id and dest_vm_id != vm_id:
-            migrate_options.append(f"--newid {dest_vm_id}")
-        
-        # Storage mapping (se specificato in hw_config)
-        # qm migrate supporta --storage per specificare storage destinazione
-        if hw_config and "storage" in hw_config:
-            storage_map = hw_config["storage"]
-            # Prendi il primo storage specificato (qm migrate supporta un solo --storage)
-            # Il valore arriva dall'utente ed entra in un comando ssh: si accetta
-            # solo un nome di storage (10/12/2026, prima entrava com'era).
-            for disk, new_storage in storage_map.items():
-                storage_name = str(new_storage or "").split(":")[0]
-                if storage_name:
-                    migrate_options.append(f"--storage {argomenti_sicuri.id_storage(storage_name)}")
-                    break
         
         # Per migrazione "copy" (non move), dobbiamo prima clonare, poi migrare
         # Oppure usare vzdump + restore
@@ -175,15 +131,29 @@ class MigrationService:
                 dest_port=dest_port,
                 dest_user=dest_user,
                 dest_key=dest_key,
-                force_overwrite=force_overwrite
+                vm_name=vm_name,
+                segno=segno,
+                conferma=conferma,
+                nuovi_mac=nuovi_mac
             )
         
-        # Per move, usa migrate diretto
-        # Costruisci comando completo
-        migrate_cmd = f"{cmd} migrate {vm_id} {target} {' '.join(migrate_options)}"
+        # Sposta: qm/pct migrate, solo fra nodi dello stesso cluster.
+        if migration_type != "move":
+            return {"success": False, "message": f"Tipo di migrazione non valido: {migration_type}",
+                    "error": "Tipo di migrazione non valido", "phase": "check"}
+        try:
+            migrate_cmd = await self._comando_sposta(
+                vm_id=vm_id, vm_type=vm_type, target_vmid=target_vmid, hw_config=hw_config,
+                accesa="running" in (check_result.stdout or ""), chi=chi,
+                sorgente=dict(hostname=source_hostname, port=source_port, username=source_user, key_path=source_key),
+                destinazione=dict(hostname=dest_hostname, port=dest_port, username=dest_user, key_path=dest_key),
+            )
+        except copia_segno.CopiaRifiutata as e:
+            return {"success": False, "message": str(e), "error": str(e), "phase": "check",
+                    "source_host": source_hostname, "dest_host": dest_hostname}
         
         logger.info(f"[MIGRATION] FASE: MIGRATE (MOVE)")
-        logger.info(f"[MIGRATION] VM: {vm_id} ({vm_type}) | {source_hostname} -> {target}")
+        logger.info(f"[MIGRATION] VM: {vm_id} ({vm_type}) | {source_hostname} -> {dest_hostname}")
         logger.info(f"[MIGRATION] Comando: {migrate_cmd}")
         
         # Esegui migrazione
@@ -210,7 +180,7 @@ class MigrationService:
             
             return {
                 "success": False,
-                "message": f"Migrazione (move) VM {vm_id} fallita: {specific_error[:500] if specific_error else 'Nessun dettaglio errore'}",
+                "message": f"Spostamento della VM {chi} non riuscito: {specific_error[:500] if specific_error else 'Nessun dettaglio errore'}",
                 "error": specific_error,
                 "phase": "migrate_move",
                 "exit_code": migrate_result.exit_code,
@@ -229,12 +199,12 @@ class MigrationService:
                 transferred = f"{match.group(1)} {match.group(2)}"
         
         # Applica riconfigurazione hardware se specificata
-        if hw_config:
+        if hw_config or dest_vm_name_suffix:
             hw_result = await self._apply_hw_config(
                 hostname=dest_hostname,
                 vm_id=target_vmid,
                 vm_type=vm_type,
-                hw_config=hw_config,
+                hw_config=hw_config or {},
                 dest_vm_name_suffix=dest_vm_name_suffix,
                 port=dest_port,
                 username=dest_user,
@@ -244,21 +214,6 @@ class MigrationService:
             if not hw_result["success"]:
                 logger.warning(f"Errore applicazione config hardware: {hw_result.get('message')}")
                 # Non fallisce la migrazione, solo warning
-        
-        # Gestione snapshot - esegui sempre il pruning se keep_snapshots > 0
-        if keep_snapshots > 0:
-            logger.info(f"[MIGRATION] Esecuzione pruning snapshot (keep={keep_snapshots})")
-            await self._prune_snapshots(
-                hostname=source_hostname,
-                vm_id=vm_id,
-                vm_type=vm_type,
-                keep=keep_snapshots,
-                port=source_port,
-                username=source_user,
-                key_path=source_key
-            )
-        else:
-            logger.info(f"[MIGRATION] Pruning snapshot saltato (keep_snapshots={keep_snapshots})")
         
         # Avvia VM se richiesto
         if start_after:
@@ -283,15 +238,72 @@ class MigrationService:
         
         return {
             "success": True,
-            "message": f"VM {vm_id} migrata con successo su {dest_hostname} (VMID: {target_vmid})",
+            "message": f"VM {chi} spostata su {dest_hostname}",
             "vm_id": target_vmid,
             "duration": duration,
             "transferred": transferred,
-            "snapshot_created": snapshot_name if create_snapshot else None
+            "snapshot_created": None
         }
     
-    async def _copy_vm_with_backup(
+    async def _comando_sposta(self, vm_id: int, vm_type: str, target_vmid: int, hw_config: Optional[Dict],
+                              accesa: bool, chi: str, sorgente: Dict, destinazione: Dict) -> str:
+        """Il comando `qm migrate` / `pct migrate`.
+
+        Proxmox vuole il NOME del nodo nel cluster, non utente@indirizzo, e non
+        sa cambiare l'id (28/12/2026: prima si passavano `root@host`, `--newid`
+        e `--storage`, che non esistono). Alza `CopiaRifiutata` se non si può.
+        """
+        if int(target_vmid) != int(vm_id):
+            raise copia_segno.CopiaRifiutata(
+                "Lo spostamento non può cambiare l'id della VM: togli l'id di destinazione o usa la copia")
+        if vm_type == "lxc" and accesa:
+            raise copia_segno.CopiaRifiutata(
+                f"Il container {chi} è acceso e per spostarlo andrebbe riavviato: spegnilo e riprova")
+
+        async def identita(nodo: Dict):
+            r = await ssh_service.execute(
+                command="hostname -s && sha256sum /etc/pve/corosync.conf | cut -d' ' -f1", timeout=30, **nodo)
+            righe = (r.stdout or "").strip().splitlines()
+            if not r.success or len(righe) != 2 or not re.fullmatch(r"[0-9a-f]{64}", righe[1]):
+                raise copia_segno.CopiaRifiutata(
+                    f"Il nodo {nodo['hostname']} non risponde o non fa parte di un cluster: "
+                    "lo spostamento si fa solo fra nodi dello stesso cluster, altrimenti usa la copia")
+            return argomenti_sicuri.nome_nodo(righe[0].strip()), righe[1]
+
+        _, cluster_sorgente = await identita(sorgente)
+        nome_dest, cluster_dest = await identita(destinazione)
+        if cluster_sorgente != cluster_dest:
+            raise copia_segno.CopiaRifiutata("I due nodi non sono nello stesso cluster: usa la copia")
+
+        opzioni = []
+        if vm_type != "lxc" and accesa:
+            opzioni += ["--online 1", "--with-local-disks 1"]
+        for nuovo in ((hw_config or {}).get("storage") or {}).values():
+            storage = str(nuovo or "").split(":")[0]
+            if storage:
+                opzione = "--target-storage" if vm_type == "lxc" else "--targetstorage"
+                opzioni.append(f"{opzione} {argomenti_sicuri.id_storage(storage)}")
+                break
+        cmd = "pct" if vm_type == "lxc" else "qm"
+        return " ".join([f"{cmd} migrate {int(vm_id)} {nome_dest}", *opzioni])
+
+    async def _copy_vm_with_backup(self, **dati) -> Dict:
+        """Copia con vzdump + ripristino; gli archivi si tolgono comunque vada."""
+        da_pulire: List[Tuple[Dict, str]] = []
+        try:
+            return await self._copia_vm(da_pulire=da_pulire, **dati)
+        finally:
+            for nodo, comando in da_pulire:
+                try:
+                    r = await ssh_service.execute(command=comando, **nodo)
+                    if not r.success:
+                        logger.warning(f"[MIGRATION] Pulizia non riuscita su {nodo['hostname']}: {comando}")
+                except Exception as e:  # noqa: BLE001 - la pulizia non copre l'esito
+                    logger.warning(f"[MIGRATION] Pulizia non riuscita su {nodo['hostname']}: {e}")
+
+    async def _copia_vm(
         self,
+        da_pulire: List[Tuple[Dict, str]],
         source_hostname: str,
         dest_hostname: str,
         vm_id: int,
@@ -308,7 +320,10 @@ class MigrationService:
         dest_port: int = 22,
         dest_user: str = "root",
         dest_key: str = "/root/.ssh/id_rsa",
-        force_overwrite: bool = False  # Se True, elimina VM esistente senza conferma
+        vm_name: Optional[str] = None,
+        segno: Optional[str] = None,  # segno del job nelle note della copia (copia_segno)
+        conferma: Optional[str] = None,  # impronta della VM che una persona ha accettato di sostituire
+        nuovi_mac: bool = False
     ) -> Dict:
         """
         Copia VM usando vzdump + restore (per copia tra nodi senza cluster)
@@ -321,17 +336,18 @@ class MigrationService:
         
         target_vmid = dest_vm_id if dest_vm_id else vm_id
         
-        # Verifica se la VM destinazione esiste già
-        check_vm_cmd = f"{'qm' if vm_type == 'qemu' else 'pct'} status {target_vmid} 2>/dev/null"
-        check_result = await ssh_service.execute(
-            hostname=dest_hostname,
-            command=check_vm_cmd,
-            port=dest_port,
-            username=dest_user,
-            key_path=dest_key,
-            timeout=30
-        )
-        
+        chi = f"{vm_id} «{vm_name or 'senza nome'}»"
+        nodo_sorg = dict(hostname=source_hostname, port=source_port, username=source_user, key_path=source_key)
+        nodo_dest = dict(hostname=dest_hostname, port=dest_port, username=dest_user, key_path=dest_key)
+
+        async def su_dest(comando: str, timeout: int = 30):
+            return await ssh_service.execute(command=comando, timeout=timeout, **nodo_dest)
+
+        def rifiuto(e: Exception) -> Dict:
+            logger.error(f"[MIGRATION] Copia fermata: {e}")
+            return {"success": False, "message": str(e), "error": str(e),
+                    "phase": "check_dest_vm", "dest_host": dest_hostname}
+
         # Stesso nodo e stesso id: la «destinazione» è la VM sorgente, e con la
         # sovrascrittura accesa la copia la cancellerebbe (12/12/2026).
         if dest_hostname == source_hostname and int(target_vmid) == int(vm_id):
@@ -342,73 +358,14 @@ class MigrationService:
                 "phase": "check",
             }
 
-        elimina_prima_del_ripristino = False
-        if check_result.success and check_result.stdout.strip():
-            # La VM esiste già
-            if not force_overwrite:
-                # Richiedi conferma per esecuzioni manuali
-                return {
-                    "success": False,
-                    "requires_confirmation": True,
-                    "message": f"La VM {target_vmid} esiste già su {dest_hostname}. Vuoi eliminarla e procedere con la migrazione?",
-                    "existing_vm_id": target_vmid,
-                    "dest_hostname": dest_hostname
-                }
-            
-            # force_overwrite=True: la VM esistente si elimina, ma solo quando la
-            # copia nuova è già arrivata sulla destinazione: prima si cancellava
-            # subito, e un backup o un trasferimento fallito lasciava la
-            # destinazione senza VM (12/12/2026).
-            elimina_prima_del_ripristino = True
-
-        async def _elimina_vm_destinazione():
-            logger.info(f"VM {target_vmid} esiste già su {dest_hostname}, la elimino prima di procedere")
-            
-            # Prima stoppa la VM se in esecuzione
-            stop_cmd = f"{'qm' if vm_type == 'qemu' else 'pct'} stop {target_vmid} --skiplock 2>/dev/null || true"
-            await ssh_service.execute(
-                hostname=dest_hostname,
-                command=stop_cmd,
-                port=dest_port,
-                username=dest_user,
-                key_path=dest_key,
-                timeout=60
-            )
-            
-            # Attendi che si fermi
-            await asyncio.sleep(3)
-            
-            # Elimina la VM
-            destroy_cmd = f"{'qm' if vm_type == 'qemu' else 'pct'} destroy {target_vmid} --purge --skiplock"
-            destroy_result = await ssh_service.execute(
-                hostname=dest_hostname,
-                command=destroy_cmd,
-                port=dest_port,
-                username=dest_user,
-                key_path=dest_key,
-                timeout=120
-            )
-            
-            if not destroy_result.success:
-                full_output = f"STDOUT:\n{destroy_result.stdout}\n\nSTDERR:\n{destroy_result.stderr}"
-                logger.error(f"[MIGRATION] FASE: ELIMINAZIONE VM ESISTENTE FALLITA")
-                logger.error(f"[MIGRATION] VM: {target_vmid} | Host: {dest_hostname}")
-                logger.error(f"[MIGRATION] Comando: {destroy_cmd}")
-                logger.error(f"[MIGRATION] Exit code: {destroy_result.exit_code}")
-                logger.error(f"[MIGRATION] Output:\n{full_output}")
-                return {
-                    "success": False,
-                    "message": f"Impossibile eliminare VM esistente {target_vmid} su {dest_hostname}: {destroy_result.stderr[:300] if destroy_result.stderr else 'Nessun dettaglio'}",
-                    "error": destroy_result.stderr or f"Destroy fallito con exit code {destroy_result.exit_code}",
-                    "phase": "destroy_existing_vm",
-                    "exit_code": destroy_result.exit_code,
-                    "command": destroy_cmd,
-                    "dest_host": dest_hostname,
-                    "full_output": full_output
-                }
-            
-            logger.info(f"VM {target_vmid} eliminata con successo")
-            return None
+        # Primo controllo, prima di un backup che può durare ore. Quello che
+        # decide è il secondo, subito prima della cancellazione.
+        try:
+            presente = await copia_segno.leggi_vm(su_dest, target_vmid, vm_type)
+            if presente:
+                copia_segno.controlla_sostituibile(presente, segno, conferma)
+        except copia_segno.CopiaRifiutata as e:
+            return rifiuto(e)
         
         # Crea snapshot se richiesto
         snapshot_name = None
@@ -506,6 +463,7 @@ class MigrationService:
                 "source_host": source_hostname,
             }
         backup_dir = cartella_corsa
+        da_pulire.append((nodo_sorg, f"rm -rf {backup_dir}"))
 
         # Crea backup
         # Prova prima con --mode snapshot, poi fallback a --mode suspend/stop
@@ -697,6 +655,10 @@ class MigrationService:
         
         logger.info(f"Backup VM {vm_id} creato: {backup_file} ({backup_size_human})")
         
+        remote_backup = f"/var/tmp/{backup_file.split('/')[-1]}"
+        pulizia_remota = (nodo_dest, f"rm -f {remote_backup}")
+        da_pulire.append(pulizia_remota)
+
         # Trasferisci backup sul nodo destinazione usando rsync con progress
         logger.info(f"[MIGRATION] FASE: TRASFERIMENTO BACKUP")
         logger.info(f"[MIGRATION] File: {backup_file} ({backup_size_human})")
@@ -737,14 +699,6 @@ class MigrationService:
             )
         
         if not transfer_result.success:
-            # Cleanup backup locale
-            await ssh_service.execute(
-                hostname=source_hostname,
-                command=f"rm -rf {backup_dir}",
-                port=source_port,
-                username=source_user,
-                key_path=source_key
-            )
             full_output = f"STDOUT:\n{transfer_result.stdout}\n\nSTDERR:\n{transfer_result.stderr}"
             logger.error(f"[MIGRATION] FASE: TRASFERIMENTO FALLITO")
             logger.error(f"[MIGRATION] VM: {vm_id} | Source: {source_hostname} -> Dest: {dest_hostname}")
@@ -762,8 +716,6 @@ class MigrationService:
                 "backup_file": backup_file
             }
         
-        remote_backup = f"/var/tmp/{backup_file.split('/')[-1]}"
-        
         # Restore sul nodo destinazione
         # Determina storage destinazione (deve supportare 'images')
         dest_storage = None
@@ -780,7 +732,7 @@ class MigrationService:
         
         # Se non specificato, trova uno storage che supporta 'images'
         if not dest_storage:
-            find_storage_cmd = "pvesm status --content images 2>/dev/null | awk 'NR>1 {print $1}' | head -1"
+            find_storage_cmd = f"pvesm status --content {'rootdir' if vm_type == 'lxc' else 'images'} 2>/dev/null | awk 'NR>1 {{print $1}}' | head -1"
             storage_result = await ssh_service.execute(
                 hostname=dest_hostname,
                 command=find_storage_cmd,
@@ -814,6 +766,19 @@ class MigrationService:
                         "error": "Storage not found"
                     }
         
+        # Lo storage si controlla prima di cancellare la copia vecchia.
+        dest_storage = argomenti_sicuri.id_storage(dest_storage)
+        r_storage = await su_dest(f"pvesm status --storage {dest_storage}")
+        if not r_storage.success or not re.search(
+                rf"^{re.escape(dest_storage)}\s+\S+\s+active\b", r_storage.stdout or "", re.M):
+            return {
+                "success": False,
+                "message": f"Lo storage {dest_storage} su {dest_hostname} non risulta attivo: copia fermata",
+                "error": (r_storage.stderr or "storage non attivo")[:300],
+                "phase": "check_storage",
+                "dest_host": dest_hostname,
+            }
+
         logger.info(f"[MIGRATION] FASE: RESTORE")
         logger.info(f"[MIGRATION] VM: {target_vmid} ({vm_type}) | Host: {dest_hostname}")
         logger.info(f"[MIGRATION] Storage destinazione: {dest_storage}")
@@ -824,13 +789,34 @@ class MigrationService:
             restore_cmd = f"pct restore {target_vmid} {remote_backup} --storage {dest_storage}"
         else:
             restore_cmd = f"qmrestore {remote_backup} {target_vmid} --storage {dest_storage}"
-        if elimina_prima_del_ripristino:
-            errore_elimina = await _elimina_vm_destinazione()
-            if errore_elimina:
-                for h, c, po, u, k in ((dest_hostname, f"rm -f {remote_backup}", dest_port, dest_user, dest_key),
-                                       (source_hostname, f"rm -rf {backup_dir}", source_port, source_user, source_key)):
-                    await ssh_service.execute(hostname=h, command=c, port=po, username=u, key_path=k)
-                return errore_elimina
+        if nuovi_mac:
+            restore_cmd += " --unique 1"
+
+        # Il controllo che conta: si rilegge la VM adesso. Niente `stop` e
+        # niente `--skiplock`: una VM accesa o bloccata Proxmox la rifiuta.
+        sostituita = False
+        try:
+            presente = await copia_segno.leggi_vm(su_dest, target_vmid, vm_type)
+            if presente:
+                copia_segno.controlla_sostituibile(presente, segno, conferma)
+        except copia_segno.CopiaRifiutata as e:
+            return rifiuto(e)
+        if presente:
+            logger.info(f"[MIGRATION] Sostituisco la VM {presente.etichetta} su {dest_hostname}")
+            destroy_cmd = f"{'qm' if vm_type == 'qemu' else 'pct'} destroy {int(target_vmid)} --purge"
+            tolta = await su_dest(destroy_cmd, 300)
+            if not tolta.success:
+                return {
+                    "success": False,
+                    "message": f"Non riesco a cancellare la vecchia copia {presente.etichetta} su {dest_hostname}: "
+                               f"{(tolta.stderr or 'nessun dettaglio')[:300]}",
+                    "error": tolta.stderr or f"destroy uscito con {tolta.exit_code}",
+                    "phase": "destroy_existing_vm",
+                    "exit_code": tolta.exit_code,
+                    "command": destroy_cmd,
+                    "dest_host": dest_hostname,
+                }
+            sostituita = True
         restore_result = await ssh_service.execute(
             hostname=dest_hostname,
             command=restore_cmd,
@@ -838,24 +824,6 @@ class MigrationService:
             username=dest_user,
             key_path=dest_key,
             timeout=3600
-        )
-        
-        # Cleanup backup remoto
-        await ssh_service.execute(
-            hostname=dest_hostname,
-            command=f"rm -f {remote_backup}",
-            port=dest_port,
-            username=dest_user,
-            key_path=dest_key
-        )
-        
-        # Cleanup backup locale
-        await ssh_service.execute(
-            hostname=source_hostname,
-            command=f"rm -rf {backup_dir}",
-            port=source_port,
-            username=source_user,
-            key_path=source_key
         )
         
         if not restore_result.success:
@@ -872,9 +840,14 @@ class MigrationService:
             error_lines = [line for line in full_output.split('\n') if 'ERROR' in line or 'error' in line.lower()]
             specific_error = '\n'.join(error_lines) if error_lines else restore_result.stderr
             
+            resta = ""
+            if sostituita:
+                # La vecchia copia non c'è più: l'archivio nuovo non si butta.
+                da_pulire.remove(pulizia_remota)
+                resta = f" La vecchia copia era già stata tolta; l'archivio nuovo resta in {remote_backup} su {dest_hostname}."
             return {
                 "success": False,
-                "message": f"Restore VM {target_vmid} fallito su {dest_hostname}: {specific_error[:500] if specific_error else 'Nessun dettaglio'}",
+                "message": f"Ripristino della VM {chi} con id {target_vmid} non riuscito su {dest_hostname}: {specific_error[:500] if specific_error else 'Nessun dettaglio'}.{resta}",
                 "error": specific_error,
                 "phase": "restore",
                 "exit_code": restore_result.exit_code,
@@ -885,6 +858,11 @@ class MigrationService:
                 "full_output": full_output
             }
         
+        avvisi: List[str] = []
+        if segno and not await copia_segno.lascia_segno(su_dest, target_vmid, vm_type, segno):
+            avvisi.append("non sono riuscito a lasciare il segno del job sulla copia: "
+                          "la prossima corsa chiederà conferma prima di sostituirla")
+
         # Estrai dimensione trasferita
         transferred = "0B"
         if "transferred" in restore_result.stdout.lower() or "MiB" in restore_result.stdout:
@@ -893,12 +871,12 @@ class MigrationService:
                 transferred = f"{match.group(1)} {match.group(2)}"
         
         # Applica riconfigurazione hardware
-        if hw_config:
+        if hw_config or dest_vm_name_suffix:
             hw_result = await self._apply_hw_config(
                 hostname=dest_hostname,
                 vm_id=target_vmid,
                 vm_type=vm_type,
-                hw_config=hw_config,
+                hw_config=hw_config or {},
                 dest_vm_name_suffix=dest_vm_name_suffix,
                 port=dest_port,
                 username=dest_user,
@@ -922,6 +900,12 @@ class MigrationService:
         else:
             logger.info(f"[MIGRATION] Pruning snapshot saltato (keep_snapshots={keep_snapshots})")
         
+        mancanti = await self._bridge_mancanti(su_dest, target_vmid, vm_type)
+        if mancanti is None:
+            avvisi.append("non ho potuto controllare i bridge di rete della copia")
+        elif mancanti:
+            avvisi.append(f"sul nodo di destinazione non esiste il bridge {', '.join(mancanti)} usato dalla copia")
+
         # Avvia VM se richiesto
         if start_after:
             start_cmd = f"{'qm' if vm_type == 'qemu' else 'pct'} start {target_vmid}"
@@ -935,6 +919,7 @@ class MigrationService:
             )
             if not start_result.success:
                 logger.warning(f"Errore avvio VM: {start_result.stderr}")
+                avvisi.append(f"la copia non si è avviata: {(start_result.stderr or '')[:200]}")
         
         duration = int(time.time() - start_time)
         
@@ -948,7 +933,9 @@ class MigrationService:
         
         return {
             "success": True,
-            "message": f"VM {vm_id} copiata con successo su {dest_hostname} (VMID: {target_vmid}) - Trasferiti: {final_transferred}",
+            "message": f"VM {chi} copiata su {dest_hostname} con id {target_vmid} - Trasferiti: {final_transferred}"
+                       + (f". Attenzione: {'; '.join(avvisi)}" if avvisi else ""),
+            "avvisi": avvisi,
             "vm_id": target_vmid,
             "duration": duration,
             "transferred": final_transferred,
@@ -956,6 +943,22 @@ class MigrationService:
             "snapshot_created": snapshot_name if create_snapshot else None
         }
     
+    async def _bridge_mancanti(self, esegui, vm_id: int, vm_type: str) -> Optional[List[str]]:
+        """I bridge citati dalla VM che sul nodo non esistono; None se non si legge."""
+        cmd = "pct" if vm_type == "lxc" else "qm"
+        r = await esegui(f"{cmd} config {int(vm_id)}")
+        if not r.success or not (r.stdout or "").strip():
+            return None
+        usati = sorted({m for x in r.stdout.splitlines() if re.match(r"net\d+:", x)
+                        for m in re.findall(r"bridge=([A-Za-z0-9_.\-]+)", x)})
+        if not usati:
+            return []
+        r = await esegui("ls /sys/class/net && echo DAPX_FINE")
+        presenti = (r.stdout or "").split()
+        if not r.success or "DAPX_FINE" not in presenti:
+            return None
+        return [b for b in usati if b not in presenti]
+
     async def _apply_hw_config(
         self,
         hostname: str,

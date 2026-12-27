@@ -170,6 +170,10 @@ def update_schema():
             _ensure_column(conn, "sync_jobs", "replace_existing", "BOOLEAN")
             _ensure_column(conn, "sync_jobs", "force_cpu_host", "BOOLEAN")
 
+            # Copie di VM: segno del job e MAC nuovi (28/12/2026).
+            _ensure_column(conn, "migration_jobs", "copia_gettone", "VARCHAR(64)")
+            _ensure_column(conn, "migration_jobs", "nuovi_mac", "BOOLEAN")
+
             _ensure_column(conn, "recovery_jobs", "notify_on_each_run", "BOOLEAN")
             _ensure_column(conn, "backup_jobs", "notify_on_each_run", "BOOLEAN")
 

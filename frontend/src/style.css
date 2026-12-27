@@ -56,7 +56,7 @@
   /* Famiglie di job (utils/tipiJob.ts): distinte anche per luminanza */
   --fam-replica: #00a7e7;
   --fam-backup: #e6eef4;
-  --fam-migrazione: #ffd400;
+  --fam-migrazione: #d3b0f2; /* lilla: il giallo resta agli avvisi (28/12/2026) */
   --fam-snapshot: #6b7c88;
 
   /* Accento: il ciano per le scritte */
