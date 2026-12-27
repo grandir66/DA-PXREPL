@@ -248,5 +248,6 @@
   "Utente Proxmox mancante o non valido": "Proxmox user missing or invalid",
   "vmid non valido": "Invalid vmid",
   "Si possono aggiungere dischi solo alle repliche ZFS": "Disks can only be added to ZFS replications",
-  "Dischi della VM non letti dal nodo sorgente": "VM disks could not be read from the source node"
+  "Dischi della VM non letti dal nodo sorgente": "VM disks could not be read from the source node",
+  "Esito dell'ultima corsa non registrato: controllare il registro e rilanciare il job.": "The result of the last run was not recorded: check the log and run the job again."
 }

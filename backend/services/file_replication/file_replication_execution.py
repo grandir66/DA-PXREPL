@@ -9,6 +9,7 @@ import shutil
 import tempfile
 from collections import deque
 from datetime import datetime
+from types import SimpleNamespace
 from typing import Optional
 
 from database import FileEndpoint, FileEndpointType, FileReplicationJob, JobLog, SessionLocal
@@ -32,6 +33,7 @@ from services.file_replication.rclone_sync import (
     summarize_rclone_output,
 )
 from services.file_replication.rsync_processo import esegui_rsync
+from services.scrittura_db import scrivi
 from services.size_utils import parse_transfer_size_to_bytes
 
 logger = logging.getLogger(__name__)
@@ -107,8 +109,16 @@ def reconcile_stale_running_jobs() -> int:
         for job in jobs:
             if job.id not in _running:
                 job.current_status = "failed"
-                if not job.last_run_status:
-                    job.last_run_status = "failed"
+                # La corsa interrotta è l'ultima: lasciare «success» nascondeva il guasto.
+                job.last_run_status = "failed"
+                for riga in db.query(JobLog).filter(
+                    JobLog.job_type == "file_replication",
+                    JobLog.job_id == job.id,
+                    JobLog.status == "started",
+                ).all():
+                    riga.status = "failed"
+                    riga.error = "Corsa interrotta: il servizio si è riavviato prima della fine"
+                    riga.completed_at = datetime.utcnow()
                 reset += 1
         if reset:
             db.commit()
@@ -119,6 +129,14 @@ def reconcile_stale_running_jobs() -> int:
 
 def get_job_progress(job_id: int) -> Optional[dict]:
     return _progress.get(job_id)
+
+
+async def _avvisa(**dati) -> None:
+    """L'avviso non cambia l'esito di una corsa già scritta."""
+    try:
+        await notify_file_replication_result(**dati)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("FileReplicationJob %s: avviso non mandato: %s", dati["job"].id, exc, exc_info=True)
 
 
 async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manual") -> None:
@@ -163,20 +181,25 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
         ):
             preflight_rclone()
 
-        job.current_status = "running"
-        db.commit()
+        def _scrivi_avvio() -> None:
+            nonlocal log_row
+            job.current_status = "running"
+            log_row = JobLog(
+                job_type="file_replication",
+                job_id=job.id,
+                node_name=dest.name,
+                dataset=job.dest_staging_path,
+                status="started",
+                message=f"Avvio replica file: {job.name}",
+                trigger_source=triggered_by,
+            )
+            db.add(log_row)
 
-        log_row = JobLog(
-            job_type="file_replication",
-            job_id=job.id,
-            node_name=dest.name,
-            dataset=job.dest_staging_path,
-            status="started",
-            message=f"Avvio replica file: {job.name}",
-            trigger_source=triggered_by,
-        )
-        db.add(log_row)
-        db.commit()
+        try:
+            await scrivi(db, _scrivi_avvio, cosa=f"FileReplicationJob {job_id}: avvio")
+        except Exception:
+            log_row = None  # mai arrivata nel database: il fallimento ne crea una sua
+            raise
 
         exclude_lines = build_rsync_exclude_lines(
             job.exclude_presets or [], job.exclude_patterns or []
@@ -293,15 +316,16 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
             total_bytes=total_bytes,
         )
 
-        job.last_run_at = datetime.utcnow()
-        job.last_run_status = "success"
-        job.last_run_duration_sec = duration
-        job.last_bytes_transferred = total_bytes
-        job.last_files_transferred = files_copied
-        job.current_status = "idle"
-        db.commit()
+        fine = datetime.utcnow()
 
-        if log_row:
+        def _scrivi_esito() -> None:
+            # Job e registro nello stesso commit: o tutti e due o nessuno.
+            job.last_run_at = fine
+            job.last_run_status = "success"
+            job.last_run_duration_sec = duration
+            job.last_bytes_transferred = total_bytes
+            job.last_files_transferred = files_copied
+            job.current_status = "idle"
             log_row.status = "success"
             log_row.message = report_text.split("\n")[0] if report_text else f"Replica completata in {duration}s"
             if progress_summary:
@@ -309,8 +333,9 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
             log_row.output = report_text + "\n\n--- rclone/rsync ---\n" + "".join(combined_stdout)[-45000:]
             log_row.duration = duration
             log_row.transferred = transferred_label
-            log_row.completed_at = datetime.utcnow()
-            db.commit()
+            log_row.completed_at = fine
+
+        await scrivi(db, _scrivi_esito, cosa=f"FileReplicationJob {job_id}: esito")
 
         _progress[job_id] = {
             **final_progress,
@@ -319,7 +344,7 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
             "report": report_text,
         }
 
-        await notify_file_replication_result(
+        await _avvisa(
             job=job,
             source=source,
             dest=dest,
@@ -342,29 +367,38 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
         duration = int((datetime.utcnow() - started).total_seconds())
         err_text = str(exc)
         job = db.query(FileReplicationJob).filter(FileReplicationJob.id == job_id).first()
-        if job:
-            job.last_run_at = datetime.utcnow()
-            job.last_run_status = "failed"
-            job.last_run_duration_sec = duration
-            job.current_status = "failed"
-        _write_failure_log(
-            db,
-            job_id=job_id,
-            log_row=log_row,
-            job=job,
-            dest=dest,
-            error=err_text,
-            duration=duration,
-        )
-        if log_row and job and source and dest:
-            log_row.output = err_text
-        db.commit()
-        _progress[job_id] = {"status": "failed", "error": err_text}
-        if job and source and dest:
-            await notify_file_replication_result(
+        fine = datetime.utcnow()
+
+        def _scrivi_fallimento() -> None:
+            if job:
+                job.last_run_at = fine
+                job.last_run_status = "failed"
+                job.last_run_duration_sec = duration
+                job.current_status = "failed"
+            _write_failure_log(
+                db,
+                job_id=job_id,
+                log_row=log_row,
                 job=job,
-                source=source,
                 dest=dest,
+                error=err_text,
+                duration=duration,
+            )
+            if log_row and job and source and dest:
+                log_row.output = err_text
+
+        _progress[job_id] = {"status": "failed", "error": err_text}
+        try:
+            await scrivi(db, _scrivi_fallimento, cosa=f"FileReplicationJob {job_id}: fallimento")
+        except Exception as exc_db:  # noqa: BLE001 — l'avviso deve partire lo stesso
+            logger.error("FileReplicationJob %s: fallimento non scritto nel database: %s", job_id, exc_db)
+            db.rollback()
+        if job:
+            manca = SimpleNamespace(name="endpoint mancante", host="—")
+            await _avvisa(
+                job=job,
+                source=source or manca,
+                dest=dest or manca,
                 status="failed",
                 duration=duration,
                 error=err_text,

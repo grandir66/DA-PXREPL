@@ -81,7 +81,10 @@ def _job_out(job: FileReplicationJob, last_run_error: Optional[str] = None) -> F
         schedule=job.schedule,
         schedule_config=job.schedule_config,
         is_active=job.is_active,
-        current_status=job.current_status,
+        # «running» nel database senza una corsa viva: l'esito non si è potuto scrivere.
+        current_status=(
+            "failed" if job.current_status == "running" and not is_job_running(job.id) else job.current_status
+        ),
         last_run_at=job.last_run_at,
         last_run_status=job.last_run_status,
         last_run_duration_sec=job.last_run_duration_sec,
@@ -115,7 +118,7 @@ def stats_summary(
 ):
     total = db.query(FileReplicationJob).count()
     active = db.query(FileReplicationJob).filter(FileReplicationJob.is_active == True).count()
-    running = db.query(FileReplicationJob).filter(FileReplicationJob.current_status == "running").count()
+    running = sum(is_job_running(i) for (i,) in db.query(FileReplicationJob.id).all())
     failed = db.query(FileReplicationJob).filter(FileReplicationJob.last_run_status == "failed").count()
     return {"total": total, "active": active, "running": running, "failed": failed}
 
@@ -130,7 +133,9 @@ def list_jobs(
     return [
         _job_out(
             j,
-            None if j.current_status == "running" else errors.get(j.id),
+            (None if is_job_running(j.id) else
+             "Esito dell'ultima corsa non registrato: controllare il registro e rilanciare il job.")
+            if j.current_status == "running" else errors.get(j.id),
         )
         for j in jobs
     ]

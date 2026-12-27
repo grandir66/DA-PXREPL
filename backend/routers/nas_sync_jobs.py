@@ -23,6 +23,7 @@ from services.nas_sync.execution import (
     execute_nas_sync_job,
     get_job_progress,
     is_job_busy,
+    is_job_running,
     stop_nas_sync_job,
 )
 from services.nas_sync import attesa_s3
@@ -68,6 +69,8 @@ def _engine_info(db: Session, job: NasSyncJob) -> tuple[Optional[str], Optional[
 
 def _job_out(db: Session, job: NasSyncJob, last_run_error: Optional[str] = None) -> NasSyncJobOut:
     engine, reason = _engine_info(db, job)
+    # «running» nel database senza una corsa viva: l'esito non si è potuto scrivere.
+    stato = "failed" if job.current_status == "running" and not is_job_running(job.id) else job.current_status
     src = db.query(FileEndpoint).filter(FileEndpoint.id == job.source_endpoint_id).first()
     dst = db.query(FileEndpoint).filter(FileEndpoint.id == job.dest_endpoint_id).first()
     return NasSyncJobOut(
@@ -90,7 +93,7 @@ def _job_out(db: Session, job: NasSyncJob, last_run_error: Optional[str] = None)
         schedule=job.schedule,
         schedule_config=job.schedule_config,
         is_active=bool(job.is_active),
-        current_status=job.current_status,
+        current_status=stato,
         last_run_at=job.last_run_at,
         last_run_status=job.last_run_status,
         last_run_duration_sec=job.last_run_duration_sec,
@@ -126,7 +129,7 @@ def _validate_endpoints(db: Session, source_id: int, dest_id: int) -> tuple[File
 def stats_summary(db: Session = Depends(get_db), _user: User = Depends(get_current_user)):
     total = db.query(NasSyncJob).count()
     active = db.query(NasSyncJob).filter(NasSyncJob.is_active == True).count()  # noqa: E712
-    running = db.query(NasSyncJob).filter(NasSyncJob.current_status == "running").count()
+    running = sum(is_job_running(i) for (i,) in db.query(NasSyncJob.id).all())
     paused = db.query(NasSyncJob).filter(NasSyncJob.current_status == "paused").count()
     failed = db.query(NasSyncJob).filter(NasSyncJob.last_run_status == "failed").count()
     return {"total": total, "active": active, "running": running, "paused": paused, "failed": failed}
@@ -182,6 +185,8 @@ def list_jobs(db: Session = Depends(get_db), _user: User = Depends(get_current_u
     for j in jobs:
         # Mostra errore solo se lo stato corrente è ancora failed (non dopo un du successivo).
         err = errors.get(j.id) if j.current_status == "failed" else None
+        if j.current_status == "running" and not is_job_running(j.id):
+            err = "Esito dell'ultima corsa non registrato: controllare il registro e rilanciare il job."
         if j.current_status == attesa_s3.STATO:
             a = attesa_s3.attesa(j.run_state or {}) or {}
             err = (
@@ -304,7 +309,8 @@ async def run_job(
     job = db.query(NasSyncJob).filter(NasSyncJob.id == job_id).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job non trovato")
-    if is_job_busy(job_id) or job.current_status == "running":
+    # Conta solo la corsa viva: uno stato «running» rimasto nel database impediva il rilancio.
+    if is_job_busy(job_id):
         raise HTTPException(status_code=409, detail="Job già in esecuzione o catalogo in aggiornamento")
     asyncio.create_task(execute_nas_sync_job(job_id, fresh=fresh))
     if fresh:

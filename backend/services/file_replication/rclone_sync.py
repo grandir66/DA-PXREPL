@@ -58,6 +58,7 @@ _DELETED_RE = re.compile(
     r"INFO\s+:\s+(.+?):\s+Deleted",
     re.IGNORECASE,
 )
+_NON_LETTA_RE = re.compile(r"ERROR\s+:\s+(.+?):\s+error reading source directory", re.IGNORECASE)
 _NOTHING_TRANSFER_RE = re.compile(r"There was nothing to transfer", re.IGNORECASE)
 
 
@@ -356,7 +357,12 @@ async def rclone_sync_synology_to_qnap(
                     "I file già copiati restano su QNAP. "
                     "Rilancia il job: rclone trasferirà solo i file mancanti."
                 ) from None
-            raise RuntimeError(f"rclone exit {code}: {tail}")
+            chiuse = dict.fromkeys(m.group(1) for m in map(_NON_LETTA_RE.search, combined) if m)
+            testa = (
+                "Cartelle non lette sull'origine, NON copiate: " + "; ".join(list(chiuse)[:100]) + "\n"
+                if chiuse else ""
+            )
+            raise RuntimeError(f"{testa}rclone exit {code}: {tail}")
         return combined, []
     finally:
         try:

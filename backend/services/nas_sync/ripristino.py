@@ -25,6 +25,7 @@ from services.nas_sync.engine_direct_rsync import EngineCancelled
 from services.nas_sync.engine_rclone import build_rclone_config, esegui_rclone
 from services.nas_sync.events import SyncEvent
 from services.nas_sync.models import NasSyncJob
+from services.scrittura_db import scrivi
 
 logger = logging.getLogger(__name__)
 
@@ -142,13 +143,21 @@ async def esegui(job_id: int, cmd: list[str], cfg_path: str, descrizione: str, p
     _stato[job_id] = vista
     inizio = datetime.utcnow()
     db = SessionLocal()
-    riga = JobLog(
-        job_type="nas_sync", job_id=job_id, dataset=descrizione, status="started",
-        message=("Prova a vuoto del ripristino: " if prova_a_vuoto else "Ripristino dal bucket: ") + descrizione,
-        trigger_source="manual",
-    )
-    db.add(riga)
-    db.commit()
+    riga: Optional[JobLog] = None
+    esito_riga: dict = {}
+
+    def _scrivi_avvio() -> None:
+        nonlocal riga
+        riga = JobLog(
+            job_type="nas_sync", job_id=job_id, dataset=descrizione, status="started",
+            message=("Prova a vuoto del ripristino: " if prova_a_vuoto else "Ripristino dal bucket: ") + descrizione,
+            trigger_source="manual",
+        )
+        db.add(riga)
+
+    def _scrivi_esito() -> None:
+        for campo, valore in esito_riga.items():
+            setattr(riga, campo, valore)
 
     def su_evento(ev: SyncEvent) -> None:
         vista["file"] += (ev.files_new or 0) + (ev.files_replaced or 0)
@@ -158,36 +167,43 @@ async def esegui(job_id: int, cmd: list[str], cfg_path: str, descrizione: str, p
             vista["percent"] = ev.percent
 
     try:
+        await scrivi(db, _scrivi_avvio, cosa=f"Ripristino del job {job_id}: avvio")
         esito = await esegui_rclone(
             cmd, cfg_path, on_event=su_evento,
             cancel_check=lambda: job_id in _ferma, process_registry=_processi[job_id],
         )
         vista["status"] = "success"
-        riga.status = "success"
-        riga.message = (
+        esito_riga["status"] = "success"
+        esito_riga["message"] = (
             ("Prova a vuoto: " if prova_a_vuoto else "Ripristino riuscito: ")
             + f"{vista['file']} file, {descrizione}"
         )
-        riga.output = "".join(esito.output_lines)[-45000:]
+        esito_riga["output"] = "".join(esito.output_lines)[-45000:]
     except EngineCancelled:
         vista["status"] = "cancelled"
-        riga.status = "cancelled"
-        riga.message = "Ripristino fermato dall'utente: " + descrizione
+        esito_riga["status"] = "cancelled"
+        esito_riga["message"] = "Ripristino fermato dall'utente: " + descrizione
     except Exception as exc:  # il motivo resta a schermo e nel registro
         logger.error("ripristino del job %s non riuscito: %s", job_id, exc)
         vista["status"] = "failed"
         vista["errore"] = str(exc)[-1500:]
-        riga.status = "failed"
-        riga.error = str(exc)[-4000:]
+        esito_riga["status"] = "failed"
+        esito_riga["error"] = str(exc)[-4000:]
     finally:
-        riga.duration = int((datetime.utcnow() - inizio).total_seconds())
-        riga.completed_at = datetime.utcnow()
-        db.commit()
-        db.close()
-        _processi.pop(job_id, None)
-        _ferma.discard(job_id)
+        # Prima il file con le chiavi: non deve restare se la scrittura fallisce.
         if os.path.exists(cfg_path):
             os.unlink(cfg_path)
+        _processi.pop(job_id, None)
+        _ferma.discard(job_id)
+        esito_riga["duration"] = int((datetime.utcnow() - inizio).total_seconds())
+        esito_riga["completed_at"] = datetime.utcnow()
+        try:
+            if riga is not None and riga.id is not None:
+                await scrivi(db, _scrivi_esito, cosa=f"Ripristino del job {job_id}: esito")
+        except Exception as exc:  # noqa: BLE001 — l'esito resta comunque a schermo
+            logger.error("ripristino del job %s: esito non scritto nel registro: %s", job_id, exc)
+        finally:
+            db.close()
 
 
 def avvia(job_id: int, cmd: list[str], cfg_path: str, descrizione: str, prova_a_vuoto: bool) -> None:

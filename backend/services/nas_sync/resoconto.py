@@ -30,7 +30,8 @@ _RE_PROBLEMA = re.compile(
 # Una cartella intera che rsync non riesce ad aprire: non è «un file non copiato».
 # A DTS (11/12/2026) 14 cartelle di `/Funzione` erano «Permission denied» e la corsa
 # chiudeva «riuscita, con 38 segnalazioni».
-_RE_CAMBIO = re.compile(r'change_dir "(.+?)" failed: (.+?)(?: \(\d+\))?$')
+# `change_dir` è la cartella di partenza, `opendir` una sottocartella: chiuse tutte e due.
+_RE_CAMBIO = re.compile(r'(?:change_dir|opendir) "(.+?)"(?: \(in [^)]*\))? failed: (.+?)(?: \(\d+\))?$')
 _RE_RIEPILOGO = re.compile(r"^rsync error", re.IGNORECASE)
 
 

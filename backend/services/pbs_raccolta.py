@@ -441,10 +441,13 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
             except json.JSONDecodeError:
                 logger.warning(f"PBS {node.name}: conteggi degli snapshot non leggibili")
 
-    n_ds = salva_stato(db, node, dati, conteggi, adesso)
+    # Prima si legge tutto dal PBS, poi si scrive: `salva_stato` apre la scrittura su SQLite
+    # (le DELETE partono subito) e un `await` prima del commit teneva fermo il database per
+    # tutti. A DTS il 26/12/2026 una copia di file è fallita così («database is locked»).
+    # `salva_task` mette solo oggetti in sessione (autoflush spento): non apre scritture.
     tasks = dati.get("tasks") if isinstance(dati.get("tasks"), list) else []
-    nuovi, finiti = salva_task(db, node, tasks, primo_giro)
-    db.flush()
+    with db.no_autoflush:
+        nuovi, finiti = salva_task(db, node, tasks, primo_giro)
 
     letti = 0
     for t in finiti:
@@ -457,9 +460,12 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
             letti += 1
         except Exception as e:  # noqa: BLE001 - il log è un di più
             logger.warning(f"PBS {node.name}: log del task non letto: {e}")
+    n_ds = salva_stato(db, node, dati, conteggi, adesso)
+    db.flush()  # gli esiti portano l'id del task
     nomi = nomi_vm(db) if finiti else {}
     mandati = manda_esiti(node, finiti, nomi)
     scrivi_nel_registro(node, finiti, nomi)
+    db.commit()  # prima degli avvisi: mandare la posta può durare
     avvisi = 0
     try:
         avvisi = await manda_avvisi(db, node, finiti, adesso, nomi)

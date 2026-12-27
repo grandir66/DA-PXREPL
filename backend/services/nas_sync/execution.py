@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
+from types import SimpleNamespace
 from typing import Optional
+
+from sqlalchemy.exc import OperationalError
 
 from database import FileEndpoint, FileEndpointType, JobLog, SessionLocal
 from services.file_replication.exclude_presets import (
@@ -26,7 +29,13 @@ from services.nas_sync.engine_rclone import run_rclone_step
 from services.nas_sync.events import SyncEvent, apply_event, build_view, eta_human
 from services.nas_sync.models import NasSyncJob
 from services.nas_sync.notifications import notify_nas_sync_result
-from services.nas_sync.resoconto import componi, frase_breve, leggi_statistiche, totali
+from services.nas_sync.resoconto import (
+    cartelle_non_lette,
+    componi,
+    frase_breve,
+    leggi_statistiche,
+    totali,
+)
 from services.nas_sync.state import (
     assign_run_state,
     catalog_summary,
@@ -39,6 +48,7 @@ from services.nas_sync.state import (
     reset_run_progress,
     save_pause,
 )
+from services.scrittura_db import e_occupato, scrivi
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +71,16 @@ def get_job_progress(job_id: int) -> Optional[dict]:
     return _progress.get(job_id)
 
 
+def chiudi_registri_interrotti(db, tipo: str, job_id: int) -> None:
+    """Le righe di registro rimaste «started» dopo un riavvio: la corsa non c'è più."""
+    for riga in db.query(JobLog).filter(
+        JobLog.job_type == tipo, JobLog.job_id == job_id, JobLog.status == "started"
+    ).all():
+        riga.status = "failed"
+        riga.error = "Corsa interrotta: il servizio si è riavviato prima della fine"
+        riga.completed_at = datetime.utcnow()
+
+
 def reconcile_stale_running_jobs() -> int:
     """All'avvio backend: job 'running' in DB senza run in memoria → paused."""
     db = SessionLocal()
@@ -71,6 +91,7 @@ def reconcile_stale_running_jobs() -> int:
             if job.id not in _running:
                 job.current_status = "paused"
                 job.last_run_status = "paused"
+                chiudi_registri_interrotti(db, "nas_sync", job.id)
                 reset += 1
         if reset:
             db.commit()
@@ -211,30 +232,41 @@ async def _metti_in_attesa_s3(db, job, source, dest, log_row, err_text: str, dur
     avvisare = attesa_s3.da_avvisare(run_state, adesso)
     if avvisare:
         run_state = attesa_s3.segna_avvisato(run_state)
-    assign_run_state(job, run_state)
-    job.last_run_at = adesso
-    job.last_run_status = attesa_s3.STATO
-    job.last_run_duration_sec = duration
-    job.current_status = attesa_s3.STATO
     messaggio = (
         f"S3 non raggiungibile da {attesa_s3.durata_testo(a['dal'], adesso)}: "
         f"tentativo {a['tentativi']}, prossimo alle {a['prossimo'][11:16]} UTC"
     )
-    if log_row:
-        log_row.status = attesa_s3.STATO
-        log_row.message = messaggio
-        log_row.error = err_text
-        log_row.duration = duration
-        log_row.completed_at = adesso
-    db.commit()
+
+    def _scrivi_attesa() -> None:
+        assign_run_state(job, run_state)
+        job.last_run_at = adesso
+        job.last_run_status = attesa_s3.STATO
+        job.last_run_duration_sec = duration
+        job.current_status = attesa_s3.STATO
+        if log_row:
+            log_row.status = attesa_s3.STATO
+            log_row.message = messaggio
+            log_row.error = err_text
+            log_row.duration = duration
+            log_row.completed_at = adesso
+
+    await scrivi(db, _scrivi_attesa, cosa=f"NasSyncJob {job.id}: attesa di S3")
     logger.warning("NasSyncJob %s in attesa di S3: %s", job.id, messaggio)
     _progress[job.id] = {"status": attesa_s3.STATO, "message": messaggio, "error": err_text}
     if avvisare:
-        await notify_nas_sync_result(
+        await _avvisa(
             job, source, dest, status="failed", duration=duration,
             error=messaggio + ". La copia riprenderà da sola quando S3 torna raggiungibile.",
             is_scheduled=bool(job.schedule), forza=True,
         )
+
+
+async def _avvisa(job, source, dest, **dati) -> None:
+    """L'avviso non cambia l'esito di una corsa già scritta."""
+    try:
+        await notify_nas_sync_result(job, source, dest, **dati)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("NasSyncJob %s: avviso non mandato: %s", job.id, exc, exc_info=True)
 
 
 async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runner=None, triggered_by: str = "manual") -> None:
@@ -267,21 +299,27 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             raise RuntimeError("Endpoint sorgente o destinazione mancante")
 
         engine, reason = resolve_engine(job.sync_method or "auto", source, dest)
-        job.resolved_engine = engine
-        job.current_status = "running"
-        db.commit()
 
-        log_row = JobLog(
-            job_type="nas_sync",
-            job_id=job.id,
-            node_name=dest.name,
-            dataset=job.dest_base_path,
-            status="started",
-            message=f"Avvio replica dati: {job.name} [{engine}]",
-            trigger_source=triggered_by,
-        )
-        db.add(log_row)
-        db.commit()
+        def _scrivi_avvio() -> None:
+            nonlocal log_row
+            job.resolved_engine = engine
+            job.current_status = "running"
+            log_row = JobLog(
+                job_type="nas_sync",
+                job_id=job.id,
+                node_name=dest.name,
+                dataset=job.dest_base_path,
+                status="started",
+                message=f"Avvio replica dati: {job.name} [{engine}]",
+                trigger_source=triggered_by,
+            )
+            db.add(log_row)
+
+        try:
+            await scrivi(db, _scrivi_avvio, cosa=f"NasSyncJob {job_id}: avvio")
+        except Exception:
+            log_row = None  # mai arrivata nel database: il fallimento ne crea una sua
+            raise
 
         exclude_lines = build_rsync_exclude_lines(
             job.exclude_presets or [], job.exclude_patterns or []
@@ -300,8 +338,7 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         run_state = get_run_state(job)
         if fresh:
             run_state = reset_run_progress(run_state)
-            assign_run_state(job, run_state)
-            db.commit()
+            await scrivi(db, lambda: assign_run_state(job, run_state), cosa=f"NasSyncJob {job_id}: ripartenza")
         run_state = clear_pause(run_state)
 
         def on_event(ev: SyncEvent) -> None:
@@ -406,8 +443,13 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
                 })
             if step["folder_path"]:
                 run_state = mark_folder_done(run_state, step["root"], step["folder_path"])
-                assign_run_state(job, run_state)
-                db.commit()
+                try:
+                    await scrivi(db, lambda: assign_run_state(job, run_state), cosa=f"NasSyncJob {job_id}: avanzamento")
+                except OperationalError as exc:
+                    # Il punto di ripresa è un di più: la copia va avanti.
+                    if not e_occupato(exc):
+                        raise
+                    logger.warning("NasSyncJob %s: punto di ripresa non scritto, database occupato", job_id)
                 _progress[job_id] = {
                     **(_progress.get(job_id) or {}),
                     **folder_progress_fields(run_state),
@@ -416,46 +458,50 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
 
         duration = int((datetime.utcnow() - started).total_seconds())
         final_view = build_view(progress_state)
-        job.last_run_at = datetime.utcnow()
         tot = totali(passi_resoconto)
         # Cartelle intere non lette: la corsa non è «riuscita» (DTS, 11/12/2026).
         esito = "warning" if tot["non_lette"] else "success"
-        job.last_run_status = esito
-        job.last_run_duration_sec = duration
-        job.last_bytes_transferred = (
-            tot["byte_copiati"] if tot["con_numeri"] else int(progress_state.get("bytes_done") or 0)
-        )
-        job.last_files_transferred = (
-            tot["copiati"] if tot["con_numeri"] else int(progress_state.get("files_copied") or 0)
-        )
-        job.current_status = "idle"
         run_state = reset_run_progress(run_state)
         run_state, attesa_finita = attesa_s3.esci(run_state)
-        assign_run_state(job, run_state)
-        db.commit()
+        summary = frase_breve(passi_resoconto, int(progress_state.get("files_copied") or 0))
+        if warnings and not tot["saltati"]:
+            summary += " — con avvisi"
+        testo = componi(
+            nome_job=job.name,
+            origine=source.name or source.host,
+            destinazione=f"{dest.name or dest.host} {job.dest_base_path or ''}".strip(),
+            percorsi=list(job.source_paths or []),
+            durata_sec=duration,
+            passi=passi_resoconto,
+            esclusioni=list(exclude_lines),
+            nuovi=int(progress_state.get("files_new") or 0),
+            aggiornati=int(progress_state.get("files_replaced") or 0),
+            cancellati=int(progress_state.get("files_deleted") or 0),
+        )[:45000]
+        fine = datetime.utcnow()
 
-        if log_row:
-            summary = frase_breve(passi_resoconto, int(progress_state.get("files_copied") or 0))
-            if warnings and not tot["saltati"]:
-                summary += " — con avvisi"
+        def _scrivi_esito() -> None:
+            # Job e registro nello stesso commit: o tutti e due o nessuno.
+            job.last_run_at = fine
+            job.last_run_status = esito
+            job.last_run_duration_sec = duration
+            job.last_bytes_transferred = (
+                tot["byte_copiati"] if tot["con_numeri"] else int(progress_state.get("bytes_done") or 0)
+            )
+            job.last_files_transferred = (
+                tot["copiati"] if tot["con_numeri"] else int(progress_state.get("files_copied") or 0)
+            )
+            job.current_status = "idle"
+            assign_run_state(job, run_state)
             log_row.status = esito
             log_row.message = summary
-            log_row.output = componi(
-                nome_job=job.name,
-                origine=source.name or source.host,
-                destinazione=f"{dest.name or dest.host} {job.dest_base_path or ''}".strip(),
-                percorsi=list(job.source_paths or []),
-                durata_sec=duration,
-                passi=passi_resoconto,
-                esclusioni=list(exclude_lines),
-                nuovi=int(progress_state.get("files_new") or 0),
-                aggiornati=int(progress_state.get("files_replaced") or 0),
-                cancellati=int(progress_state.get("files_deleted") or 0),
-            )[:45000]
+            log_row.output = testo
             log_row.duration = duration
-            log_row.completed_at = datetime.utcnow()
-            db.commit()
+            log_row.completed_at = fine
 
+        await scrivi(db, _scrivi_esito, cosa=f"NasSyncJob {job_id}: esito")
+
+        elenco_non_lette: list[str] = []
         if tot["non_lette"]:
             avviso = (
                 f"ATTENZIONE: {tot['non_lette']} cartelle non lette sull'origine, non copiate. "
@@ -463,6 +509,10 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             )
             warnings.append(avviso)
             final_view = {**final_view, "hint": avviso}
+            chiuse = [c for c in cartelle_non_lette(passi_resoconto) if not c["assente"]]
+            elenco_non_lette = [f"NON LETTA: {c['percorso']} — {c['motivo']}" for c in chiuse[:30]]
+            if len(chiuse) > 30:
+                elenco_non_lette.append(f"… e altre {len(chiuse) - 30}, nel registro della corsa")
         _progress[job_id] = {**final_view, "status": "success", "warnings": warnings}
         rientro = bool(attesa_finita and attesa_finita.get("avvisato"))
         if rientro:
@@ -472,7 +522,13 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
                 + attesa_s3.durata_testo(attesa_finita["dal"], datetime.utcnow())
                 + ": copia di nuovo in pari.",
             }
-        await notify_nas_sync_result(
+        if elenco_non_lette:
+            # In testa: il testo della mail è tagliato a 4000 caratteri.
+            final_view = {
+                **final_view,
+                "detail_lines": elenco_non_lette + list(final_view.get("detail_lines") or []),
+            }
+        await _avvisa(
             job, source, dest, status=esito, duration=duration,
             progress=final_view, is_scheduled=bool(job.schedule), forza=rientro,
         )
@@ -480,25 +536,30 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
     except EngineCancelled:
         duration = int((datetime.utcnow() - started).total_seconds())
         job = db.query(NasSyncJob).filter(NasSyncJob.id == job_id).first()
-        if job:
-            run_state = get_run_state(job)
-            run_state = save_pause(
-                run_state,
-                current_step.get("root") or (job.source_paths or [""])[0],
-                current_step.get("folder_path"),
-                progress_state.get("last_file"),
-            )
-            assign_run_state(job, run_state)
-            job.last_run_at = datetime.utcnow()
-            job.last_run_status = "paused"
-            job.last_run_duration_sec = duration
-            job.current_status = "paused"
-        if log_row:
-            log_row.status = "cancelled"
-            log_row.message = "Replica messa in pausa dall'utente"
-            log_row.duration = duration
-            log_row.completed_at = datetime.utcnow()
-        db.commit()
+        fine = datetime.utcnow()
+
+        def _scrivi_pausa() -> None:
+            if job:
+                assign_run_state(job, save_pause(
+                    get_run_state(job),
+                    current_step.get("root") or (job.source_paths or [""])[0],
+                    current_step.get("folder_path"),
+                    progress_state.get("last_file"),
+                ))
+                job.last_run_at = fine
+                job.last_run_status = "paused"
+                job.last_run_duration_sec = duration
+                job.current_status = "paused"
+            if log_row:
+                log_row.status = "cancelled"
+                log_row.message = "Replica messa in pausa dall'utente"
+                log_row.duration = duration
+                log_row.completed_at = fine
+
+        try:
+            await scrivi(db, _scrivi_pausa, cosa=f"NasSyncJob {job_id}: pausa")
+        except Exception as exc_db:  # noqa: BLE001 — la corsa è comunque ferma
+            logger.error("NasSyncJob %s: pausa non scritta nel database: %s", job_id, exc_db)
         _progress[job_id] = {
             **build_view(progress_state),
             "status": "paused",
@@ -514,33 +575,49 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         err_text = str(exc)
         job = db.query(NasSyncJob).filter(NasSyncJob.id == job_id).first()
         if job and dest and dest.endpoint_type == FileEndpointType.S3 and attesa_s3.e_blocco_s3(err_text, dest.host):
-            await _metti_in_attesa_s3(db, job, source, dest, log_row, err_text, duration)
-            return
-        if job:
-            run_state, _ = attesa_s3.esci(get_run_state(job))
-            assign_run_state(job, run_state)
-            job.last_run_at = datetime.utcnow()
-            job.last_run_status = "failed"
-            job.last_run_duration_sec = duration
-            job.current_status = "failed"
-        if log_row:
-            log_row.status = "failed"
-            log_row.error = err_text
-            log_row.duration = duration
-            log_row.completed_at = datetime.utcnow()
-        elif job:
-            db.add(JobLog(
-                job_type="nas_sync", job_id=job_id,
-                node_name=dest.name if dest else None,
-                dataset=job.dest_base_path, status="failed",
-                message=f"Replica fallita: {job.name}", error=err_text,
-                duration=duration, completed_at=datetime.utcnow(),
-            ))
-        db.commit()
+            try:
+                await _metti_in_attesa_s3(db, job, source, dest, log_row, err_text, duration)
+                return
+            except Exception as exc_db:  # noqa: BLE001 — attesa non scritta: si chiude come fallita, con l'avviso
+                logger.error("NasSyncJob %s: attesa di S3 non scritta: %s", job_id, exc_db)
+                db.rollback()
+        fine = datetime.utcnow()
+
+        def _scrivi_fallimento() -> None:
+            if job:
+                stato_corsa, _ = attesa_s3.esci(get_run_state(job))
+                assign_run_state(job, stato_corsa)
+                job.last_run_at = fine
+                job.last_run_status = "failed"
+                job.last_run_duration_sec = duration
+                job.current_status = "failed"
+            if log_row:
+                log_row.status = "failed"
+                log_row.error = err_text
+                log_row.duration = duration
+                log_row.completed_at = fine
+            elif job:
+                db.add(JobLog(
+                    job_type="nas_sync", job_id=job_id,
+                    node_name=dest.name if dest else None,
+                    dataset=job.dest_base_path, status="failed",
+                    message=f"Replica fallita: {job.name}", error=err_text,
+                    duration=duration, completed_at=fine,
+                ))
+
         _progress[job_id] = {"status": "failed", "error": err_text}
-        if job and source and dest:
-            await notify_nas_sync_result(
-                job, source, dest, status="failed", duration=duration,
+        try:
+            await scrivi(db, _scrivi_fallimento, cosa=f"NasSyncJob {job_id}: fallimento")
+        except Exception as exc_db:  # noqa: BLE001 — l'avviso deve partire lo stesso
+            logger.error("NasSyncJob %s: fallimento non scritto nel database: %s", job_id, exc_db)
+            db.rollback()
+            err_text += f"\n(Esito non scritto nel database: {exc_db})"
+        if job:
+            await _avvisa(
+                job,
+                source or SimpleNamespace(name="origine mancante"),
+                dest or SimpleNamespace(name="destinazione mancante"),
+                status="failed", duration=duration,
                 error=err_text, is_scheduled=bool(job.schedule),
             )
     finally:
