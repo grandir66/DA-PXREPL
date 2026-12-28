@@ -2790,7 +2790,11 @@
     "sudoNota": "Only an administrator can read the rules of a closed folder: this uses sudo with “{utente}”, read only.",
     "beneSudo": "“{utente}” with sudo can read every folder in the first {n} levels.",
     "rimedio": "To copy them, turn on “Read with sudo” on the endpoint, or grant the user read access to these folders from the NAS panel. If this NAS is itself a replica, do it on the original NAS: the replica would restore the previous permissions.",
-    "confChiuse": "{n} folders cannot be read by the source user and would not be copied. Save anyway?",
+    "confChiuse": "“{utente}” on {host} cannot read these folders ({n}), which would not be copied:",
+    "perche": "Reason: they have their own permissions, which do not include “{utente}”. A right granted on the shared folder only applies where permissions are inherited, even for an administrator.",
+    "altre": "… and {n} more",
+    "confScelta": "OK saves anyway, without these folders. Cancel goes back to the folders: there “Read who has access” tells who is allowed.",
+    "rimedioSmb": "To copy them, grant the user read access to these folders from the NAS panel: this copy reads from the share and “Read with sudo” does not apply here. If this NAS is itself a replica, do it on the original NAS: the replica would restore the previous permissions.",
     "confIgnoto": "Read permissions could not be checked. Save anyway?"
   },
   "mappaNas": {

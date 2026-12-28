@@ -54,6 +54,7 @@ class DirittiRichiesta(BaseModel):
     exclude_patterns: list[str] = Field(default_factory=list)
     profondita: int = Field(default=3, ge=1, le=8)
     con_sudo: bool = False
+    via_smb: bool = False
 
 
 class NasSyncJobOut(BaseModel):

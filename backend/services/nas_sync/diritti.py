@@ -122,8 +122,8 @@ def _runner(ssh_runner):
     return _default_ssh_runner
 
 
-async def _esegui(runner, source: FileEndpoint, argv, env, script: str) -> tuple[int, str]:
-    script, dati = con_sudo_origine(source, script)
+async def _esegui(runner, source: FileEndpoint, argv, env, script: str, *, via_smb: bool = False) -> tuple[int, str]:
+    script, dati = (script, None) if via_smb else con_sudo_origine(source, script)
     if dati is None:
         return await runner(argv, env, script, ATTESA)
     return await runner(argv, env, script, ATTESA, dati)
@@ -132,10 +132,15 @@ async def _esegui(runner, source: FileEndpoint, argv, env, script: str) -> tuple
 async def controlla_diritti(
     source: FileEndpoint, source_paths: list[str], *, profondita: int = PROFONDITA,
     presets: list[str] | None = None, patterns: list[str] | None = None,
-    con_sudo: bool = False, ssh_runner=None,
+    con_sudo: bool = False, via_smb: bool = False, ssh_runner=None,
 ) -> dict:
-    """Le cartelle che l'utente dell'origine non può leggere, per ogni percorso."""
+    """Le cartelle che l'utente dell'origine non può leggere, per ogni percorso.
+
+    `via_smb`: la copia legge dalla share (S3, rclone) e sudo lì non arriva, quindi non si conta.
+    """
     esito = {**_base(source), "profondita": profondita, "completo": False, "percorsi": [], "regole_lette": False}
+    if via_smb:
+        esito["con_sudo"] = False
     caps = resolve_capabilities(source)
     if not caps["rsync_source"]:
         esito.update(disponibile=False, errore=caps["reasons"].get("rsync_source"))
@@ -146,6 +151,7 @@ async def controlla_diritti(
     codice, testo = await _esegui(
         runner, source, argv, env,
         script_diritti([fs for _, fs in percorsi], profondita=profondita, presets=presets, patterns=patterns),
+        via_smb=via_smb,
     )
     esito.update(leggi_diritti(testo, percorsi))
     if codice == 124:

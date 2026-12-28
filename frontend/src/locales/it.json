@@ -2790,7 +2790,11 @@
     "sudoNota": "Le regole di una cartella chiusa le legge solo un amministratore: usa sudo con «{utente}», in sola lettura.",
     "beneSudo": "«{utente}» con sudo legge tutte le cartelle dei primi {n} livelli.",
     "rimedio": "Per copiarle, accendi «Leggi con sudo» sull'endpoint, oppure dai la lettura all'utente su queste cartelle dal pannello del NAS. Se il NAS è a sua volta una replica, fallo sul NAS di partenza: la replica rimetterebbe i diritti di prima.",
-    "confChiuse": "{n} cartelle non sono leggibili dall'utente dell'origine e non verrebbero copiate. Salvare lo stesso?",
+    "confChiuse": "«{utente}» su {host} non può leggere queste cartelle ({n}), che non verrebbero copiate:",
+    "perche": "Motivo: hanno permessi propri, che non comprendono «{utente}». Il diritto dato sulla cartella condivisa vale solo dove i permessi si ereditano, anche per un amministratore.",
+    "altre": "… e altre {n}",
+    "confScelta": "OK salva lo stesso, senza queste cartelle. Annulla torna alle cartelle: lì «Leggi chi può entrare» dice chi è ammesso.",
+    "rimedioSmb": "Per copiarle, dai la lettura all'utente su queste cartelle dal pannello del NAS: questa copia legge dalla share e «Leggi con sudo» qui non vale. Se il NAS è a sua volta una replica, fallo sul NAS di partenza: la replica rimetterebbe i diritti di prima.",
     "confIgnoto": "Non è stato possibile controllare i diritti di lettura. Salvare lo stesso?"
   },
   "mappaNas": {

@@ -9,7 +9,7 @@ import shutil
 from database import FileEndpoint
 from services.file_replication.endpoint_crypto import decrypt_password
 from services.file_replication.browser_factory import get_browser
-from services.nas_sync.capabilities import ENGINE_DIRECT, ENGINE_RCLONE_S3, resolve_engine
+from services.nas_sync.capabilities import ENGINE_DIRECT, ENGINE_RCLONE, ENGINE_RCLONE_S3, resolve_engine
 from services.nas_sync.diritti import controlla_diritti
 from services.nas_sync.engine_direct_rsync import build_ssh_argv
 
@@ -41,9 +41,10 @@ async def _default_ssh_runner(
 
 
 async def _controllo_diritti(job, source: FileEndpoint, ssh_runner) -> dict:
+    via_smb = getattr(job, "resolved_engine", None) in (ENGINE_RCLONE, ENGINE_RCLONE_S3)
     esito = await controlla_diritti(
         source, job.source_paths or [], presets=job.exclude_presets,
-        patterns=job.exclude_patterns, ssh_runner=ssh_runner,
+        patterns=job.exclude_patterns, via_smb=via_smb, ssh_runner=ssh_runner,
     )
     chiuse = [c["percorso"] for v in esito["percorsi"] for c in v["chiuse"]]
     totale = sum(v["totale_chiuse"] for v in esito["percorsi"])
@@ -64,7 +65,7 @@ async def _controllo_diritti(job, source: FileEndpoint, ssh_runner) -> dict:
     return {
         "check": "source_rights", "ok": ok, "message": messaggio,
         "hint": None if ok else "Queste cartelle non verrebbero copiate: dai la lettura all'utente sul NAS, "
-                                "accendi «Leggi con sudo» sull'endpoint, "
+                                + ("" if via_smb else "accendi «Leggi con sudo» sull'endpoint, ") +
                                 "o scegli un'altra origine. L'elenco completo è al passo 2.",
     }
 

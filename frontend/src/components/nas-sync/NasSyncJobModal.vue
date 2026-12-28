@@ -260,8 +260,7 @@ async function submit() {
     const cambiata = !isEdit.value || form.source_endpoint_id !== props.job?.source_endpoint_id ||
       form.source_paths.join('\n') !== compactSourcePaths([...(props.job?.source_paths || [])]).join('\n')
     if (cambiata && diritti.value) {
-      const fuori = await diritti.value.riepilogo()
-      const domanda = fuori === null ? t('diritti.confIgnoto') : fuori > 0 ? t('diritti.confChiuse', { n: fuori }) : ''
+      const domanda = await diritti.value.domanda()
       if (domanda && !confirm(domanda)) { step.value = 2; return }
     }
     const payload = buildPayload()
@@ -365,6 +364,7 @@ onMounted(loadEndpoints)
         />
         <DirittiOrigine
           ref="diritti"
+          :via-smb="versoS3 || form.sync_method === 'rclone_smb'"
           :endpoint-id="form.source_endpoint_id"
           :percorsi="form.source_paths"
           :exclude-presets="form.exclude_presets"

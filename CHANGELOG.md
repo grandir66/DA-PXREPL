@@ -5,6 +5,16 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Modificato
+
+- **Diritti mancanti, detti per nome**: salvando un job la domanda elenca le cartelle chiuse, l'utente, il
+  NAS e il motivo (permessi propri della cartella, che non ereditano quelli della condivisa).
+
+### Corretto
+
+- **Diritti nelle copie verso S3 e SMB**: queste copie leggono dalla share e «Leggi con sudo» non vale;
+  il controllo dei diritti ne teneva conto e avrebbe detto «legge tutto».
+
 ## [3.68.0] - 2026-12-28
 
 Copie dei NAS: si vede cosa si copia, da dove a dove.

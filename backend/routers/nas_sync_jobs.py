@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from database import FileEndpoint, JobLog, get_db
 from routers.auth import User, get_current_user, require_operator
 from services.file_replication.path_utils import compact_source_paths
-from services.nas_sync.capabilities import ENGINE_RCLONE_S3, resolve_capabilities, resolve_engine
+from services.nas_sync.capabilities import ENGINE_RCLONE, ENGINE_RCLONE_S3, resolve_capabilities, resolve_engine
 from services.nas_sync.destinazione_s3 import cartella_dal_nome, controlla_destinazione
 from services.nas_sync.diritti import controlla_diritti, mappa_origine
 from services.nas_sync.du_catalog import (
@@ -110,7 +110,7 @@ def _job_out(db: Session, job: NasSyncJob, last_run_error: Optional[str] = None)
         source_username=src.username if src else None,
         source_host=src.host if src else None,
         source_e_root=bool(src and src.username == "root"),
-        source_con_sudo=bool(src and usa_sudo(src)),
+        source_con_sudo=bool(src and usa_sudo(src)) and job.resolved_engine not in (ENGINE_RCLONE, ENGINE_RCLONE_S3),
         last_run_error=last_run_error,
         **catalog_summary(job.run_state or {}),
     )
@@ -175,7 +175,7 @@ async def diritti(
         raise HTTPException(status_code=404, detail="Endpoint non trovato")
     return await controlla_diritti(
         ep, compact_source_paths(body.source_paths), profondita=body.profondita,
-        presets=body.exclude_presets, patterns=body.exclude_patterns, con_sudo=body.con_sudo,
+        presets=body.exclude_presets, patterns=body.exclude_patterns, con_sudo=body.con_sudo, via_smb=body.via_smb,
     )
 
 

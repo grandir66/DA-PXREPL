@@ -11,6 +11,8 @@ const props = defineProps<{
   percorsi: string[]
   excludePresets: string[]
   excludePatterns: string[]
+  /** La copia legge dalla share (S3, rclone): sudo lì non vale. */
+  viaSmb?: boolean
 }>()
 
 const { t } = useI18n()
@@ -26,7 +28,7 @@ const tuttoBene = computed(
 )
 
 // Cambia l'origine o la scelta: l'esito di prima non vale più.
-watch(() => [props.endpointId, props.percorsi.join('\n')], () => { esito.value = null; errore.value = '' })
+watch(() => [props.endpointId, props.percorsi.join('\n'), props.viaSmb], () => { esito.value = null; errore.value = '' })
 
 async function controlla(conSudo = false): Promise<void> {
   if (!props.endpointId || !props.percorsi.length || inCorso.value) return
@@ -40,6 +42,7 @@ async function controlla(conSudo = false): Promise<void> {
       exclude_presets: props.excludePresets,
       exclude_patterns: props.excludePatterns,
       con_sudo: conSudo,
+      via_smb: !!props.viaSmb,
     })
     if (chiave === `${props.endpointId}|${props.percorsi.join('\n')}`) esito.value = data
   } catch (e: unknown) {
@@ -50,14 +53,24 @@ async function controlla(conSudo = false): Promise<void> {
   }
 }
 
-/** Per chi salva: quante cartelle resterebbero fuori. null = non lo sappiamo. */
-async function riepilogo(): Promise<number | null> {
+/** Per chi salva: la domanda da fare, con nomi, utente e motivo. Vuota se non c'è niente da dire. */
+async function domanda(): Promise<string> {
   if (!esito.value) await controlla()
-  if (esito.value && !esito.value.disponibile) return 0
-  if (!esito.value?.completo) return null
-  return totale.value + assenti.value.length
+  const e = esito.value
+  if (e && !e.disponibile) return ''
+  if (!e?.completo) return [t('diritti.confIgnoto'), e?.errore || errore.value].filter(Boolean).join('\n\n')
+  const pezzi: string[] = []
+  if (totale.value) {
+    const righe = chiuse.value.slice(0, 8).map((c) => `• ${c.percorso}`)
+    if (totale.value > righe.length) righe.push(t('diritti.altre', { n: totale.value - righe.length }))
+    pezzi.push(t('diritti.confChiuse', { n: totale.value, utente: e.utente, host: e.host }) + '\n' + righe.join('\n'))
+    pezzi.push(t('diritti.perche', { utente: e.utente }))
+  }
+  if (assenti.value.length) pezzi.push(t('diritti.assenti', { elenco: assenti.value.join(', ') }))
+  if (pezzi.length) pezzi.push(t('diritti.confScelta'))
+  return pezzi.join('\n\n')
 }
-defineExpose({ riepilogo })
+defineExpose({ domanda })
 </script>
 
 <template>
@@ -78,6 +91,7 @@ defineExpose({ riepilogo })
       <p v-if="assenti.length" class="rosso">✗ {{ t('diritti.assenti', { elenco: assenti.join(', ') }) }}</p>
       <template v-if="totale">
         <p class="rosso">✗ {{ t('diritti.chiuse', { n: totale, utente: esito.utente }) }}</p>
+        <p>{{ t('diritti.perche', { utente: esito.utente }) }}</p>
         <div class="diritti-elenco">
           <table class="data-table">
             <thead>
@@ -97,7 +111,7 @@ defineExpose({ riepilogo })
           {{ t('diritti.chiEntra') }}
         </button>
         <p v-if="!esito.regole_lette" class="wiz-hint">{{ t('diritti.sudoNota', { utente: esito.utente }) }}</p>
-        <p class="wiz-hint">{{ t('diritti.rimedio') }}</p>
+        <p class="wiz-hint">{{ t(viaSmb ? 'diritti.rimedioSmb' : 'diritti.rimedio') }}</p>
       </template>
     </template>
   </div>

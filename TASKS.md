@@ -19,6 +19,9 @@ Riccardo: «io devo sapere come usare i job e vedere cosa esiste e poterlo copia
 - [x] «Cosa si copia» in «Modifica» (Riccardo, 28/12: «deve essere visibile che cosa viene copiato da un sito all'altro e anche poter aggiungere delle voci»): `CosaSiCopia.vue`, `utils/percorsiOrigine.ts`; l'albero si apre fino alle cartelle scelte. Provato in locale con un'origine root finta: vista, aggiunta, rifiuti, salvataggio. Versione 3.68.0 (Riccardo, 28/12: «Sì, 3.68.0»), pubblicata e installata a DTS il 28/12 alle 10:10 (da 3.63.0), health a posto, zero errori dall'avvio
 - [ ] Non provati dal vivo: lettura delle ACL con sudo dell'utente (il formato di `synoacltool` sì, letto da root) e la mappa di un QNAP (`find` di busybox)
 - [x] Rilascio e installazione a DTS (3.68.0, 28/12)
+- [x] La domanda «1 cartelle non sono leggibili» non diceva quali né perché (Riccardo, 28/12: «non dice chi è cosa»): ora elenco, utente, NAS e motivo. Da pubblicare dopo la 3.68.0
+- [x] Copie S3/SMB: il controllo dei diritti contava «Leggi con sudo», che lì non vale
+- [ ] Riccardo, 28/12: «io vorrei poter usare un utente dedicato con diritti minimi solo per fare la sync e copia dei dati». Le copie via SMB (S3 e rclone) lo permettono già: utente non amministratore, sola lettura. La copia NAS→NAS diretta no: entra in SSH, che DSM dà solo agli amministratori. Da fare: controllo dei diritti e albero via SMB per un utente senza SSH, e la copia NAS→NAS che legge da SMB
 - [ ] Con un'origine LINUX l'albero mostra anche le cartelle interne del Synology (`@appstore`, `@database`, …): segnarle escluse come `@eaDir`
 
 ## 2026-12-28 — Difetti d'interfaccia visti a DTS (3.63.0), elenco delle repliche dati (Riccardo, 28/12)
