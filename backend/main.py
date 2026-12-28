@@ -289,12 +289,16 @@ async def health_check():
     # Job che falliscono: solo il conto, non cambia lo stato (un job rotto non
     # e' un servizio rotto), ma chi guarda da fuori lo vede. A Domarc un job
     # falliva da 50 giorni con «healthy» (24/11/2026).
+    # Anche le repliche via PBS: la 450 falliva e il conto diceva 0 (28/12/2026).
     try:
         db = SessionLocal()
         try:
             riga = db.execute(_sql_text(
-                "SELECT COUNT(*), COALESCE(MAX(consecutive_failures), 0) FROM sync_jobs "
-                "WHERE is_active = 1 AND last_status = 'failed'"
+                "SELECT COUNT(*), COALESCE(MAX(consecutive_failures), 0) FROM ("
+                "SELECT consecutive_failures FROM sync_jobs "
+                "WHERE is_active = 1 AND last_status = 'failed' "
+                "UNION ALL SELECT consecutive_failures FROM replica_pbs_jobs "
+                "WHERE is_active = 1 AND last_status = 'failed')"
             )).fetchone()
             ultima = db.execute(_sql_text(
                 "SELECT MAX(started_at) FROM job_logs WHERE status = 'success'"

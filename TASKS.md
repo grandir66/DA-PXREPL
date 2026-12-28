@@ -39,6 +39,8 @@ Riccardo: «il job indicato se lo apro non mostra cosa viene backuppato; ci sono
 
 Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza fare domande», poi «Unisci e pubblica». Undici rami uniti; elenco nel CHANGELOG. Niente provato su nodi veri.
 
+- [x] `/api/health`: il conto delle repliche fallite comprende quelle via PBS (28/12; Riccardo: «Correggi il conteggio»). In `main`, esce con la prossima versione.
+- [ ] Dopo l'installazione a Domarc, su DA-Zabbix `dapx-domarc` si accende «repliche fallite» finché il job 6 (VM 450 DA-TRAEFIK, 8 fallimenti di fila) resta acceso.
 - [x] Unione degli undici rami, prove complete (1134), lint, build; schema di un database nato dalla 3.64.0 aggiornato e pagine guardate a 1920 con dati finti.
 - [x] **3.65.0 installata a Domarc** (28/12, 02:14; Riccardo: «Installa a Domarc»): snapshot `pre-pxrepl-3650-20261228` del CT 332 su DA-PX-04, health a posto, sette colonne nuove, nessuna corsa interrotta. A Domarc non ci sono job di migrazione: niente copie da confermare.
 - [x] DTS aggiornata il 28/12, direttamente alla 3.68.0.
