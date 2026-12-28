@@ -11,6 +11,7 @@ from database import FileEndpoint, SessionLocal
 from services.file_replication.path_utils import sanitize_path
 from services.nas_sync.engine_direct_rsync import build_source_fs_path, build_ssh_argv
 from services.nas_sync.models import NasSyncJob
+from services.scrittura_db import scrivi
 from services.nas_sync.state import assign_run_state, folder_progress_fields, get_run_state, set_du_catalog
 
 
@@ -136,11 +137,14 @@ async def refresh_job_du_catalog(job_id: int) -> None:
                 "message": f"Catalogo aggiornato: {src_path} ({len(folders)} cartelle)",
                 **folder_progress_fields(state, activity="catalog"),
             }
-        assign_run_state(job, state)
-        # Dopo un du riuscito non tenere «failed» in evidenza (era dell'ultimo sync).
-        if job.current_status == "failed":
-            job.current_status = "idle"
-        db.commit()
+
+        def _scrivi_catalogo() -> None:
+            assign_run_state(job, state)
+            # Dopo un du riuscito non tenere «failed» in evidenza (era dell'ultimo sync).
+            if job.current_status == "failed":
+                job.current_status = "idle"
+
+        await scrivi(db, _scrivi_catalogo, cosa=f"NasSyncJob {job_id}: catalogo")
         _catalog_progress[job_id] = {
             "status": "success",
             "phase": "done",

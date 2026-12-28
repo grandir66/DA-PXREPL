@@ -260,5 +260,6 @@
   "Le repliche scelte non sono dello stesso gruppo": "The selected replicas do not belong to the same group",
   "Il nome del gruppo non può essere vuoto": "The group name cannot be empty",
   "C'è già un gruppo con questo nome": "A group with this name already exists",
-  "Nessun campo da cambiare": "Nothing to change"
+  "Nessun campo da cambiare": "Nothing to change",
+  "Esito dell'ultima corsa non registrato: controllare il registro e rilanciare il job.": "The result of the last run was not recorded: check the log and run the job again."
 }

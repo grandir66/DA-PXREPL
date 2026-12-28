@@ -175,6 +175,18 @@ def parse_rclone_json_line(line: str) -> SyncEvent | None:
     return None
 
 
+def cartella_non_letta(line: str) -> str | None:
+    """«cartella — motivo» se rclone dice di non aver potuto leggere una cartella di origine."""
+    try:
+        obj = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(obj, dict):
+        return None
+    _, segno, motivo = str(obj.get("msg") or "").partition("error reading source directory:")
+    return f"{obj.get('object') or '/'} — {motivo.strip()}" if segno else None
+
+
 async def esegui_rclone(
     cmd: list[str],
     cfg_path: str,
@@ -187,6 +199,7 @@ async def esegui_rclone(
     env = {**os.environ, "RCLONE_CONFIG": cfg_path}
 
     result = StepResult()
+    non_lette: list[str] = []
     try:
         proc = await asyncio.create_subprocess_exec(
             *cmd,
@@ -217,6 +230,9 @@ async def esegui_rclone(
             result.output_lines.append(line)
             if len(result.output_lines) > 6000:  # P-12: memoria limitata (si tiene la coda)
                 del result.output_lines[:2000]
+            chiusa = cartella_non_letta(line)
+            if chiusa and chiusa not in non_lette and len(non_lette) < 100:
+                non_lette.append(chiusa)
             event = parse_rclone_json_line(line)
             if event and on_event:
                 on_event(event)
@@ -224,7 +240,8 @@ async def esegui_rclone(
         result.exit_code = proc.returncode or 0
         if result.exit_code != 0:
             tail = "".join(result.output_lines)[-1500:]
-            raise EngineError(f"rclone exit {result.exit_code}: {tail}", exit_code=result.exit_code)
+            testa = "Cartelle non lette sull'origine, NON copiate: " + "; ".join(non_lette) + "\n" if non_lette else ""
+            raise EngineError(f"{testa}rclone exit {result.exit_code}: {tail}", exit_code=result.exit_code)
         return result
     finally:
         try:
