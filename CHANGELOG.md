@@ -5,6 +5,17 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.70.0] - 2026-12-28
+
+Backup PBS: ripristino dal datastore scelto, letture incomplete dette per quello che sono, controlli di
+sicurezza. **Conviene aggiornare.** Niente è stato provato su nodi, PBS o NAS veri.
+
+### Sicurezza
+
+- **Argomenti di Backup PBS e dei job di recovery**: storage e datastore PBS ricevuti dall'elenco dei backup e
+  dai job di recovery ora sono controllati. Un job già salvato con un valore non valido si ferma prima di
+  contattare i nodi e dice di correggerlo da «Modifica».
+
 ### Corretto
 
 - **Lettura dai PBS: «nessun task» e «task non letti» sono due cose diverse**

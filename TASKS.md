@@ -2,6 +2,14 @@
 
 
 
+## 2026-12-28 — Rilascio 3.70.0
+
+Riccardo, 28/12: «procedi con tutti i rilasci».
+
+- [x] Unite le pull request 1 (albero dei Synology), 3 (task del PBS non letti) e 4 (ripristino dal datastore scelto), e i controlli sugli argomenti di Backup PBS e dei job di recovery. Suite completa: 1283 passate
+- [ ] Riccardo: installare la 3.70.0 a Domarc e a DTS; prima, snapshot della macchina
+- [ ] Non provato: ripristini e backup su nodi e PBS veri, albero di un Synology vero, pagine a schermo
+
 ## 2026-12-28 — Lettura dai PBS: «nessun task» diverso da «task non letti»
 
 - [x] Giro incompleto col motivo, spazi salvati lo stesso; l'ultima lettura dei task sta in `system_config` (`pbs_task_letti_<id nodo>`), nessun cambio di schema. Prove: `backend/tests/test_pbs_task_non_letti_2026_12_28.py`, viste fallire prima
@@ -31,7 +39,7 @@ Riccardo: «io devo sapere come usare i job e vedere cosa esiste e poterlo copia
 - [x] Riccardo, 28/12: «io vorrei poter usare un utente dedicato con diritti minimi solo per fare la sync e copia dei dati». Le copie via SMB (S3 e rclone) lo permettono già: utente non amministratore, sola lettura. La copia NAS→NAS diretta no: entra in SSH, che DSM dà solo agli amministratori. Da fare: controllo dei diritti e albero via SMB per un utente senza SSH, e la copia NAS→NAS che legge da SMB. Fatto (Riccardo, 28/12: «Sì, preparala»): scelta «Utente senza SSH» sull'endpoint, `services/nas_sync/smb_origine.py`, prove in `tests/test_nas_sync_senza_ssh.py`; provato con un server Samba e rclone 1.60.1 (la versione di Debian 12) e con una corsa lanciata dalla pagina. Pubblicato nella 3.69.0, installata a DTS il 28/12.
 - [ ] Utente senza SSH: non provato su un Synology o un QNAP veri, né la velocità; il primo giro si guarda
 - [ ] Copie S3 da un utente che non vede tutte le cartelle: il confronto con la destinazione (cartelle nascoste) c'è solo verso un NAS, non verso S3
-- [x] Con un'origine LINUX l'albero mostra anche le cartelle interne del Synology (`@appstore`, `@database`, …): segnate escluse come `@eaDir`, per nome esatto e solo alla radice di `/volumeN` (`exclude_presets.SYNOLOGY_INTERNAL_DIRS`). Solo nell'albero, non nei preset: quelli si ricalcolano a ogni corsa e avrebbero cambiato le copie attive. Prove: `test_albero_cartelle_synology.py`; non provato su un NAS vero, non pubblicato
+- [x] Con un'origine LINUX l'albero mostra anche le cartelle interne del Synology (`@appstore`, `@database`, …): segnate escluse come `@eaDir`, per nome esatto e solo alla radice di `/volumeN` (`exclude_presets.SYNOLOGY_INTERNAL_DIRS`). Solo nell'albero, non nei preset: quelli si ricalcolano a ogni corsa e avrebbero cambiato le copie attive. Prove: `test_albero_cartelle_synology.py`; non provato su un NAS vero; uscito con la 3.70.0
 - [x] `@docker` e `@iSCSI` nell'albero: Riccardo, 28/12: «Escluderle». Segnate escluse con le stesse regole; i job esistenti non cambiano
 
 ## 2026-12-28 — Difetti d'interfaccia visti a DTS (3.63.0), elenco delle repliche dati (Riccardo, 28/12)
@@ -47,7 +55,7 @@ Riccardo: «il job indicato se lo apro non mostra cosa viene backuppato; ci sono
 
 Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza fare domande», poi «Unisci e pubblica». Undici rami uniti; elenco nel CHANGELOG. Niente provato su nodi veri.
 
-- [x] `/api/health`: il conto delle repliche fallite comprende quelle via PBS (28/12; Riccardo: «Correggi il conteggio»). In `main`, esce con la prossima versione.
+- [x] `/api/health`: il conto delle repliche fallite comprende quelle via PBS (28/12; Riccardo: «Correggi il conteggio»). Uscito con la 3.70.0.
 - [ ] Dopo l'installazione a Domarc, su DA-Zabbix `dapx-domarc` si accende «repliche fallite» finché il job 6 (VM 450 DA-TRAEFIK, 8 fallimenti di fila) resta acceso.
 - [x] Unione degli undici rami, prove complete (1134), lint, build; schema di un database nato dalla 3.64.0 aggiornato e pagine guardate a 1920 con dati finti.
 - [x] **3.65.0 installata a Domarc** (28/12, 02:14; Riccardo: «Installa a Domarc»): snapshot `pre-pxrepl-3650-20261228` del CT 332 su DA-PX-04, health a posto, sette colonne nuove, nessuna corsa interrotta. A Domarc non ci sono job di migrazione: niente copie da confermare.
@@ -55,7 +63,7 @@ Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza
 - [ ] Dopo l'installazione: confermare la conservazione in Backup host, job per job (prima, se serve, alzare le copie da «Modifica»); avviare a mano e confermare le copie di VM già esistenti in Migrazioni; aprire «Controllo degli snapshot» in Sanoid / Syncoid; leggere il primo giro di ogni Replica via PBS.
 - [ ] Provare su VM di prova: «Sposta», la copia, «Annulla ritorno», il clone da snapshot ZFS col nome scelto.
 - [ ] Riccardo: Backup PBS, «mantieni ultimi» del job non viene mai applicato. Applicarlo cancellerebbe backup: si collega o si toglie il campo?
-- [x] Backup PBS: il ripristino usa sempre il datastore predefinito del PBS, anche se in pagina ne è scelto un altro. Corretto il 28/12: vale il datastore dell'elenco mostrato, e lo storage sul nodo si sceglie guardando server e datastore, non il nome (`tests/test_ripristino_datastore_2026_12_28.py`). Nella pull request, non ancora in `main`.
+- [x] Backup PBS: il ripristino usa sempre il datastore predefinito del PBS, anche se in pagina ne è scelto un altro. Corretto il 28/12: vale il datastore dell'elenco mostrato, e lo storage sul nodo si sceglie guardando server e datastore, non il nome (`tests/test_ripristino_datastore_2026_12_28.py`). Uscito con la 3.70.0.
 - [ ] Il ripristino da un datastore non predefinito non è provato su un PBS vero, né la pagina guardata a schermo: farlo su una VM di prova, con due datastore.
 - [ ] Backup PBS, elenco: senza «Storage PBS» indicato si aggiungono i backup del primo storage PBS attivo del nodo, che può essere di un altro datastore; il ripristino di quelle righe risponde che il backup non c'è. Va scelto lo storage che punta al datastore dell'elenco.
 - [ ] Macchine virtuali, scheda dei backup di una VM: si leggono solo i datastore predefiniti, e a ogni backup letto dall'API si attribuisce il primo storage PBS del nodo, anche se punta altrove.
@@ -63,7 +71,7 @@ Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza
 - [ ] Riccardo: Migrazioni, se il backup a caldo non riesce la copia ripiega su uno che spegne per un po' l'originale. Va bene o deve fermarsi?
 - [ ] Riccardo: Backup host, gli archivi contengono chiavi private e i permessi di lettura sul nodo non vengono limitati. Limitarli può fermare chi li copia con un altro utente.
 - [ ] Backup host cifrati fatti prima della 3.65.0: possono essere incompleti, aprirne uno per nodo.
-- [ ] Raccolta PBS: se il PBS dà gli spazi ma non i task la lettura risulta riuscita, e un PC può sembrare fermo.
+- [x] Raccolta PBS: se il PBS dà gli spazi ma non i task la lettura risulta riuscita, e un PC può sembrare fermo. Corretto nella 3.70.0.
 - [ ] Riccardo: elenco unico di tutti i job, da proporre; icone delle famiglie negli elenchi delle singole pagine.
 
 ## 2026-12-27 — Revisione di fine anno: conservazione, avvisi, comandi lunghi (3.64.0)

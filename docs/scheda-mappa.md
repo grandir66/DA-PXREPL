@@ -29,6 +29,9 @@ un nodo non risponde la corsa resta aperta.
 **3.64.0**: la conservazione dei backup host lavora davvero (prima gli
 archivi si accumulavano), un avviso non arrivato si ripete.
 
+**3.70.0**: il ripristino da Backup PBS usa il datastore dell'elenco
+mostrato; una lettura del PBS senza i task non passa più per riuscita.
+
 **Trappola corrente**: il rilascio si fa solo da `main` e finisce alla
 release di GitHub (`.claude/rules/rilascio.md`): l'8 settembre una versione
 nata su un ramo 35 commit indietro non arrivò mai su `main`.
