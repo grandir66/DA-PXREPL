@@ -6,7 +6,10 @@ import logging
 from datetime import datetime
 from typing import Optional
 
+from fastapi import HTTPException
+
 from database import JobLog, Node, RecoveryJob, RecoveryJobStatus
+from services import argomenti_sicuri
 from services.pbs_service import pbs_service
 from services.recovery_job_helpers import ensure_pbs_storage_registered
 
@@ -17,6 +20,16 @@ def puo_sovrascrivere(job) -> bool:
     """Il job scrive sopra solo alla copia che ha creato lui: alla prima corsa
     un id occupato è di qualcun altro, anche con «sovrascrivi» acceso."""
     return bool(job.overwrite_existing and job.last_restore_time)
+
+
+def _argomenti_non_validi(job, datastore: str) -> Optional[str]:
+    """Un job salvato prima dei controlli può avere uno storage o un datastore non valido:
+    si ferma qui, prima di contattare un nodo."""
+    try:
+        argomenti_sicuri.campi_job_recovery({"pbs_storage_id": job.pbs_storage_id, "pbs_datastore": datastore})
+    except HTTPException as e:
+        return f"{e.detail}: correggere storage e datastore PBS del job da «Modifica»"
+    return None
 
 
 async def execute_recovery_job_task(job_id: int, triggered_by: Optional[int] = None):
@@ -100,22 +113,26 @@ async def execute_recovery_job_task(job_id: int, triggered_by: Optional[int] = N
         # Esegui backup
         # NOTE: Don't pass pbs_storage_id here - let it auto-detect on source node
         # The stored pbs_storage_id is for the destination node, not source
-        backup_result = await pbs_service.run_backup(
-            source_node_hostname=source_node.hostname,
-            vm_id=job.vm_id,
-            pbs_hostname=pbs_node.hostname,
-            datastore=datastore,
-            pbs_user=pbs_node.pbs_username or f"{pbs_node.ssh_user}@pam",
-            pbs_password=pbs_node.pbs_password,
-            pbs_fingerprint=pbs_node.pbs_fingerprint,
-            pbs_storage_id=None,  # Auto-detect on source node
-            vm_type=job.vm_type,
-            mode=job.backup_mode,
-            compress=job.backup_compress,
-            source_node_port=source_node.ssh_port,
-            source_node_user=source_node.ssh_user,
-            source_node_key=source_node.ssh_key_path
-        )
+        errore = _argomenti_non_validi(job, datastore)
+        if errore:
+            backup_result = {"success": False, "error": errore}
+        else:
+            backup_result = await pbs_service.run_backup(
+                source_node_hostname=source_node.hostname,
+                vm_id=job.vm_id,
+                pbs_hostname=pbs_node.hostname,
+                datastore=datastore,
+                pbs_user=pbs_node.pbs_username or f"{pbs_node.ssh_user}@pam",
+                pbs_password=pbs_node.pbs_password,
+                pbs_fingerprint=pbs_node.pbs_fingerprint,
+                pbs_storage_id=None,  # Auto-detect on source node
+                vm_type=job.vm_type,
+                mode=job.backup_mode,
+                compress=job.backup_compress,
+                source_node_port=source_node.ssh_port,
+                source_node_user=source_node.ssh_user,
+                source_node_key=source_node.ssh_key_path
+            )
         
         backup_duration = int((datetime.utcnow() - backup_start).total_seconds())
         

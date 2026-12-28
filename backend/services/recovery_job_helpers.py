@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from database import Node, RecoveryJob, User, VirtualMachine
 from routers.deps import assert_node_access
+from services import argomenti_sicuri
 from services.ssh_service import ssh_service
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ async def build_vm_name_map(db: Session) -> dict:
 
 async def storage_exists(node: Node, storage_id: str) -> bool:
     """Controlla se uno storage esiste sul nodo PVE."""
-    cmd = f"pvesm status {storage_id} 2>/dev/null"
+    cmd = f"pvesm status {shlex.quote(storage_id)} 2>/dev/null"
     result = await ssh_service.execute(
         hostname=node.hostname,
         command=cmd,
@@ -51,19 +52,19 @@ async def ensure_pbs_storage_registered(
     datastore: str
 ) -> str:
     """Assicura che lo storage PBS sia registrato sul nodo PVE di destinazione."""
-    wanted_storage = storage_name or "pbs-backup"
+    wanted_storage = argomenti_sicuri.id_storage(storage_name or "pbs-backup")
     if await storage_exists(node, wanted_storage):
         return wanted_storage
 
-    repo = datastore or pbs_node.pbs_datastore or "datastore1"
+    repo = argomenti_sicuri.nome_datastore(datastore or pbs_node.pbs_datastore or "datastore1")
 
     # Usa pbs_username se configurato, altrimenti fallback a ssh_user@pam
     pbs_user = pbs_node.pbs_username or f"{pbs_node.ssh_user}@pam"
     cmd_parts = [
         "pvesm", "add", "pbs", wanted_storage,
-        "--server", pbs_node.hostname,
+        "--server", shlex.quote(pbs_node.hostname),
         "--datastore", repo,
-        "--username", pbs_user
+        "--username", shlex.quote(pbs_user)
     ]
     if pbs_node.pbs_fingerprint:
         # shlex.quote per due punti/metacaratteri senza injection
@@ -79,7 +80,7 @@ async def ensure_pbs_storage_registered(
     logger.info(f"PBS storage add command: {safe_cmd}")
     
     if pbs_node.pbs_fingerprint:
-        cmd = f'PBS_FINGERPRINT="{pbs_node.pbs_fingerprint}" {cmd}'
+        cmd = f'PBS_FINGERPRINT={shlex.quote(pbs_node.pbs_fingerprint)} {cmd}'
     cmd += " 2>&1"
     
     result = await ssh_service.execute(
