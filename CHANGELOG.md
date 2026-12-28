@@ -5,6 +5,17 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunto
+
+- **Pagina «Anomalie»**: un elenco solo di che cosa non va nelle destinazioni delle copie e negli host collegati,
+  con gravità, da quando (se si sa) e che cosa guardare. Prima bisognava aprire nodi, PBS e copie dei file uno
+  per uno. Controlla host che non rispondono, pool ZFS (stato, errori, spazio), servizi Proxmox, orologio,
+  storage fermi o quasi pieni, datastore PBS (spazio, riempimento previsto, garbage collection), ultimo esito di
+  verifiche, sincronizzazioni e pulizie del PBS, ultima copia verso NAS e bucket. Un dato mancante o vecchio
+  compare come «non letto», mai fra quelli a posto. Sola lettura; sull'host parte un solo comando, tenuto in
+  memoria cinque minuti. Provata con dati finti, non su host veri (`backend/services/anomalie.py`,
+  `backend/services/lettura_host.py`, `backend/routers/anomalie.py`, `frontend/src/views/Anomalie.vue`).
+
 ### Modificato
 
 - **Documenti, commenti e prove**: tolti o resi generici nomi di clienti e di macchine e indirizzi interni; alcune
