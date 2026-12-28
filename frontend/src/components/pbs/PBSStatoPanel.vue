@@ -31,6 +31,9 @@
       <div v-if="erroreGiro" class="ps-avviso">
         <Icon name="alert-triangle" :size="16" /> {{ t('pbsStato.giroFallito', { motivo: erroreGiro }) }}
       </div>
+      <div v-if="taskNonLetti" class="ps-avviso">
+        <Icon name="alert-triangle" :size="16" /> {{ taskNonLetti }}
+      </div>
 
       <EmptyState v-if="!datastore.length" icon="clock" :title="t('pbsStato.nessunDato')" :message="t('pbsStato.nessunDatoNota')" />
 
@@ -130,7 +133,7 @@
                 <template v-if="j.ultimo">
                   <StatusPill v-bind="pillEsito(j.ultimo.esito)" /> {{ dataOra(j.ultimo.started_at) }}
                 </template>
-                <span v-else class="muted">{{ t('pbsStato.nonVista') }}</span>
+                <span v-else class="muted">{{ taskNonLetti ? t('pbsStato.taskNonLetti') : t('pbsStato.nonVista') }}</span>
               </td>
               <td>{{ j.regole || '—' }}</td>
             </tr>
@@ -187,7 +190,7 @@
                 </td>
               </tr>
             </template>
-            <tr v-if="!task.length"><td colspan="6" class="empty-state-cell">{{ t('pbsStato.nessunTask') }}</td></tr>
+            <tr v-if="!task.length"><td colspan="6" class="empty-state-cell">{{ taskNonLetti || t('pbsStato.nessunTask') }}</td></tr>
           </tbody>
         </table>
         <div v-if="totaleTask > PAGINA" class="ps-pagine">
@@ -212,6 +215,7 @@ import pbsStato, { type EsitoTask, type PBSStato, type PBSStoricoPunto, type PBS
 import { useAuthStore } from '../../stores/auth'
 import { useToast, errorMessage } from '../../stores/toast'
 import { data, dataOra, numero } from '../../utils/formato'
+import { traduciBackend } from '../../i18n/backend'
 
 const { t, te } = useI18n()
 const auth = useAuthStore()
@@ -258,6 +262,15 @@ function filtraVm(vmid: number, nome: string) {
 const nodo = computed(() => stato.value?.nodes.find(n => n.id === nodoId.value) || null)
 const datastore = computed(() => (stato.value?.datastores || []).filter(d => d.node_id === nodoId.value))
 const erroreGiro = computed(() => (nodo.value && stato.value?.last_run.nodi?.[nodo.value.name]?.errore) || '')
+
+const taskNonLetti = computed(() => {
+  const n = nodo.value
+  if (!n?.tasks_error) return ''
+  const motivo = traduciBackend(n.tasks_error)
+  return n.tasks_read_at
+    ? t('pbsStato.giroIncompleto', { motivo, quando: dataOra(n.tasks_read_at) })
+    : t('pbsStato.giroIncompletoMai', { motivo })
+})
 
 const riepilogo = computed(() => GRUPPI.map(g => {
   const r = { tipo: g, success: 0, warning: 0, failed: 0 }

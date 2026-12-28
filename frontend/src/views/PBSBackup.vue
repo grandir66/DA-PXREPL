@@ -182,14 +182,16 @@ const kpi = computed(() => {
   }
   const host = jobHost.value?.jobs || []
   const spento = t('pbsStato.kpiLetturaSpenta')
+  // Con un PBS di cui non si sono letti i task i due conteggi sono parziali: lo dice la nota.
+  const parziale = nodi.some(n => n.tasks_error) ? ' · ' + t('pbsStato.kpiTaskNonLetti') : ''
   return [
     { id: 'pbs', etichetta: t('pbsStato.kpiPbs'), valore: s ? `${nodi.filter(n => n.is_online).length} / ${nodi.length}` : '—',
       nota: t('pbsStato.kpiPbsNota'), icona: nodi.some(n => !n.is_online) ? 'alert-triangle' : '' },
     { id: 'spazio', etichetta: t('pbsStato.kpiSpazio'), valore: letto && totale ? `${numero(usato * 100 / totale, { maximumFractionDigits: 0 })}%` : '—',
       nota: letto && totale ? `${byteBreve(usato)} / ${byteBreve(totale)}` : spento, icona: letto && totale && usato / totale >= 0.85 ? 'alert-triangle' : '' },
-    { id: 'backup', etichetta: t('pbsStato.kpiBackup'), valore: letto ? String(riusciti) : '—', nota: letto ? t('pbsStato.kpi24') : spento, icona: '' },
+    { id: 'backup', etichetta: t('pbsStato.kpiBackup'), valore: letto ? String(riusciti) : '—', nota: letto ? t('pbsStato.kpi24') + parziale : spento, icona: '' },
     { id: 'rotti', etichetta: t('pbsStato.kpiRotti'), valore: letto ? String(rotti) : '—',
-      nota: letto ? t('pbsStato.kpiAvvisi', { n: avvisi }) : spento, icona: letto && rotti ? 'x' : '' },
+      nota: letto ? t('pbsStato.kpiAvvisi', { n: avvisi }) + parziale : spento, icona: letto && rotti ? 'x' : '' },
     { id: 'job', etichetta: t('pbsStato.kpiJob'), valore: String(host.filter(j => j.enabled).length + stats.value.active),
       nota: t('pbsStato.kpiJobNota', { host: host.filter(j => j.enabled).length, prodotto: stats.value.active }), icona: '' },
   ]
