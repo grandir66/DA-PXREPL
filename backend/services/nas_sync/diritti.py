@@ -137,12 +137,14 @@ async def controlla_diritti(
 ) -> dict:
     """Le cartelle che l'utente dell'origine non può leggere, per ogni percorso.
 
-    `via_smb`: la copia legge dalla share (S3, rclone) e sudo lì non arriva, quindi non si conta.
+    `via_smb`: la copia legge dalla share (S3, rclone), quindi si prova da lì: in SSH i diritti
+    possono essere altri, e sudo dalla share non arriva.
     """
     esito = {**_base(source), "profondita": profondita, "completo": False, "percorsi": [], "regole_lette": False}
     if via_smb:
         esito["con_sudo"] = False
-    if senza_ssh(source):
+    if senza_ssh(source) or (via_smb and source.endpoint_type in (FileEndpointType.SYNOLOGY, FileEndpointType.QNAP)):
+        esito["dalla_share"] = True
         voci, errore = await diritti_smb(
             source, [(p, build_source_fs_path(source, p)) for p in source_paths],
             profondita=profondita, presets=presets, patterns=patterns, massimo=MASSIMO_CHIUSE)

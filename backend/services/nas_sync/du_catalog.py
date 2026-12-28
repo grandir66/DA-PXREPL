@@ -14,6 +14,7 @@ from services.nas_sync.capabilities import ENGINE_RCLONE, ENGINE_RCLONE_S3
 from services.nas_sync.cartelle_sospette import MASSIMO_CHIUSE, da_ignorare, e_un_diritto, frase, leggi_errore
 from services.nas_sync.engine_direct_rsync import build_source_fs_path, build_ssh_argv
 from services.nas_sync.models import NasSyncJob
+from services.nas_sync.smb_origine import ErroreSmb, elenca, remoto_origine
 from services.nas_sync.sudo_origine import con_sudo
 from services.scrittura_db import scrivi
 from services.nas_sync.state import (
@@ -73,6 +74,7 @@ def _cartella_dell_errore(riga: str, root: str, nomi: list[str]) -> str | None:
 
 def parse_du_output(
     text: str, fs_root: str, src_root: str, escludi: list[str] | None = None,
+    massimo: int = MASSIMO_CHIUSE,
 ) -> tuple[list[dict], int]:
     """`escludi`: i nomi che la copia salta comunque; chiusi o no, non si segnalano."""
     root = fs_root.rstrip("/")
@@ -120,9 +122,45 @@ def parse_du_output(
                 f["illeggibile"] = riga[:300]  # un diritto che manca conta più di un altro errore
             f["chiuse_totale"] = f.get("chiuse_totale", 0) + 1
             # La cartella intera non deve restare fuori dal tetto.
-            if percorso == f["path"] or len(chiuse) < MASSIMO_CHIUSE:
+            if percorso == f["path"] or len(chiuse) < massimo:
                 chiuse.append(percorso)
     return folders, total
+
+
+MASSIMO_PROVE_SMB = 100
+
+
+async def prova_dalla_share(source: FileEndpoint, folders: list[dict]) -> list[dict]:
+    """Per le copie via SMB: delle cartelle chiuse in SSH restano quelle chiuse anche da lì.
+
+    Le due porte danno diritti diversi: il 28/12/2026 due cartelle negate in SSH
+    all'utente della copia si aprivano dalla condivisa, e l'avviso era falso.
+    """
+    out = []
+    for f in folders:
+        f = dict(f)
+        out.append(f)
+        if not f.get("chiuse"):
+            continue
+        f["peso_incerto"] = True  # du non ha contato quello che in SSH non vede
+        restano: list[str] = []
+        try:
+            for p in f["chiuse"]:
+                _, errori = await elenca(source, remoto_origine(p), profondita=2, attesa=60)
+                restano += [f"{p}/{c}" if c else p for c, _ in errori]
+        except ErroreSmb as exc:
+            logger.warning("Cartelle chiuse non riprovate dalla condivisa: %s", exc)
+            f["chiuse"] = f["chiuse"][:MASSIMO_CHIUSE]
+            continue
+        totale = len(restano) + f["chiuse_totale"] - len(f["chiuse"])
+        if totale:
+            prima = (restano or f["chiuse"])[0]
+            f.update(chiuse=restano[:MASSIMO_CHIUSE], chiuse_totale=totale,
+                     illeggibile=f"smb: {prima}: Permission denied")
+        else:
+            for chiave in ("illeggibile", "chiuse", "chiuse_totale"):
+                f.pop(chiave, None)
+    return out
 
 
 def confronta_con_precedente(folders: list[dict], precedente: dict | None) -> list[dict]:
@@ -131,7 +169,7 @@ def confronta_con_precedente(folders: list[dict], precedente: dict | None) -> li
     out = []
     for f in folders:
         f = dict(f)
-        vecchio = prima.get(f.get("path"))
+        vecchio = None if f.get("peso_incerto") else prima.get(f.get("path"))
         if vecchio and vecchio >= _MINIMO_RIDOTTA and int(f.get("bytes") or 0) < vecchio * _SOGLIA_RIDOTTA:
             f["ridotta_da"] = vecchio
         out.append(f)
@@ -162,7 +200,8 @@ async def refresh_job_du_catalog(job_id: int) -> None:
         for src_path in job.source_paths or []:
             fs_root = build_source_fs_path(source, src_path)
             script, dati = build_du_script(fs_root), None
-            if job.resolved_engine not in (ENGINE_RCLONE, ENGINE_RCLONE_S3):
+            via_smb = job.resolved_engine in (ENGINE_RCLONE, ENGINE_RCLONE_S3)
+            if not via_smb:
                 # Queste due leggono via SMB, dove sudo non arriva: col sudo il catalogo
                 # direbbe leggibili cartelle che la copia non apre.
                 script, dati = con_sudo(source, script)
@@ -205,7 +244,10 @@ async def refresh_job_du_catalog(job_id: int) -> None:
             folders, total = parse_du_output(
                 out_b.decode(errors="replace"), fs_root, src_path,
                 build_exclude_lines(job.exclude_presets or [], job.exclude_patterns or []),
+                MASSIMO_PROVE_SMB if via_smb else MASSIMO_CHIUSE,
             )
+            if via_smb:
+                folders = await prova_dalla_share(source, folders)
             precedente = (state.get("catalog") or {}).get(sanitize_path(src_path))
             folders = confronta_con_precedente(folders, precedente)
             state = set_du_catalog(

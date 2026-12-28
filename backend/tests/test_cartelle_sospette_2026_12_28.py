@@ -2,6 +2,9 @@
 «continua ad essere oscuro cosa capita»). Prima una frase sola per casi diversi.
 """
 
+import asyncio
+
+from services.nas_sync import du_catalog
 from services.nas_sync.cartelle_sospette import frase
 from services.nas_sync.du_catalog import confronta_con_precedente, parse_du_output
 from services.nas_sync.state import cartelle_da_controllare
@@ -57,3 +60,17 @@ def test_la_frase_tiene_separati_i_casi():
     assert "«copie» non può aprire, quindi non si copiano: /Dati/Chiusa;" in testo
     assert "copiate solo in parte" in testo and "/Dati/Rotta (Input/output error)" in testo
     assert "catalogo prima" not in testo
+
+
+def test_chiusa_in_ssh_ma_aperta_dalla_share_non_si_segnala(monkeypatch):
+    """28/12/2026: l'avviso diceva «chiusa» di cartelle che la copia via SMB leggeva."""
+    async def elenca(_ep, remoto, **_k):
+        return [], ([("", "permission denied")] if remoto == "Dati/Mista/Due" else [])
+    monkeypatch.setattr(du_catalog, "elenca", elenca)
+    folders, _ = parse_du_output(_DU, "/volume1/Dati/", "/Dati", ["#recycle"], 100)
+    folders = asyncio.run(du_catalog.prova_dalla_share(None, folders))
+    folders = confronta_con_precedente(folders, {"folders": [{"path": "/Dati/Chiusa", "bytes": 9 * 1024 ** 3}]})
+    v = {x["path"]: x for x in cartelle_da_controllare({"catalog": {"/Dati": {"folders": folders}}})}
+    assert set(v) == {"/Dati/Mista", "/Dati/Rotta"}  # «Chiusa» si apre, e il suo peso in SSH non conta
+    assert v["/Dati/Mista"]["caso"] == "parziale" and v["/Dati/Mista"]["chiuse"] == ["/Dati/Mista/Due"]
+    assert v["/Dati/Mista"]["chiuse_totale"] == 1

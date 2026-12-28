@@ -18,8 +18,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 - **Catalogo delle copie dei NAS**: non segnala più le cartelle chiuse che la copia esclude comunque (cestino,
   snapshot) né i file spariti durante il conto.
-- **Catalogo delle copie verso S3 e via SMB**: con «Leggi con sudo» acceso contava come leggibili cartelle che
-  la copia, che legge dalla condivisa, non apre. Ora conta senza sudo.
+- **Copie verso S3 e via SMB, cartelle chiuse**: il controllo dei diritti e il catalogo provavano da SSH, ma
+  queste copie leggono dalla condivisa, dove i diritti possono essere altri: segnalavano come chiuse cartelle
+  che la copia leggeva. Ora si prova dalla condivisa. Un avviso già a schermo sparisce con «Ricontrolla».
 
 ## [3.70.0] - 2026-12-28
 
