@@ -5,7 +5,8 @@
 Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza fare domande», poi «Unisci e pubblica». Undici rami uniti; elenco nel CHANGELOG. Niente provato su nodi veri.
 
 - [x] Unione degli undici rami, prove complete (1134), lint, build; schema di un database nato dalla 3.64.0 aggiornato e pagine guardate a 1920 con dati finti.
-- [ ] Riccardo: installare la 3.65.0 a Domarc? Prima guardare a mano che non ci siano repliche o backup in corso: il controllo nuovo di `update.sh` vale dall'aggiornamento dopo. DTS quando lo dice lui.
+- [x] **3.65.0 installata a Domarc** (28/12, 02:14; Riccardo: «Installa a Domarc»): snapshot `pre-pxrepl-3650-20261228` del CT 332 su DA-PX-04, health a posto, sette colonne nuove, nessuna corsa interrotta. A Domarc non ci sono job di migrazione: niente copie da confermare.
+- [ ] DTS alla 3.65.0 quando lo dice Riccardo: prima guardare a mano le corse aperte.
 - [ ] Dopo l'installazione: confermare la conservazione in Backup host, job per job (prima, se serve, alzare le copie da «Modifica»); avviare a mano e confermare le copie di VM già esistenti in Migrazioni; aprire «Controllo degli snapshot» in Sanoid / Syncoid; leggere il primo giro di ogni Replica via PBS.
 - [ ] Provare su VM di prova: «Sposta», la copia, «Annulla ritorno», il clone da snapshot ZFS col nome scelto.
 - [ ] Riccardo: Backup PBS, «mantieni ultimi» del job non viene mai applicato. Applicarlo cancellerebbe backup: si collega o si toglie il campo?
