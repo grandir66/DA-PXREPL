@@ -12,7 +12,9 @@ Riccardo: «gestire tra i nas i diritti di accesso idonei, effettuando eventualm
 - [ ] Salvare accanto alla copia l'elenco di chi può entrare nelle cartelle: nessun motore oggi lo porta dall'altra parte
 - [x] Riga del job «oscura» (Riccardo, 28/12: «continua ad essere oscuro cosa capita», «stabile non estemporanea»): un caso per cartella, effetto sulla copia e cosa fare (`cartelle_sospette.py`, `CartelleDaControllare.vue`). Prove in `test_cartelle_sospette_2026_12_28.py`, tabella vista a 1920 con dati inventati. Uscito con la 3.71.0, non provato su un NAS vero
 - [x] Copie verso S3 e via SMB: le cartelle chiuse si provano dalla condivisa. A DTS due cartelle negate in SSH si leggevano da lì, e l'avviso era falso (28/12). Uscito con la 3.71.0
-- [ ] Riccardo: installare la 3.71.0 a DTS e a Domarc (non installata; a Domarc prima lo snapshot). Dopo, a DTS, «Ricontrolla» sul job TEST: l'avviso deve sparire
+- [x] 3.71.0 installata il 29/12 col sì di Riccardo («procedi pure anche ora»), da 3.70.0: Domarc (CT 332 su DA-PX-04, ore 00:07) e DTS (LXC 124 su DTS-PX-04, ore 00:08). Snapshot `pre-pxrepl-3710-20261229` su tutti e due. Dopo: servizio attivo, `/api/health` a posto, stessi job, nodi, utenti e pianificazioni, nessun errore nei log
+- [ ] Riccardo: a DTS premere «Ricontrolla» sul job TEST: l'avviso deve sparire. Letto nel codice: rilegge le cartelle e aggiorna solo il catalogo nel database, non copia niente. Non premuto: serve l'accesso al programma
+- [ ] Riccardo: quando togliere gli snapshot `pre-pxrepl-3710-20261229` (CT 332 su DA-PX-04, LXC 124 su DTS-PX-04)
 - [ ] Riccardo: applicare a DTS la sola lettura per l'utente delle copie su tutte le condivise («backsync deve leggere tutte le share in readonly», 28/12). Passi e script consegnati nel Progetto, fuori dal repo; lo script non è stato provato su un NAS vero
 - [ ] L'avviso sulle cartelle resta fino al catalogo dopo («Ricontrolla»), anche se una corsa le ha poi lette
 - [ ] Se è chiusa la cartella scelta nel job, il catalogo risulta vuoto e non lo dice: lo dicono il controllo dei diritti e la corsa
