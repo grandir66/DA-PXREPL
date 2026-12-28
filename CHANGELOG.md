@@ -5,6 +5,10 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.67.0] - 2026-12-28
+
+Copie dei NAS: lettura con sudo sull'endpoint di origine.
+
 ### Aggiunto
 
 - **«Leggi con sudo» sull'endpoint di origine.** Si entra con l'utente di backup e solo la lettura passa
