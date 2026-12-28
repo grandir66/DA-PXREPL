@@ -7,7 +7,10 @@
 Riccardo, 28/12: «procedi con tutti i rilasci».
 
 - [x] Unite le pull request 1 (albero dei Synology), 3 (task del PBS non letti) e 4 (ripristino dal datastore scelto), e i controlli sugli argomenti di Backup PBS e dei job di recovery. Suite completa: 1283 passate
-- [ ] Riccardo: installare la 3.70.0 a Domarc e a DTS; prima, snapshot della macchina
+- [x] Installata il 28/12 a Domarc (da 3.65.0, CT 332 su DA-PX-04, ore 18:59) e a DTS (da 3.69.0, LXC 124 su DTS-PX-04, ore 19:08), col sì di Riccardo. Snapshot `pre-pxrepl-3700-20261228` su tutti e due. Dopo: servizio attivo, `/api/health` a posto, stessi job e pianificazioni, nessun errore nei log, nessun job di recovery presente
+- [ ] Riccardo: quando togliere gli snapshot `pre-pxrepl-3700-20261228` (CT 332 su DA-PX-04, LXC 124 su DTS-PX-04)
+- [ ] Domarc: su PX-NAS c'è solo lo storage delle repliche via PBS (con namespace): un ripristino da Backup PBS verso PX-NAS userebbe quello e non troverebbe i backup normali. Va aggiunto lo storage giusto, o il programma deve scartare quelli con namespace
+- [ ] DTS: nessun nodo ha uno storage per DTS2-PBS: il primo ripristino o backup con quel PBS lo crea
 - [ ] Non provato: ripristini e backup su nodi e PBS veri, albero di un Synology vero, pagine a schermo
 
 ## 2026-12-28 — Lettura dai PBS: «nessun task» diverso da «task non letti»
