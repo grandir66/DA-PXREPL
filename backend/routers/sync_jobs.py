@@ -1247,6 +1247,8 @@ async def register_vm_manually(
         key_path=dest_node.ssh_key_path
     )
     
+    from services.sync_job_execution import dischi_del_gruppo
+
     # Registra la VM sulla destinazione con ID diverso se specificato
     # Passa source_storage e dest_storage per la sostituzione automatica
     force_cpu = getattr(job, 'force_cpu_host', True)  # Default True per compatibilità
@@ -1264,6 +1266,7 @@ async def register_vm_manually(
         dest_node_bridges=dest_bridges,
         dest_bridge=getattr(job, "dest_bridge", None),
         dest_vlan=getattr(job, "dest_vlan", None),
+        dischi_replicati=dischi_del_gruppo(db, job),
         source_hostname=source_node.hostname,
         source_vmid=job.vm_id,
         port=dest_node.ssh_port,

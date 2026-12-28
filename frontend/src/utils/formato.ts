@@ -11,7 +11,7 @@ function locale(): string {
 
 const SENZA_FUSO = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/
 
-function aData(v: Ingresso): Date | null {
+export function aData(v: Ingresso): Date | null {
   if (v === null || v === undefined || v === '') return null
   // Il backend salva in UTC e manda la data senza fuso («2026-12-10T00:30:40»):
   // letta così com'è il browser la prende per ora locale e la mostra un'ora

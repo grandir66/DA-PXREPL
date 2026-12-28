@@ -534,6 +534,9 @@
  <button class="btn btn-sm btn-warning" :disabled="ritorno.stato !== 'pronto' || ritorno.in_corso" @click="openRitorno('completa')">
  <Icon name="rotate-ccw" :size="14" /> {{ t('vm.ritCompletaBtn') }}
  </button>
+ <button v-if="ritornoAnnullabile" class="btn btn-sm btn-secondary" @click="openRitorno('annulla')">
+ <Icon name="x" :size="14" /> {{ t('vm.ritAnnullaBtn') }}
+ </button>
  <span v-if="!ritorno.piano.possibile && !ritornoAttivo" class="text-xs text-secondary">{{ t('vm.ritNonPossibile', { motivo: ritorno.piano.motivo }) }}</span>
  <span v-else-if="ritorno.stato === 'pronto'" class="text-xs text-secondary">{{ t('vm.ritRipetere') }}</span>
  </div>
@@ -585,9 +588,12 @@
  </ModalDialog>
 
  <!-- Attiva DR (identita' replica) -->
- <ModalDialog :visible="showRitorno" @close="showRitorno = false" :title="ritornoAzione === 'prepara' ? t('vm.ritPreparaTitolo') : t('vm.ritCompletaTitolo')" width="600px">
+ <ModalDialog :visible="showRitorno" @close="showRitorno = false" :title="ritornoTesti.titolo" width="600px">
  <div v-if="ritornoAzione === 'prepara'" class="alert alert-info mb-4">
  <Icon name="info" :size="14" /> <strong>{{ t('vm.ritPrepForte') }}</strong> {{ t('vm.ritPrepTesto') }}
+ </div>
+ <div v-else-if="ritornoAzione === 'annulla'" class="alert alert-warning mb-4">
+ <Icon name="alert-triangle" :size="14" /> <strong>{{ t('vm.ritAnnullaForte') }}</strong> {{ t('vm.ritAnnullaTesto') }}
  </div>
  <div v-else class="alert alert-warning mb-4">
  <Icon name="alert-triangle" :size="14" /> <strong>{{ t('vm.ritComplForte') }}</strong> {{ t('vm.ritComplTesto') }}
@@ -602,15 +608,15 @@
  <input v-model.number="ritornoAttesa" type="number" min="30" max="1800" class="form-input">
  </div>
  <div>
- <label class="block text-sm text-secondary mb-1"><i18n-t keypath="vm.scriviPerConfermare" tag="span"><template #parola><code>RITORNA</code></template></i18n-t> <span class="text-danger">*</span></label>
- <input v-model="ritornoConferma" type="text" class="form-input" placeholder="RITORNA" autocomplete="off">
+ <label class="block text-sm text-secondary mb-1"><i18n-t keypath="vm.scriviPerConfermare" tag="span"><template #parola><code>{{ ritornoParola }}</code></template></i18n-t> <span class="text-danger">*</span></label>
+ <input v-model="ritornoConferma" type="text" class="form-input" :placeholder="ritornoParola" autocomplete="off">
  </div>
  </div>
  <template #footer>
  <div class="flex justify-between w-full">
  <button class="btn btn-secondary" @click="showRitorno = false">{{ t('comune.annulla') }}</button>
- <button class="btn" :class="ritornoAzione === 'prepara' ? 'btn-primary' : 'btn-warning'" @click="confirmRitorno" :disabled="ritornoConferma !== 'RITORNA' || ritornoBusy">
- {{ ritornoBusy ? t('vm.inCorso') : (ritornoAzione === 'prepara' ? t('vm.ritPrepara') : t('vm.ritCompleta')) }}
+ <button class="btn" :class="ritornoAzione === 'prepara' ? 'btn-primary' : 'btn-warning'" @click="confirmRitorno" :disabled="ritornoConferma !== ritornoParola || ritornoBusy">
+ {{ ritornoBusy ? t('vm.inCorso') : ritornoTesti.pulsante }}
  </button>
  </div>
  </template>
@@ -952,7 +958,16 @@ const riallineaIdentita = async () => {
 // --- Ritorno all'originale (3.27.0) ---
 const ritorno = ref<RitornoStato | null>(null);
 const showRitorno = ref(false);
-const ritornoAzione = ref<'prepara' | 'completa'>('prepara');
+type AzioneRitorno = 'prepara' | 'completa' | 'annulla';
+const ritornoAzione = ref<AzioneRitorno>('prepara');
+const ritornoParola = computed(() => (ritornoAzione.value === 'annulla' ? 'ANNULLA' : 'RITORNA'));
+const ritornoTesti = computed(() => {
+ switch (ritornoAzione.value) {
+ case 'prepara': return { titolo: t('vm.ritPreparaTitolo'), pulsante: t('vm.ritPrepara') };
+ case 'annulla': return { titolo: t('vm.ritAnnullaTitolo'), pulsante: t('vm.ritAnnulla') };
+ default: return { titolo: t('vm.ritCompletaTitolo'), pulsante: t('vm.ritCompleta') };
+ }
+});
 const ritornoConferma = ref('');
 const ritornoAttesa = ref(180);
 const ritornoBusy = ref(false);
@@ -968,6 +983,10 @@ const ritornoVisibile = computed(() => {
 const ritornoPuoPreparare = computed(() => {
  const r = ritorno.value;
  return !!r && !r.in_corso && r.piano.possibile;
+});
+const ritornoAnnullabile = computed(() => {
+ const r = ritorno.value;
+ return !!r && !r.in_corso && ['preparazione', 'pronto', 'scambio', 'fallito'].includes(r.stato);
 });
 const ritornoAvvisi = computed(() => {
  const r = ritorno.value;
@@ -985,6 +1004,7 @@ const ritornoVista = computed(() => {
  case 'scambio': return { icona: 'refresh', parola: t('vm.rs_scambio'), frase: t('vm.rf_scambio'), classe: 'badge-warning' };
  case 'completato': return { icona: 'check-circle', parola: t('vm.rs_completato'), frase: r.dettaglio.messaggio || t('vm.rf_completato'), classe: 'badge-success' };
  case 'fallito': return { icona: 'alert-triangle', parola: t('vm.rs_fallito'), frase: r.dettaglio.messaggio || r.dettaglio.errore || '', classe: 'badge-danger' };
+ case 'annullato': return { icona: 'x', parola: t('vm.rs_annullato'), frase: r.dettaglio.messaggio || '', classe: 'badge-secondary' };
  default: return { icona: 'info', parola: t('vm.rs_daPreparare'), frase: t('vm.rf_daPreparare'), classe: 'badge-secondary' };
  }
 });
@@ -1013,7 +1033,7 @@ const caricaRitorno = async () => {
 watch(showVMInfoModal, (aperta) => { if (!aperta) fermaRitornoTimer(); });
 onUnmounted(fermaRitornoTimer);
 
-const openRitorno = (azione: 'prepara' | 'completa') => {
+const openRitorno = (azione: AzioneRitorno) => {
  ritornoAzione.value = azione;
  ritornoConferma.value = '';
  ritornoAttesa.value = 180;
@@ -1021,12 +1041,15 @@ const openRitorno = (azione: 'prepara' | 'completa') => {
 };
 const confirmRitorno = async () => {
  const vm = selectedVM.value;
- if (!vm || ritornoConferma.value !== 'RITORNA') return;
+ if (!vm || ritornoConferma.value !== ritornoParola.value) return;
  ritornoBusy.value = true;
  try {
  if (ritornoAzione.value === 'prepara') {
  await vmsService.preparaRitorno(vm.node_id!, vm.vmid);
  toast.success(t('vm.ritAvviataPrep'), t('vm.ritAvviataPrepDett'));
+ } else if (ritornoAzione.value === 'annulla') {
+ const res = await vmsService.annullaRitorno(vm.node_id!, vm.vmid);
+ toast.success(t('vm.ritAnnullato'), res.data.messaggio);
  } else {
  await vmsService.completaRitorno(vm.node_id!, vm.vmid, ritornoAttesa.value);
  toast.success(t('vm.ritAvviatoScambio'), t('vm.ritAvviatoScambioDett'));

@@ -86,6 +86,7 @@ def prepara_config_replica(
     dest_vlan: Optional[int] = None,
     source_hostname: Optional[str] = None,
     source_vmid: Optional[int] = None,
+    storage_dei_volumi: Optional[Dict[str, str]] = None,
 ) -> Tuple[str, List[str]]:
     """Trasforma la config della VM sorgente in quella della replica.
 
@@ -115,6 +116,17 @@ def prepara_config_replica(
         # Sostituisci il nome dello storage (es: zfs: -> ZFS-LARGE-replica:)
         config_content = config_content.replace(
             f"{source_storage}:", f"{effective_dest_storage}:"
+        )
+
+    # Dischi replicati: ognuno sullo storage dove il SUO job lo copia. La
+    # sostituzione qui sopra conosce un nome solo, quello del primo disco.
+    for volume, storage in (storage_dei_volumi or {}).items():
+        config_content = re.sub(
+            r"^((?:scsi|virtio|sata|ide|efidisk|tpmstate|mp)\d+|rootfs):(\s*)[^:,\s]+:"
+            + re.escape(volume) + r"(?=,|\s|$)",
+            lambda m, s=storage, v=volume: f"{m.group(1)}:{m.group(2)}{s}:{v}",
+            config_content,
+            flags=re.MULTILINE,
         )
 
     # Gestione Nome VM
@@ -167,6 +179,13 @@ def prepara_config_replica(
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.\-]*", dest_bridge):
             warnings.append(f"dest_bridge non valido, ignorato: {dest_bridge!r}")
         else:
+            di_prima = dict(re.findall(r'^(net\d+):[^\n]*?\bbridge=([^,\s]+)', config_content, re.MULTILINE))
+            if len(set(di_prima.values())) > 1:
+                warnings.append(
+                    "RETE: schede che erano su reti diverse finiscono tutte su "
+                    f"'{dest_bridge}' ({', '.join(f'{n} era su {b}' for n, b in sorted(di_prima.items()))}): "
+                    "da sistemare prima di accendere la replica"
+                )
             config_content = re.sub(
                 r'(^net\d+:[^\n]*?\bbridge=)[^,\s]+',
                 rf'\g<1>{dest_bridge}',
@@ -857,6 +876,7 @@ class ProxmoxService:
         dest_vlan: Optional[int] = None,      # Override VLAN tag (None = invariato)
         source_hostname: Optional[str] = None,  # Nodo sorgente (per la description della replica)
         source_vmid: Optional[int] = None,      # VMID sorgente (idem)
+        dischi_replicati: Optional[List[Tuple[str, Optional[str], str]]] = None,  # (volume, storage, dataset padre) per disco
         port: int = 22,
         username: str = "root",
         key_path: str = "/root/.ssh/id_rsa"
@@ -947,6 +967,22 @@ class ProxmoxService:
             if not storage_ok:
                 return False, f"Errore storage: {storage_msg}", []
         
+        storage_dei_volumi: Dict[str, str] = {}
+        gia_pronti = {(effective_dest_storage, dest_zfs_pool)}
+        for volume, storage, pool in dischi_replicati or []:
+            if not (volume and storage and pool and dest_zfs_pool):
+                continue
+            nome_storage = self.derive_zfs_storage_name(storage, pool)
+            if (nome_storage, pool) not in gia_pronti:
+                pronto, nota = await self.ensure_zfs_storage(
+                    hostname=hostname, storage_name=nome_storage, zfs_pool=pool,
+                    port=port, username=username, key_path=key_path,
+                )
+                if not pronto:
+                    return False, f"Errore storage: {nota}", []
+                gia_pronti.add((nome_storage, pool))
+            storage_dei_volumi[volume] = nome_storage
+
         if config_content:
             config_content, warnings_config = prepara_config_replica(
                 config_content,
@@ -962,6 +998,7 @@ class ProxmoxService:
                 dest_vlan=dest_vlan,
                 source_hostname=source_hostname,
                 source_vmid=source_vmid,
+                storage_dei_volumi=storage_dei_volumi,
             )
             warnings.extend(warnings_config)
 

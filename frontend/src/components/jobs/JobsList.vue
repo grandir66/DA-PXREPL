@@ -132,7 +132,8 @@
                 </div>
               </div>
               <template v-else>
-                <StatusPill :label="statusLabel(groupStatus(g))" :tone="toni[groupStatus(g)]" />
+                <StatusPill :label="statusLabel(groupStatus(g))" :tone="fermaDa(g) ? 'neutral' : toni[groupStatus(g)]" />
+                <span v-if="fermaDa(g)" class="badge badge-warning" :title="t('elencoJob.fermaAiuto', { data: soloData(ultimaCorsa(g)) })">▲ {{ t('elencoJob.ferma', { n: fermaDa(g) }) }}</span>
                 <span v-if="g.jobs.some(j => !j.is_active)" class="badge badge-outline">{{ t('elencoJob.disattivato') }}</span>
                 <span v-if="g.jobs.some(j => j.raw?.richiede_replica_completa && j.raw?.da_riallineare)" class="badge badge-warning" :title="t('elencoJob.completaInCodaAiuto')">{{ t('elencoJob.completaInCoda') }}</span>
                 <span v-else-if="g.jobs.some(j => j.raw?.richiede_replica_completa)" class="badge badge-warning" :title="t('elencoJob.completaRichiestaAiuto')">{{ t('elencoJob.completaRichiesta') }}</span>
@@ -220,7 +221,7 @@
 import { computed, ref } from 'vue'
 import type { UnifiedJob, JobKind } from '../../stores/replication'
 import { useI18n } from 'vue-i18n'
-import { dataOra, data as soloData } from '../../utils/formato'
+import { aData, dataOra, data as soloData } from '../../utils/formato'
 import type { AvvioReplica, PosizioneVm, RiepilogoCopie } from '../../services/syncJobs'
 import Icon from '../ui/Icon.vue'
 import RowMenu, { type RowMenuItem } from '../ui/RowMenu.vue'
@@ -428,6 +429,41 @@ function groupStatus(g: JobGroup): 'success' | 'failed' | 'running' | 'idle' {
   if (g.jobs.some(j => jobStatus(j) === 'failed')) return 'failed'
   if (g.jobs.every(j => jobStatus(j) === 'success')) return 'success'
   return 'idle'
+}
+
+/** La corsa più vecchia fra i dischi del gruppo: la VM è aggiornata quanto il disco più indietro. */
+function ultimaCorsa(g: JobGroup): Date | null {
+  const date = g.jobs.map(j => aData(j.last_run)).filter((d): d is Date => d !== null)
+  return date.length ? new Date(Math.min(...date.map(d => d.getTime()))) : null
+}
+
+/** Ogni quanti giorni la replica dovrebbe girare. A mano o spenta: una settimana. */
+function giorniAttesi(j: UnifiedJob): number {
+  const cfg = j.schedule_config
+  if (j.is_active === false) return 7
+  if (!cfg?.kind) return j.schedule ? 31 : 7
+  switch (cfg.kind) {
+    case 'hourly':
+    case 'every_n_hours':
+    case 'daily': return 1
+    case 'every_n_days': return Number(cfg.days) || 1
+    case 'manual':
+    case 'weekly': return 7
+    default: return 31
+  }
+}
+
+/** Da quanti giorni una replica «Riuscita» non gira più, oltre il doppio del suo
+ *  passo: «Riuscito» in verde diceva a posto una copia vecchia di settimane. */
+function fermaDa(g: JobGroup): number {
+  if (g.primary.kind !== 'syncoid' && g.primary.kind !== 'pve_native') return 0
+  if (groupStatus(g) !== 'success') return 0
+  const ultima = ultimaCorsa(g)
+  if (!ultima) return 0
+  const giorni = Math.floor((Date.now() - ultima.getTime()) / 86_400_000)
+  const aMano = g.primary.is_active === false || g.primary.schedule_config?.kind === 'manual'
+    || (!g.primary.schedule_config?.kind && !g.primary.schedule)
+  return giorni >= giorniAttesi(g.primary) * (aMano ? 1 : 2) ? giorni : 0
 }
 
 function statusLabel(s: string): string {

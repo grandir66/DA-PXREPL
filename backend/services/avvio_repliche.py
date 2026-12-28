@@ -72,7 +72,7 @@ def comando_config(vmids: Iterable[int]) -> str:
     return (
         f"for i in {ids}; do for f in /etc/pve/nodes/*/qemu-server/$i.conf /etc/pve/nodes/*/lxc/$i.conf; do "
         "[ -f \"$f\" ] || continue; echo \"=== $i\"; "
-        f"awk '/^\\[/{{exit}} /^({_CHIAVI}|{_DISCHI}):/' \"$f\"; done; done; true"
+        f"awk '/^\\[/{{exit}} /^({_CHIAVI}|{_DISCHI}|net[0-9]+):/' \"$f\"; done; done; true"
     )
 
 
@@ -116,6 +116,35 @@ def _valore(config: Dict[str, str], chiave: str) -> str:
     return v
 
 
+def _reti(config: Dict[str, str]) -> Dict[str, str]:
+    """scheda → bridge."""
+    out = {}
+    for chiave, valore in config.items():
+        m = re.search(r"(?:^|,)bridge=([^,\s]+)", valore)
+        if re.match(r"^net\d+$", chiave) and m:
+            out[chiave] = m.group(1)
+    return out
+
+
+def reti_fuse(originale: Dict[str, str], replica: Dict[str, str]) -> List[Dict[str, Any]]:
+    """Schede su reti diverse nell'originale e sulla stessa rete nella replica.
+
+    Il bridge diverso da solo è normale (l'altro nodo ha altri nomi). Due reti
+    che diventano una no: a Domarc la replica del firewall avrebbe avuto le
+    schede esterne nella rete interna (21/12/2026)."""
+    di_qua, di_la = _reti(originale), _reti(replica)
+    comuni = sorted(set(di_qua) & set(di_la), key=lambda n: int(n[3:]))
+    out: List[Dict[str, Any]] = []
+    prima: Dict[str, str] = {}
+    for scheda in comuni:
+        # Stesso bridge con VLAN diverse resta separato: conta anche il tag.
+        tag = re.search(r"(?:^|,)tag=(\d+)", replica[scheda])
+        rete = f"{di_la[scheda]}/{tag.group(1) if tag else ''}"
+        if prima.setdefault(rete, di_qua[scheda]) != di_qua[scheda]:
+            out.append({"voce": scheda, "originale": di_qua[scheda], "replica": di_la[scheda]})
+    return out
+
+
 def scostamenti(originale: Dict[str, str], replica: Dict[str, str]) -> List[Dict[str, Any]]:
     """Voci che decidono l'avvio, diverse fra originale e replica."""
     out: List[Dict[str, Any]] = []
@@ -126,7 +155,7 @@ def scostamenti(originale: Dict[str, str], replica: Dict[str, str]) -> List[Dict
     di_la = dischi_della_config(replica)
     for disco in sorted(set(dischi_della_config(originale)) - set(di_la)):
         out.append({"voce": disco, "originale": "presente", "replica": "assente"})
-    return out
+    return out + reti_fuse(originale, replica)
 
 
 def serve_avviso(r: Dict[str, Any]) -> bool:

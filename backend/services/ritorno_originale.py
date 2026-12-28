@@ -34,7 +34,9 @@ from services.replica_identity import (
 # diverse (es. `cpu: host` forzato alla registrazione) lo si dice.
 CHIAVI_HARDWARE = ("cores", "sockets", "memory", "cpu", "scsihw", "bios", "machine")
 _RE_CHIAVE_DISCO = re.compile(r"^(?:(?:scsi|virtio|sata|ide)\d+|efidisk\d+|tpmstate\d+)$")
-STATI = ("nessuno", "preparazione", "pronto", "scambio", "completato", "fallito")
+STATI = ("nessuno", "preparazione", "pronto", "scambio", "completato", "fallito", "annullato")
+# Nessun ritorno aperto: un «Prepara» riparte da capo, senza il dettaglio di prima.
+CHIUSI = ("nessuno", "completato", "annullato")
 
 
 def nome_disco_vecchio(dataset: str, quando: datetime) -> str:
@@ -370,7 +372,7 @@ async def stato_ritorno(db, jobs, nodo_origine, nodo_replica) -> dict:
     conf_r, _ = await leggi_conf(nodo_replica, vmid_r)
     dett = _dettaglio(jobs[0])
     stato = jobs[0].ritorno_stato or "nessuno"
-    gia_trattati = dett.get("dischi", {}) if stato not in ("nessuno", "completato") else {}
+    gia_trattati = dett.get("dischi", {}) if stato not in CHIUSI else {}
     descritti = []
     for j in jobs:
         if str(j.id) in gia_trattati:
@@ -502,7 +504,10 @@ async def prepara(job_ids, utente_id, utente_nome: str, session_factory=None) ->
         vmid_o = int(jobs[0].vm_id)
         vmid_r = int(jobs[0].dest_vm_id or jobs[0].vm_id)
         precedente = jobs[0].ritorno_stato or "nessuno"
-        dett = _dettaglio(jobs[0]) if precedente not in ("nessuno", "completato") else {}
+        dett = _dettaglio(jobs[0]) if precedente not in CHIUSI else {}
+        if precedente in CHIUSI:
+            # Solo alla prima «Prepara»: dalla seconda i job sono gia' spenti da noi.
+            dett["attivi_prima"] = {str(j.id): bool(j.is_active) for j in jobs}
         dett.pop("errore", None)
         dett.update(fase="prepara", utente=utente_nome, messaggio="Preparazione in corso")
         dischi = dett.setdefault("dischi", {})
@@ -763,3 +768,79 @@ async def _torna_alla_replica(origine, vmid_o: int, replica, vmid_r: int, origin
     if esito.success:
         return f"La replica {vmid_r} e' stata riaccesa su {replica.name}: la produzione e' di nuovo li'."
     return f"ATTENZIONE: la replica {vmid_r} NON si e' riaccesa ({_testo(esito)[:200]}): accenderla a mano."
+
+
+async def annulla(db, jobs, origine, replica, utente_id, utente_nome: str) -> dict:
+    """Chiude un ritorno aperto o non riuscito. Non tocca VM ne' dischi.
+
+    I job tornano com'erano prima di «Prepara», con due eccezioni in cui
+    restano spenti e lo si dice: la replica e' accesa (o non si sa), perche'
+    una corsa normale le riporterebbe il disco indietro; il ritorno e' stato
+    aperto da una versione che non annotava com'erano i job.
+    """
+    chiave = _chiave(jobs)
+    if chiave in _in_corso:
+        raise Fermo("Un passo del ritorno e' in corso: si annulla quando e' finito")
+    stato = jobs[0].ritorno_stato or "nessuno"
+    if stato in CHIUSI:
+        raise Fermo("Non c'e' un ritorno aperto da annullare")
+    _in_corso.add(chiave)
+    try:
+        # Servizio riavviato a meta': il passo non e' piu' nostro, ma la copia
+        # puo' essere ancora viva sui nodi.
+        if stato in ("preparazione", "scambio"):
+            for j in jobs:
+                viva = await syncoid_service.stato_replica(
+                    executor_host=replica.hostname, executor_port=replica.ssh_port,
+                    executor_user=replica.ssh_user, executor_key=replica.ssh_key_path,
+                    source_dataset=j.dest_dataset,
+                    dest_host=origine.hostname, dest_port=origine.ssh_port,
+                    dest_user=origine.ssh_user, dest_key=origine.ssh_key_path,
+                    dest_dataset=j.source_dataset,
+                )
+                if viva:
+                    raise Fermo(f"La copia verso {origine.name}:{j.source_dataset} e' ancora in corso sui nodi")
+                if viva is None:
+                    raise Fermo("Un nodo non risponde: non si sa se la copia del ritorno e' ancora in corso")
+
+        vmid_r = int(jobs[0].dest_vm_id or jobs[0].vm_id)
+        nome = jobs[0].vm_name or valore_config(jobs[0].source_config_snapshot or "", "name") or ""
+        chi = f"{vmid_r} (replica di {jobs[0].vm_id} {nome}".rstrip() + ")"
+        stato_r = await stato_vm(replica, vmid_r)
+        dett = _dettaglio(jobs[0])
+        prima = dett.get("attivi_prima")
+        if not isinstance(prima, dict):
+            prima = None
+
+        avvisi: List[str] = []
+        da_riaccendere = [j for j in jobs if prima and prima.get(str(j.id))]
+        if prima is None:
+            avvisi.append("Non si sa com'erano i job prima del ritorno: restano spenti, si riaccendono a mano")
+        elif da_riaccendere and stato_r not in ("stopped", "assente"):
+            come = "e' accesa" if stato_r == "running" else f"e' in stato «{stato_r}»"
+            avvisi.append(
+                f"La replica {chi} su {replica.name} {come}: i job erano attivi ma restano spenti, "
+                "perche' una corsa le riporterebbe il disco indietro"
+            )
+            da_riaccendere = []
+        for j in da_riaccendere:
+            j.is_active = True
+
+        vecchi = [d["vecchio"] for d in dett.get("dischi", {}).values() if d.get("vecchio")]
+        if vecchi:
+            avvisi.append(
+                f"I dischi di prima dell'originale restano da parte su {origine.name}: {', '.join(vecchi)}. "
+                "Al loro posto c'e' la copia fatta dalla replica, che puo' essere incompleta"
+            )
+        dett.pop("errore", None)
+        dett.update(
+            fase="annulla", utente=utente_nome, avvisi=avvisi,
+            messaggio=f"Ritorno annullato da {utente_nome}: job riaccesi {len(da_riaccendere)} su {len(jobs)}, "
+                      "nessun disco toccato",
+        )
+        _scrivi(db, jobs, "annullato", dett)
+        log = _apri_log(db, "ritorno_annulla", jobs, origine, replica, utente_id)
+        _chiudi_log(db, log, True, dett["messaggio"] + (f" [Avvisi: {'; '.join(avvisi)}]" if avvisi else ""))
+        return {"messaggio": dett["messaggio"], "avvisi": avvisi, "job_riaccesi": [j.id for j in da_riaccendere]}
+    finally:
+        _in_corso.discard(chiave)

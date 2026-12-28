@@ -159,6 +159,23 @@ def _dest_zfs_pool_for_job(job: SyncJob) -> str:
     return parts[0] if parts else ""
 
 
+def dischi_del_gruppo(db, job) -> list:
+    """(volume, storage di destinazione, dataset di destinazione) per ogni disco
+    replicato della VM: alla registrazione ognuno va sul SUO storage, anche se
+    all'origine l'EFI sta su uno storage diverso dagli altri."""
+    gemelli = [job]
+    if job.vm_group_id:
+        gemelli = db.query(SyncJob).filter(SyncJob.vm_group_id == job.vm_group_id).order_by(SyncJob.id).all() or [job]
+    return [
+        (
+            (g.source_dataset or "").rpartition("/")[2],
+            g.dest_storage or job.dest_storage,
+            _dest_zfs_pool_for_job(g),
+        )
+        for g in gemelli if g.dest_node_id == job.dest_node_id and g.source_dataset
+    ]
+
+
 def nota_registrazione_vm(
     msg: str, target_vmid, config_esistente: str | None,
     dest_dataset: str | None, dest_node_name: str,
@@ -280,6 +297,7 @@ async def _try_register_vm_after_sync(job_id: int, log_entry_id: int) -> None:
             dest_node_bridges=dest_bridges,
             dest_bridge=getattr(job, "dest_bridge", None),
             dest_vlan=getattr(job, "dest_vlan", None),
+            dischi_replicati=dischi_del_gruppo(db, job),
             source_hostname=source_node.hostname,
             source_vmid=job.vm_id,
             port=dest_node.ssh_port,
@@ -797,7 +815,7 @@ async def execute_sync_job_task(
                 db_session, job, source_node, dest_node, job_type,
                 f"Ritorno all'originale aperto (stato: {job.ritorno_stato}): la replica "
                 "sta al posto dell'originale, una corsa normale le riporterebbe il disco indietro. "
-                "Completare il ritorno dalla pagina della VM replica.",
+                "Completare o annullare il ritorno dalla pagina della VM replica.",
                 tentativo, triggered_by_user_id,
             )
             return False

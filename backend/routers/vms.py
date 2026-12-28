@@ -915,6 +915,34 @@ async def ritorno_completa(
     return {"success": True, "stato": "scambio", "messaggio": "Scambio avviato"}
 
 
+@router.post("/node/{node_id}/vm/{vmid}/ritorno/annulla")
+async def ritorno_annulla(
+    node_id: int,
+    vmid: int,
+    body: RitornoRequest,
+    request: Request,
+    user: User = Depends(require_operator),
+    db: Session = Depends(get_db)
+):
+    """Chiude un ritorno aperto o non riuscito e rimette i job com'erano.
+    Non accende, non spegne e non tocca nessun disco."""
+    from services import ritorno_originale
+
+    node, jobs, origine = _contesto_ritorno(db, user, node_id, vmid)
+    if body.confirm != "ANNULLA":
+        raise HTTPException(status_code=400, detail="Conferma mancante: scrivere ANNULLA")
+    try:
+        esito = await ritorno_originale.annulla(db, jobs, origine, node, user.id, user.username)
+    except ritorno_originale.Fermo as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    log_audit(
+        db, user.id, "vm_ritorno_annulla", "vm", resource_id=vmid,
+        details=f"Annulla ritorno: replica {vmid} ({node.name}), originale {jobs[0].vm_id} ({origine.name})",
+        ip_address=request.client.host if request.client else None,
+    )
+    return {"success": True, "stato": "annullato", **esito}
+
+
 @router.post("/node/{node_id}/vm/{vmid}/snapshot")
 async def create_vm_snapshot(
     node_id: int,
