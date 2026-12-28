@@ -173,6 +173,10 @@ function nasStatusSummary(job: NasSyncJob): string {
     if (!parts.length && p.message) return p.message
     return parts.join(' · ')
   }
+  const sospette = job.catalog_da_controllare || []
+  if (sospette.length) {
+    return t('fileDati.catDaControllare', { n: sospette.length, elenco: sospette.map((f) => f.path).join(', ') })
+  }
   if (job.catalog_has_du && job.catalog_bytes_est) {
     return t('fileDati.catRiepilogo', { n: job.catalog_folder_count || '?', q: formatBytes(job.catalog_bytes_est) })
   }
@@ -526,7 +530,7 @@ const vClickOutside = {
                   <StatusPill :label="etichettaStato(nasStatusLabel(job))" :tone="toneDa(nasStatusTone(job))" />
                   <span
                     v-if="nasStatusSummary(job)" class="fr-status-line"
-                    :class="{ 'text-warning': !job.catalog_has_du && sourceHasSsh(job) && !nasIsBusy(job) }"
+                    :class="{ 'text-warning': !nasIsBusy(job) && ((!job.catalog_has_du && sourceHasSsh(job)) || !!job.catalog_da_controllare?.length) }"
                     :title="nasStatusSummary(job)"
                   >{{ nasStatusSummary(job) }}</span>
                   <span v-if="nasIsBusy(job)" class="fr-status-hint">{{ t('fileDati.dettLog') }}</span>

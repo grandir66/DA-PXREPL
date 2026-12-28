@@ -20,3 +20,24 @@ def resolve_schedule_pair(
         cfg = from_cron(cron) if cron else {"kind": "manual"}
         return cron, cfg
     return None, None
+
+
+def schedule_config_coerente(
+    schedule: Optional[str],
+    schedule_config: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """La pianificazione da mostrare e da modificare, coerente col cron.
+
+    Lo scheduler legge solo il cron: se `schedule_config` manca o dice altro
+    (un cron cambiato a mano), vale quella ricavata dal cron. Prima la pagina
+    mostrava l'orario vecchio della config e, salvando, lo rimetteva nel cron
+    (DTS, 28/12/2026: Rsync1 spostato alle 02:00 è tornato alle 23:00).
+    """
+    cron = (schedule or "").strip() or None
+    if isinstance(schedule_config, dict) and schedule_config.get("kind"):
+        try:
+            if to_cron(schedule_config) == cron:
+                return schedule_config
+        except (ValueError, TypeError):
+            pass
+    return from_cron(cron) if cron else {"kind": "manual"}

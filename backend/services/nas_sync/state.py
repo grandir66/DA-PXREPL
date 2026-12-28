@@ -44,6 +44,21 @@ def set_du_catalog(
     return s
 
 
+def cartelle_da_controllare(state: dict) -> list[dict]:
+    """Cartelle del catalogo illeggibili o crollate rispetto al catalogo prima."""
+    out = []
+    for c in (state.get("catalog") or {}).values():
+        for f in c.get("folders") or []:
+            if f.get("illeggibile") or f.get("ridotta_da"):
+                out.append({
+                    "path": f.get("path"),
+                    "bytes": f.get("bytes"),
+                    "illeggibile": f.get("illeggibile"),
+                    "ridotta_da": f.get("ridotta_da"),
+                })
+    return out
+
+
 def catalog_summary(state: dict) -> dict:
     catalog = state.get("catalog") or {}
     if not catalog:
@@ -53,6 +68,7 @@ def catalog_summary(state: dict) -> dict:
             "catalog_updated_at": None,
             "catalog_folder_count": None,
             "catalog_has_du": False,
+            "catalog_da_controllare": [],
         }
     total_bytes = sum(int(c.get("total_bytes") or 0) for c in catalog.values())
     files = [c.get("total_files") for c in catalog.values() if c.get("total_files")]
@@ -64,6 +80,7 @@ def catalog_summary(state: dict) -> dict:
         "catalog_updated_at": updated or None,
         "catalog_folder_count": folder_count,
         "catalog_has_du": True,
+        "catalog_da_controllare": cartelle_da_controllare(state),
     }
 
 

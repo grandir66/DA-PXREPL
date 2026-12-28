@@ -60,6 +60,7 @@ def get_browser(endpoint: FileEndpoint):
             endpoint.username,
             password,
             endpoint.ssh_key_path,
+            base_path=endpoint.base_path,
         )
     if et == FileEndpointType.WINDOWS:
         return SmbBrowser(

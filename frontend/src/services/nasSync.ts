@@ -36,6 +36,7 @@ export interface NasSyncJob {
   catalog_updated_at?: string | null
   catalog_folder_count?: number | null
   catalog_has_du?: boolean | null
+  catalog_da_controllare?: { path: string; bytes?: number | null; illeggibile?: string | null; ridotta_da?: number | null }[]
 }
 
 export interface PreflightCheck {

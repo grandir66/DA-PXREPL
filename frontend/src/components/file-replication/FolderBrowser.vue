@@ -193,7 +193,8 @@ watch(
       {{ t('sfoglia.shareDest') }} <code>{{ modelValue[0] }}</code>
     </p>
     <p v-else-if="modelValue.length" class="fb-selected">
-      {{ t('sfoglia.radici', { n: modelValue.length }) }}
+      {{ t('sfoglia.radici', { n: modelValue.length }) }}:
+      <template v-for="(p, i) in modelValue" :key="p"><template v-if="i">, </template><code>{{ p }}</code></template>
     </p>
   </div>
 </template>

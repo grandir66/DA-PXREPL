@@ -27,6 +27,7 @@ from services.vm_snapshot.resolver import (
     fetch_cluster_vm_index,
     resolve_targets,
 )
+from services.schedule_helpers import schedule_config_coerente
 from services.vm_snapshot.schemas import (
     Selectors,
     TargetRef,
@@ -118,7 +119,7 @@ def _job_out(db: Session, job: VmSnapshotJob, last_run_error: Optional[str] = No
         targets=job.targets or [],
         selectors=job.selectors or {},
         schedule=job.schedule,
-        schedule_config=job.schedule_config,
+        schedule_config=schedule_config_coerente(job.schedule, job.schedule_config),
         is_active=bool(job.is_active),
         current_status=job.current_status,
         last_run_at=job.last_run_at,

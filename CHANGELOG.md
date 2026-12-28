@@ -5,6 +5,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Corretto
+- Repliche dati (difetti visti a DTS il 28/12): un job con origine LINUX e `base_path` aperto mostra di nuovo le cartelle che copia (lo sfoglia partiva dalla radice del NAS) e il selettore le elenca per nome; la pianificazione mostrata e modificata viene dal cron quando `schedule_config` manca o dice altro (prima il modale rimetteva nel cron l'orario vecchio); il catalogo `du` segna le cartelle illeggibili per l'utente dell'origine o crollate rispetto al catalogo prima, lo dice in elenco, e il giro con cartelle illeggibili finisce «avviso». Prove in `backend/tests/test_difetti_dts_2026_12_28.py`.
+
 ## [3.65.0] - 2026-12-28
 
 Quarta parte della revisione di fine anno, sezione per sezione: chi cancella guarda prima che cosa cancella, un esito «riuscito» è dimostrato, e gli avvisi che non partivano ora partono.

@@ -12,7 +12,13 @@ from services.file_replication.path_utils import sanitize_path
 from services.nas_sync.engine_direct_rsync import build_source_fs_path, build_ssh_argv
 from services.nas_sync.models import NasSyncJob
 from services.scrittura_db import scrivi
-from services.nas_sync.state import assign_run_state, folder_progress_fields, get_run_state, set_du_catalog
+from services.nas_sync.state import (
+    assign_run_state,
+    cartelle_da_controllare,
+    folder_progress_fields,
+    get_run_state,
+    set_du_catalog,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -35,22 +41,48 @@ def build_du_script(fs_root: str) -> str:
         f"du -sb '{root}' 2>/dev/null; "
         f"find '{root}' -mindepth 1 -maxdepth 1 -type d "
         "! -name '@*' ! -name '#*' ! -name '.*' -print0 2>/dev/null "
-        "| xargs -0 -r -n1 du -sb 2>/dev/null"
+        # stderr di ogni cartella nello stesso flusso: «Permission denied» deve
+        # arrivare a parse_du_output (DTS, 28/12/2026).
+        "| xargs -0 -r -n1 du -sb 2>&1"
     )
+
+
+# Una cartella che l'utente dell'origine non legge passava per quasi vuota: a DTS
+# (28/12/2026) `Laboratorio` risultava di 66 byte su 2,5 TB veri (`d---------+` per
+# l'utente `backup`). du dice «Permission denied» su stderr: si legge e si segna.
+_SOGLIA_RIDOTTA = 0.10          # meno del 10% del catalogo precedente
+_MINIMO_RIDOTTA = 1024 ** 3     # solo cartelle che prima pesavano almeno 1 GiB
+
+
+def _cartella_dell_errore(riga: str, root: str, nomi: list[str]) -> str | None:
+    """La cartella di primo livello citata da una riga d'errore di du, se c'è."""
+    for nome in sorted(nomi, key=len, reverse=True):
+        base = f"{root}/{nome}"
+        i = riga.find(base)
+        while i >= 0:
+            dopo = riga[i + len(base): i + len(base) + 1]
+            if dopo in ("", "/", "'", "\u2019", "`", '"', ":"):
+                return nome
+            i = riga.find(base, i + 1)
+    return None
 
 
 def parse_du_output(text: str, fs_root: str, src_root: str) -> tuple[list[dict], int]:
     root = fs_root.rstrip("/")
     logical_root = sanitize_path(src_root).rstrip("/")
     folders: list[dict] = []
+    errori: list[str] = []
     total = 0
     for line in text.splitlines():
         parts = line.split("\t")
         if len(parts) != 2:
+            if line.strip():
+                errori.append(line.strip())
             continue
         try:
             size = int(parts[0].strip())
         except ValueError:
+            errori.append(line.strip())
             continue
         path = parts[1].strip().rstrip("/")
         if path == root:
@@ -62,7 +94,26 @@ def parse_du_output(text: str, fs_root: str, src_root: str) -> tuple[list[dict],
         if "/" in rel:
             continue  # solo primo livello
         folders.append({"path": f"{logical_root}/{rel}", "name": rel, "bytes": size})
+    if errori:
+        per_nome = {f["name"]: f for f in folders}
+        for riga in errori:
+            nome = _cartella_dell_errore(riga, root, list(per_nome))
+            if nome and "illeggibile" not in per_nome[nome]:
+                per_nome[nome]["illeggibile"] = riga[:300]
     return folders, total
+
+
+def confronta_con_precedente(folders: list[dict], precedente: dict | None) -> list[dict]:
+    """Segna le cartelle molto più piccole dell'ultimo catalogo (illeggibili da poco?)."""
+    prima = {f.get("path"): int(f.get("bytes") or 0) for f in ((precedente or {}).get("folders") or [])}
+    out = []
+    for f in folders:
+        f = dict(f)
+        vecchio = prima.get(f.get("path"))
+        if vecchio and vecchio >= _MINIMO_RIDOTTA and int(f.get("bytes") or 0) < vecchio * _SOGLIA_RIDOTTA:
+            f["ridotta_da"] = vecchio
+        out.append(f)
+    return out
 
 
 async def refresh_job_du_catalog(job_id: int) -> None:
@@ -126,6 +177,8 @@ async def refresh_job_du_catalog(job_id: int) -> None:
             folders, total = parse_du_output(
                 out_b.decode(errors="replace"), fs_root, src_path
             )
+            precedente = (state.get("catalog") or {}).get(sanitize_path(src_path))
+            folders = confronta_con_precedente(folders, precedente)
             state = set_du_catalog(
                 state, sanitize_path(src_path), folders, total, None,
                 datetime.utcnow().isoformat(timespec="seconds"),
@@ -145,11 +198,21 @@ async def refresh_job_du_catalog(job_id: int) -> None:
                 job.current_status = "idle"
 
         await scrivi(db, _scrivi_catalogo, cosa=f"NasSyncJob {job_id}: catalogo")
+        sospette = cartelle_da_controllare(state)
+        messaggio = "Catalogo du aggiornato"
+        if sospette:
+            nomi = ", ".join(str(f["path"]) for f in sospette[:5])
+            messaggio = (
+                f"ATTENZIONE: {len(sospette)} cartelle illeggibili per l'utente dell'origine "
+                f"o molto più piccole dell'ultimo catalogo: {nomi}"
+            )
+            logger.warning("NasSyncJob %s: %s", job_id, messaggio)
         _catalog_progress[job_id] = {
             "status": "success",
             "phase": "done",
             "phase_label": "Catalogo du completato",
-            "message": "Catalogo du aggiornato",
+            "message": messaggio,
+            "cartelle_da_controllare": sospette,
             **folder_progress_fields(state, activity="catalog"),
         }
     except Exception as exc:  # noqa: BLE001 — task fire-and-forget, errore in progress

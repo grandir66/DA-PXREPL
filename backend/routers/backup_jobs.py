@@ -21,6 +21,7 @@ from services import posizione_backup, ssh_service
 from services.pbs_raccolta import nomi_vm
 from services.schedule_translator import to_cron as _sched_to_cron, from_cron as _sched_from_cron
 from services.scheduler import scheduler_service
+from services.schedule_helpers import schedule_config_coerente
 
 
 def _resolve_schedule_pair(schedule: Optional[str], schedule_config: Optional[Dict[str, Any]]):
@@ -187,7 +188,7 @@ def job_to_response(job: BackupJob, db: Session, nodes_by_id: dict = None, nomi:
         keep_weekly=job.keep_weekly,
         keep_monthly=job.keep_monthly,
         schedule=job.schedule,
-        schedule_config=job.schedule_config,
+        schedule_config=schedule_config_coerente(job.schedule, job.schedule_config),
         is_active=job.is_active,
         current_status=job.current_status,
         last_backup_time=job.last_backup_time,

@@ -26,8 +26,13 @@ class LinuxSshBrowser:
         username: str,
         password: str,
         ssh_key_path: Optional[str] = None,
+        base_path: Optional[str] = None,
     ):
         self.host = host
+        # Come il motore (build_source_fs_path): i percorsi dei job sono relativi a base_path.
+        # Senza, l'albero partiva dalla radice del NAS e le cartelle scelte non comparivano
+        # (DTS, 28/12/2026: base_path /volume2, cartella /FQ).
+        self.base_path = (base_path or "").strip().rstrip("/")
         self.port = port or 22
         self.username = username
         self.password = password
@@ -85,6 +90,13 @@ class LinuxSshBrowser:
             logger.warning("Linux SSH test failed: %s", exc)
             return ConnectionTestResult(success=False, message=str(exc))
 
+    def fs_path(self, path: str) -> str:
+        """Percorso sul filesystem dell'origine per un percorso del job."""
+        clean = sanitize_path(path)
+        if not self.base_path:
+            return clean
+        return (self.base_path + clean).rstrip("/") or "/"
+
     async def list_children(
         self,
         path: str,
@@ -92,7 +104,7 @@ class LinuxSshBrowser:
     ) -> list[BrowseEntryOut]:
         presets = exclude_presets or DEFAULT_EXCLUDE_PRESETS
         path = sanitize_path(path)
-        quoted = shlex.quote(path)
+        quoted = shlex.quote(self.fs_path(path))
         cmd = (
             f"find {quoted} -mindepth 1 -maxdepth 1 -printf '%y\\t%f\\t%s\\n' 2>/dev/null "
             f"|| ls -1 {quoted} 2>/dev/null"

@@ -18,7 +18,7 @@ from database import JobLog, Node, ReplicaPBSJob, User, get_db
 from routers.auth import get_current_user, log_audit, require_operator
 from services.argomenti_sicuri import id_storage
 from services.replica_pbs import esecuzione as rp
-from services.schedule_helpers import resolve_schedule_pair
+from services.schedule_helpers import resolve_schedule_pair, schedule_config_coerente
 from services.scheduler import scheduler_service
 
 logger = logging.getLogger(__name__)
@@ -137,7 +137,7 @@ def _vista(j: ReplicaPBSJob, nomi: Dict[int, str]) -> Dict[str, Any]:
         "dest_vm_id": j.dest_vm_id, "dest_vm_name": j.dest_vm_name, "dest_storage": j.dest_storage,
         "dischi_storage": j.dischi_storage or {}, "reti": j.reti or {},
         "rete_staccata": j.rete_staccata, "togli_cicustom": j.togli_cicustom, "togli_hookscript": j.togli_hookscript,
-        "backup_mode": j.backup_mode, "schedule": j.schedule, "schedule_config": j.schedule_config,
+        "backup_mode": j.backup_mode, "schedule": j.schedule, "schedule_config": schedule_config_coerente(j.schedule, j.schedule_config),
         "notify_mode": j.notify_mode, "is_active": j.is_active, "tieni": j.tieni or rp.TIENI,
         "current_status": j.current_status, "fase": j.fase,
         "primo_giro_fatto": j.primo_giro_fatto, "replica_coerente": j.replica_coerente,

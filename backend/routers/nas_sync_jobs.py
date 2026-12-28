@@ -32,6 +32,7 @@ from services.nas_sync.preflight import run_preflight
 from services.nas_sync.schemas import NasSyncJobCreate, NasSyncJobOut, NasSyncJobUpdate
 from services.nas_sync.state import catalog_summary
 from services.scheduler import scheduler_service
+from services.schedule_helpers import schedule_config_coerente
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -91,7 +92,7 @@ def _job_out(db: Session, job: NasSyncJob, last_run_error: Optional[str] = None)
         bandwidth_limit_kb=job.bandwidth_limit_kb,
         snapshot_policy_hint=job.snapshot_policy_hint,
         schedule=job.schedule,
-        schedule_config=job.schedule_config,
+        schedule_config=schedule_config_coerente(job.schedule, job.schedule_config),
         is_active=bool(job.is_active),
         current_status=stato,
         last_run_at=job.last_run_at,

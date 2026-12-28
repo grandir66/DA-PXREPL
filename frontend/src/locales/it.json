@@ -1709,6 +1709,7 @@
     "registrati": "Endpoint registrati ({n})",
     "nessunEndpoint": "Nessun endpoint. Clicca {bottone} per registrarne uno.",
     "prossima": "Prossima: {quando}",
+    "catDaControllare": "⚠ {n} cartelle illeggibili per l'utente dell'origine o molto più piccole dell'ultimo catalogo: {elenco}",
     "catRiepilogo": "du {n} cartelle · {q}",
     "confPausa": "Mettere in pausa il job «{nome}»?",
     "confCatalogo": "Aggiornare il catalogo du di «{nome}»?\n\nScansione via SSH sull'origine (primo livello) per le dimensioni delle cartelle e la stima dei tempi. Non avvia la copia.",

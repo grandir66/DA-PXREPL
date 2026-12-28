@@ -29,6 +29,7 @@ from services.file_replication_schemas import (
     FileReplicationJobUpdate,
 )
 from services.scheduler import scheduler_service
+from services.schedule_helpers import schedule_config_coerente
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -79,7 +80,7 @@ def _job_out(job: FileReplicationJob, last_run_error: Optional[str] = None) -> F
         immutability_strategy=job.immutability_strategy,
         snapshot_policy_hint=hint,
         schedule=job.schedule,
-        schedule_config=job.schedule_config,
+        schedule_config=schedule_config_coerente(job.schedule, job.schedule_config),
         is_active=job.is_active,
         # «running» nel database senza una corsa viva: l'esito non si è potuto scrivere.
         current_status=(

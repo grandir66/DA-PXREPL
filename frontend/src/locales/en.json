@@ -1709,6 +1709,7 @@
     "registrati": "Registered endpoints ({n})",
     "nessunEndpoint": "No endpoints. Click {bottone} to register one.",
     "prossima": "Next: {quando}",
+    "catDaControllare": "⚠ {n} folders unreadable by the source user or much smaller than the last catalog: {elenco}",
     "catRiepilogo": "du {n} folders · {q}",
     "confPausa": "Pause job “{nome}”?",
     "confCatalogo": "Refresh the du catalogue of “{nome}”?\n\nScans the source over SSH (first level) for folder sizes and time estimates. Does not start the copy.",

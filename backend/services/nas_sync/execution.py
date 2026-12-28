@@ -38,6 +38,7 @@ from services.nas_sync.resoconto import (
 )
 from services.nas_sync.state import (
     assign_run_state,
+    cartelle_da_controllare,
     catalog_summary,
     clear_pause,
     folder_progress_fields,
@@ -460,12 +461,17 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         final_view = build_view(progress_state)
         tot = totali(passi_resoconto)
         # Cartelle intere non lette: la corsa non è «riuscita» (DTS, 11/12/2026).
-        esito = "warning" if tot["non_lette"] else "success"
+        # Così anche se il catalogo du le ha trovate illeggibili (DTS, 28/12/2026).
+        sospette = cartelle_da_controllare(run_state)
+        illeggibili = [f for f in sospette if f.get("illeggibile")]
+        esito = "warning" if tot["non_lette"] or illeggibili else "success"
         run_state = reset_run_progress(run_state)
         run_state, attesa_finita = attesa_s3.esci(run_state)
         summary = frase_breve(passi_resoconto, int(progress_state.get("files_copied") or 0))
         if warnings and not tot["saltati"]:
             summary += " — con avvisi"
+        if illeggibili and not tot["non_lette"]:
+            summary = f"ATTENZIONE: {len(illeggibili)} cartelle illeggibili nel catalogo du — {summary}"
         testo = componi(
             nome_job=job.name,
             origine=source.name or source.host,
@@ -513,6 +519,13 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             elenco_non_lette = [f"NON LETTA: {c['percorso']} — {c['motivo']}" for c in chiuse[:30]]
             if len(chiuse) > 30:
                 elenco_non_lette.append(f"… e altre {len(chiuse) - 30}, nel registro della corsa")
+        if sospette:
+            avviso_cat = (
+                f"ATTENZIONE: {len(sospette)} cartelle illeggibili per l'utente dell'origine o molto più "
+                "piccole dell'ultimo catalogo: " + ", ".join(str(f["path"]) for f in sospette[:10])
+            )
+            warnings.append(avviso_cat)
+            final_view = {**final_view, "hint": final_view.get("hint") or avviso_cat}
         _progress[job_id] = {**final_view, "status": "success", "warnings": warnings}
         rientro = bool(attesa_finita and attesa_finita.get("avvisato"))
         if rientro:

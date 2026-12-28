@@ -61,8 +61,12 @@ const form = reactive({
   notify_subject: '',
 })
 
+// In modifica l'origine del job si vede sempre, anche se il suo ruolo è un altro
+// (job spostati a mano su un'altra origine: DTS, 28/12/2026).
 const sourceEndpoints = computed(() =>
-  endpoints.value.filter((e) => e.role === 'source' || e.role === 'both'),
+  endpoints.value.filter(
+    (e) => e.role === 'source' || e.role === 'both' || (isEdit.value && e.id === form.source_endpoint_id),
+  ),
 )
 const destEndpoints = computed(() =>
   endpoints.value.filter((e) => {

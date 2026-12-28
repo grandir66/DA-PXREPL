@@ -222,6 +222,7 @@ import { computed, ref } from 'vue'
 import type { UnifiedJob, JobKind } from '../../stores/replication'
 import { useI18n } from 'vue-i18n'
 import { aData, dataOra, data as soloData } from '../../utils/formato'
+import { cronToHuman } from '../../utils/cronHuman'
 import type { AvvioReplica, PosizioneVm, RiepilogoCopie } from '../../services/syncJobs'
 import Icon from '../ui/Icon.vue'
 import RowMenu, { type RowMenuItem } from '../ui/RowMenu.vue'
@@ -481,7 +482,8 @@ function humanSchedule(j: UnifiedJob) {
     humanCache.set(key, out)
     return out
   }
-  if (j.schedule) return j.schedule
+  // Senza config l'etichetta viene dal cron, che è quello che lo scheduler esegue.
+  if (j.schedule) return cronToHuman(j.schedule)
   return t('elencoJob.pian.manuale')
 }
 
