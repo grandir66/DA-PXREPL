@@ -5,6 +5,10 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.69.0] - 2026-12-28
+
+Copie dei NAS: un utente dedicato con diritti minimi, senza SSH.
+
 ### Aggiunto
 
 - **Utente dedicato con diritti minimi** (Synology e QNAP): sull'endpoint la scelta «Utente senza SSH: legge
