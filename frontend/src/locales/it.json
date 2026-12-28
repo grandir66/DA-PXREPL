@@ -2026,6 +2026,10 @@
     "aggiornato": "Aggiornato: {quando}",
     "aggiornaOra": "Aggiorna ora",
     "giroFallito": "L'ultima lettura non è riuscita: {motivo}",
+    "giroIncompleto": "Lettura incompleta: {motivo}. Gli spazi sono aggiornati; i task sono quelli letti fino a {quando}.",
+    "giroIncompletoMai": "Lettura incompleta: {motivo}. Gli spazi sono aggiornati; i task non sono ancora mai stati letti.",
+    "taskNonLetti": "Task non letti",
+    "kpiTaskNonLetti": "task non letti su un PBS",
     "nessunDato": "Ancora nessun dato",
     "nessunDatoNota": "Il primo giro arriva entro 15 minuti, oppure usa «Aggiorna ora».",
     "usatoPerc": "{perc}% usato",
@@ -2459,6 +2463,7 @@
       "spenta": "La lettura dai PBS è spenta: non so se i PC salvano. Si accende in Backup PBS, scheda Stato e ripristino.",
       "mai_letto": "Il PBS non è ancora stato letto: non so se i PC salvano.",
       "vecchia": "Non riesco a leggere il PBS da più di un'ora: non so se i PC salvano.",
+      "task_non_letti": "Il PBS risponde ma non ha dato l'elenco dei task: non so se i PC salvano.",
       "ultima": "Ultima lettura riuscita: {quando}."
     },
     "revocato": "Revocato",

@@ -2,6 +2,13 @@
 
 
 
+## 2026-12-28 — Lettura dai PBS: «nessun task» diverso da «task non letti»
+
+- [x] Giro incompleto col motivo, spazi salvati lo stesso; l'ultima lettura dei task sta in `system_config` (`pbs_task_letti_<id nodo>`), nessun cambio di schema. Prove: `backend/tests/test_pbs_task_non_letti_2026_12_28.py`, viste fallire prima
+- [x] «Stato e ripristino», panoramica e Backup dei PC lo dicono a parole (italiano e inglese)
+- [ ] Non provato su un PBS vero né guardato a schermo
+- [ ] La Dashboard (ultimo backup per VM) e l'elenco delle VM protette non dicono ancora che i task non sono stati letti: mostrano l'ultimo esito in cache
+
 ## 2026-12-28 — `update.sh` si legge mentre si riscrive: smentito
 
 - [-] Ipotesi: `git reset --hard` riscrive `update.sh` mentre bash lo legge, che riprende a metà del file nuovo e fallisce. **Non succede** (verificato il 28/12): git crea un file nuovo, bash continua a leggere quello vecchio fino in fondo. Prova in piccolo su macOS e sul CT 332: esito 0, ultima riga del vecchio script. Domarc, 3.63.0 → 3.65.0 delle 02:14: passi finali eseguiti (dipendenze, frontend, unit riscritta alle 02:14:29, un solo avvio, schema con le colonne nuove).

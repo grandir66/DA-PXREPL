@@ -47,6 +47,11 @@
 
         <div v-if="stato.enabled" class="pp-24h">
           <span class="pp-etichetta">{{ t('pbsStato.panUltime24') }}</span>
+          <p v-if="n.tasks_error" class="pp-muted">
+            ▲ {{ n.tasks_read_at
+              ? t('pbsStato.giroIncompleto', { motivo: traduciBackend(n.tasks_error), quando: dataOra(n.tasks_read_at) })
+              : t('pbsStato.giroIncompletoMai', { motivo: traduciBackend(n.tasks_error) }) }}
+          </p>
           <div class="pp-gruppi">
             <div v-for="g in GRUPPI" :key="g" class="pp-gruppo">
               <span class="pp-gruppo-nome">{{ t(`pbsStato.tipo.${g}`) }}</span>
@@ -90,6 +95,7 @@ import LoadingState from '../ui/LoadingState.vue'
 import StatusPill, { type StatusTone } from '../ui/StatusPill.vue'
 import { type EsitoTask, type PBSJobHostRisposta, type PBSStato } from '../../services/pbsStato'
 import { dataOra, numero } from '../../utils/formato'
+import { traduciBackend } from '../../i18n/backend'
 
 // Riccardo, 09/12: la pagina d'ingresso riporta i dati generali di tutti i PBS registrati
 // (spazio, stato dei job) e i comandi, non solo i pulsanti.
@@ -138,7 +144,14 @@ function pillConteggi(c: Conteggi): { label: string; tone: StatusTone; icon: str
   if (c.warning) return { label: t('pbsStato.panAvvisiSu', { n: c.warning, tot }), tone: 'warning', icon: 'alert-triangle', dot: false }
   return { label: t('pbsStato.panRiusciti', { n: c.success }), tone: 'success', icon: 'check', dot: false }
 }
-const pillGruppo = (nodo: number, g: typeof GRUPPI[number]) => pillConteggi(conteggi(nodo, g))
+function pillGruppo(nodo: number, g: typeof GRUPPI[number]): { label: string; tone: StatusTone; icon: string; dot: boolean } {
+  const c = conteggi(nodo, g)
+  const nonLetti = !!stato.value?.nodes.find(n => n.id === nodo)?.tasks_error
+  if (nonLetti && !(c.success + c.warning + c.failed + c.running)) {
+    return { label: t('pbsStato.taskNonLetti'), tone: 'warning', icon: 'alert-triangle', dot: false }
+  }
+  return pillConteggi(c)
+}
 
 function byte(v: number | null | undefined): string {
   if (v == null) return '—'

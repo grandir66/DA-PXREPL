@@ -167,6 +167,36 @@ def imposta(db, acceso: bool) -> None:
     db.commit()
 
 
+MOTIVO_TASK_NON_LETTI = "il PBS non ha dato l'elenco dei task"
+
+
+def lettura_task(db, node_id: int) -> Dict[str, Any]:
+    """{'ok': ora dell'ultimo elenco dei task letto, 'errore': perché l'ultimo giro non l'ha avuto}.
+
+    Vuoto se non è mai stato segnato (installazioni aggiornate, prima del loro primo giro). Sta nel
+    database e non in `_ultimo_giro`, perché dopo un riavvio la risposta deve restare la stessa.
+    """
+    from database import SystemConfig  # noqa: PLC0415
+    riga = db.query(SystemConfig).filter(SystemConfig.key == f"pbs_task_letti_{node_id}").first()
+    try:
+        return json.loads(riga.value) if riga and riga.value else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def _segna_lettura_task(db, node_id: int, letti: bool, adesso: datetime) -> None:
+    from database import SystemConfig  # noqa: PLC0415
+    prima = lettura_task(db, node_id)
+    chiave = f"pbs_task_letti_{node_id}"
+    riga = db.query(SystemConfig).filter(SystemConfig.key == chiave).first()
+    if riga is None:
+        riga = SystemConfig(key=chiave, category="pbs", value_type="json",
+                            description="Ultima lettura dell'elenco dei task di un nodo PBS")
+        db.add(riga)
+    riga.value = json.dumps({"ok": adesso.isoformat() if letti else prima.get("ok"),
+                             "errore": None if letti else MOTIVO_TASK_NON_LETTI})
+
+
 def salva_stato(db, node, dati: Dict[str, Any], conteggi: Dict[str, Any], adesso: datetime) -> int:
     """Scrive datastore, storico e job pianificati. Torna il numero di datastore."""
     from database import PBSDatastoreStato, PBSDatastoreStorico, PBSJobPianificato  # noqa: PLC0415
@@ -402,7 +432,10 @@ async def manda_avvisi(db, node, finiti: List[Any], adesso: datetime,
 
 
 async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str, Any]:
-    """Un giro su un nodo PBS. Solleva se il PBS non risponde o risponde male."""
+    """Un giro su un nodo PBS. Solleva se il PBS non risponde o risponde male.
+
+    Se manca solo l'elenco dei task il giro salva gli spazi e torna `incompleto` col motivo.
+    """
     from database import PBSTask  # noqa: PLC0415
     from sqlalchemy import func  # noqa: PLC0415
 
@@ -412,7 +445,9 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
     # i suoi primi backup devono arrivare al collettore.
     from database import PBSDatastoreStato  # noqa: PLC0415
     mai_letto = db.query(PBSDatastoreStato).filter_by(node_id=node.id).count() == 0
-    primo_giro = ultimo is None and mai_letto
+    # Se finora i task non si sono mai potuti leggere, il primo elenco che arriva è l'archivio.
+    segno = lettura_task(db, node.id)
+    primo_giro = ultimo is None and (mai_letto or bool(segno and not segno.get("ok")))
     da = (adesso - timedelta(days=PRIMO_GIRO_GIORNI)) if ultimo is None else (ultimo - timedelta(seconds=RILETTURA_S))
     da_epoch = int((da - datetime(1970, 1, 1)).total_seconds())
 
@@ -445,7 +480,11 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
     # (le DELETE partono subito) e un `await` prima del commit teneva fermo il database per
     # tutti. A DTS il 26/12/2026 una copia di file è fallita così («database is locked»).
     # `salva_task` mette solo oggetti in sessione (autoflush spento): non apre scritture.
-    tasks = dati.get("tasks") if isinstance(dati.get("tasks"), list) else []
+    # `null` = il PBS non ha risposto per i task: non è una lista vuota.
+    task_letti = isinstance(dati.get("tasks"), list)
+    tasks = dati["tasks"] if task_letti else []
+    if not task_letti:
+        logger.warning(f"PBS {node.name}: giro incompleto, {MOTIVO_TASK_NON_LETTI}")
     with db.no_autoflush:
         nuovi, finiti = salva_task(db, node, tasks, primo_giro)
 
@@ -461,6 +500,7 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
         except Exception as e:  # noqa: BLE001 - il log è un di più
             logger.warning(f"PBS {node.name}: log del task non letto: {e}")
     n_ds = salva_stato(db, node, dati, conteggi, adesso)
+    _segna_lettura_task(db, node.id, task_letti, adesso)
     db.flush()  # gli esiti portano l'id del task
     nomi = nomi_vm(db) if finiti else {}
     mandati = manda_esiti(node, finiti, nomi)
@@ -479,7 +519,8 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
     db.query(PBSDatastoreStorico).filter(PBSDatastoreStorico.node_id == node.id,
                                          PBSDatastoreStorico.giorno < limite).delete()
     db.commit()
-    return {"datastore": n_ds, "task_letti": len(tasks), "task_nuovi": nuovi,
+    return {"datastore": n_ds, "incompleto": None if task_letti else MOTIVO_TASK_NON_LETTI,
+            "task_letti": len(tasks) if task_letti else None, "task_nuovi": nuovi,
             "task_finiti": len(finiti), "esiti_mandati": mandati, "avvisi": avvisi, "primo_giro": primo_giro}
 
 

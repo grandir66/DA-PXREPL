@@ -2026,6 +2026,10 @@
     "aggiornato": "Updated: {quando}",
     "aggiornaOra": "Refresh now",
     "giroFallito": "The last read failed: {motivo}",
+    "giroIncompleto": "Incomplete read: {motivo}. Space figures are up to date; tasks are those read up to {quando}.",
+    "giroIncompletoMai": "Incomplete read: {motivo}. Space figures are up to date; tasks have never been read yet.",
+    "taskNonLetti": "Tasks not read",
+    "kpiTaskNonLetti": "tasks not read on one PBS",
     "nessunDato": "No data yet",
     "nessunDatoNota": "The first round arrives within 15 minutes, or use “Refresh now”.",
     "usatoPerc": "{perc}% used",
@@ -2459,6 +2463,7 @@
       "spenta": "Reading from PBS is off: unknown whether PCs are backing up. Turn it on in PBS Backup, Status and restore tab.",
       "mai_letto": "PBS has not been read yet: unknown whether PCs are backing up.",
       "vecchia": "PBS has been unreadable for over an hour: unknown whether PCs are backing up.",
+      "task_non_letti": "PBS answers but did not return the task list: unknown whether PCs are backing up.",
       "ultima": "Last successful reading: {quando}."
     },
     "revocato": "Revoked",
