@@ -168,6 +168,7 @@ async def create_recovery_job(
     
     # Crea il job: allinea schedule (cron) e schedule_config (JSON struct)
     payload = job_data.model_dump()
+    argomenti_sicuri.campi_job_recovery(payload)
     cron, cfg = _resolve_schedule_pair(payload.get("schedule"), payload.get("schedule_config"))
     payload["schedule"] = cron
     payload["schedule_config"] = cfg
@@ -939,6 +940,7 @@ async def update_recovery_job(
     assert_recovery_job_access(user, job, db)
     
     update_data = job_data.model_dump(exclude_unset=True)
+    argomenti_sicuri.campi_job_recovery(update_data)
     if "schedule" in update_data or "schedule_config" in update_data:
         new_cron, new_cfg = _resolve_schedule_pair(
             update_data.get("schedule", job.schedule),

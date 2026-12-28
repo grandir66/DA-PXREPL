@@ -68,6 +68,14 @@ def nome_datastore(valore) -> str:
     return _controlla(valore, _DATASTORE, "Nome del datastore non valido")
 
 
+def campi_job_recovery(campi: dict) -> None:
+    """Storage e datastore PBS di un job di recovery. 400 se uno non va; vuoto = automatico."""
+    if campi.get("pbs_storage_id"):
+        id_storage(campi["pbs_storage_id"])
+    if campi.get("pbs_datastore"):
+        nome_datastore(campi["pbs_datastore"])
+
+
 def volume_backup(valore) -> str:
     v = _controlla(valore, _VOLUME, "Identificativo del backup non valido")
     if ".." in v:

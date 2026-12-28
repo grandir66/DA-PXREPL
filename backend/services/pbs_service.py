@@ -569,13 +569,14 @@ class PBSService:
         if pve_node and pbs_storage:
             from services.ssh_service import ssh_service
 
+            percorso = shlex.quote(f"/nodes/{pve_node.name}/storage/{pbs_storage}/content")
             cmd = (
-                f"pvesh get /nodes/{pve_node.name}/storage/{pbs_storage}/content "
+                f"pvesh get {percorso} "
                 f"--content backup --output-format json 2>/dev/null"
             )
             if vm_id is not None:
                 cmd = (
-                    f"pvesh get /nodes/{pve_node.name}/storage/{pbs_storage}/content "
+                    f"pvesh get {percorso} "
                     f"--content backup --vmid {int(vm_id)} --output-format json 2>/dev/null"
                 )
             result = await ssh_service.execute(

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from database import Node, NodeType, User
 from routers.deps import assert_node_access
+from services import argomenti_sicuri
 from services.ssh_service import ssh_service
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,11 @@ async def resolve_pbs_inventory_context(
     pbs_storage: Optional[str] = None,
 ):
     """Risolve nodo PBS, datastore, nodo PVE e storage per inventario."""
+    if pbs_storage:
+        argomenti_sicuri.id_storage(pbs_storage)
+    if datastore:
+        argomenti_sicuri.nome_datastore(datastore)
+
     node = db.query(Node).filter(
         Node.id == node_id,
         Node.node_type == NodeType.PBS.value
