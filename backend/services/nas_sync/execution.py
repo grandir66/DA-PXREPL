@@ -17,6 +17,7 @@ from services.file_replication.exclude_presets import (
 from services.file_replication.path_utils import sanitize_path
 from services.nas_sync import attesa_s3
 from services.nas_sync.capabilities import ENGINE_DIRECT, resolve_engine
+from services.nas_sync.cartelle_sospette import frase as frase_sospette
 from services.nas_sync.du_catalog import is_catalog_refresh_running
 from services.nas_sync.engine_direct_rsync import (
     EngineCancelled,
@@ -520,10 +521,7 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             if len(chiuse) > 30:
                 elenco_non_lette.append(f"… e altre {len(chiuse) - 30}, nel registro della corsa")
         if sospette:
-            avviso_cat = (
-                f"ATTENZIONE: {len(sospette)} cartelle illeggibili per l'utente dell'origine o molto più "
-                "piccole dell'ultimo catalogo: " + ", ".join(str(f["path"]) for f in sospette[:10])
-            )
+            avviso_cat = frase_sospette(sospette, source.username)
             warnings.append(avviso_cat)
             final_view = {**final_view, "hint": final_view.get("hint") or avviso_cat}
         _progress[job_id] = {**final_view, "status": "success", "warnings": warnings}

@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import NasSyncEndpointForm from '../components/nas-sync/NasSyncEndpointForm.vue'
 import NasSyncJobModal from '../components/nas-sync/NasSyncJobModal.vue'
+import CartelleDaControllare from '../components/nas-sync/CartelleDaControllare.vue'
 import MappaOrigineModal from '../components/nas-sync/MappaOrigineModal.vue'
 import NasSyncLogModal from '../components/nas-sync/NasSyncLogModal.vue'
 import NasSyncRestoreModal from '../components/nas-sync/NasSyncRestoreModal.vue'
@@ -155,7 +156,10 @@ function nasStatusTone(job: NasSyncJob): string {
 /** S3 non raggiungibile: il job riprova da solo (backend nas_sync/attesa_s3.py). */
 function nasStatusLabel(job: NasSyncJob): string {
   const s = nasDisplayStatus(job)
-  return s === 'waiting_s3' ? t('fileDati.attesaS3') : s
+  if (s === 'waiting_s3') return t('fileDati.attesaS3')
+  // «In attesa» da solo sembra un blocco: il job è fermo e riparte al suo orario.
+  if (s === 'idle') return t(job.is_active && job.schedule ? 'fileDati.attesaOrario' : 'fileDati.fermo')
+  return s
 }
 function nasStatusSummary(job: NasSyncJob): string {
   const p = nasProgress.value[job.id]
@@ -173,10 +177,6 @@ function nasStatusSummary(job: NasSyncJob): string {
     if (!parts.length && p.phase_label) return p.phase_label
     if (!parts.length && p.message) return p.message
     return parts.join(' · ')
-  }
-  const sospette = job.catalog_da_controllare || []
-  if (sospette.length) {
-    return t('fileDati.catDaControllare', { n: sospette.length, elenco: sospette.map((f) => f.path).join(', ') })
   }
   if (job.catalog_has_du && job.catalog_bytes_est) {
     return t('fileDati.catRiepilogo', { n: job.catalog_folder_count || '?', q: formatBytes(job.catalog_bytes_est) })
@@ -515,7 +515,8 @@ const vClickOutside = {
           <tbody>
             <!-- Righe NAS→NAS -->
             <template v-if="showNas">
-              <tr v-for="job in nasJobs" :key="'nas-' + job.id">
+              <template v-for="job in nasJobs" :key="'nas-' + job.id">
+              <tr>
                 <td><span class="type-badge type-nas">{{ job.resolved_engine === 'rclone_s3' ? 'NAS→S3' : 'NAS→NAS' }}</span></td>
                 <td>{{ job.name }}</td>
                 <td class="fr-job-structure">
@@ -551,7 +552,7 @@ const vClickOutside = {
                   <StatusPill :label="etichettaStato(nasStatusLabel(job))" :tone="toneDa(nasStatusTone(job))" />
                   <span
                     v-if="nasStatusSummary(job)" class="fr-status-line"
-                    :class="{ 'text-warning': !nasIsBusy(job) && ((!job.catalog_has_du && sourceHasSsh(job)) || !!job.catalog_da_controllare?.length) }"
+                    :class="{ 'text-warning': !nasIsBusy(job) && !job.catalog_has_du && sourceHasSsh(job) }"
                     :title="nasStatusSummary(job)"
                   >{{ nasStatusSummary(job) }}</span>
                   <span v-if="nasIsBusy(job)" class="fr-status-hint">{{ t('fileDati.dettLog') }}</span>
@@ -575,6 +576,15 @@ const vClickOutside = {
                   </div>
                 </td>
               </tr>
+              <tr v-if="job.catalog_da_controllare?.length && !nasIsBusy(job)">
+                <td colspan="7">
+                  <CartelleDaControllare
+                    :job="job" :prima-della-copia="catalogFresherThanLastRun(job)" :peso="formatBytes"
+                    @ricontrolla="nasRefreshCatalog(job)" @apri="openNasEdit(job)"
+                  />
+                </td>
+              </tr>
+              </template>
             </template>
             <!-- Righe QNAP WORM -->
             <template v-if="showWorm">

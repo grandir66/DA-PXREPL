@@ -40,7 +40,20 @@ export interface NasSyncJob {
   catalog_updated_at?: string | null
   catalog_folder_count?: number | null
   catalog_has_du?: boolean | null
-  catalog_da_controllare?: { path: string; bytes?: number | null; illeggibile?: string | null; ridotta_da?: number | null }[]
+  catalog_da_controllare?: CartellaSospetta[]
+}
+
+/** Una cartella segnalata dal catalogo (backend services/nas_sync/cartelle_sospette.py). */
+export interface CartellaSospetta {
+  path: string
+  bytes?: number | null
+  caso: 'chiusa' | 'parziale' | 'errore' | 'ridotta'
+  motivo?: string | null
+  /** Le sottocartelle chiuse, le prime 20. */
+  chiuse: string[]
+  /** null: catalogo vecchio, si sa solo che ce n'è almeno una. */
+  chiuse_totale?: number | null
+  ridotta_da?: number | null
 }
 
 export interface PreflightCheck {

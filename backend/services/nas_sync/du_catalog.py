@@ -8,7 +8,10 @@ import os
 from datetime import datetime
 
 from database import FileEndpoint, SessionLocal
+from services.file_replication.exclude_presets import build_exclude_lines
 from services.file_replication.path_utils import sanitize_path
+from services.nas_sync.capabilities import ENGINE_RCLONE, ENGINE_RCLONE_S3
+from services.nas_sync.cartelle_sospette import MASSIMO_CHIUSE, da_ignorare, e_un_diritto, frase, leggi_errore
 from services.nas_sync.engine_direct_rsync import build_source_fs_path, build_ssh_argv
 from services.nas_sync.models import NasSyncJob
 from services.nas_sync.sudo_origine import con_sudo
@@ -68,7 +71,10 @@ def _cartella_dell_errore(riga: str, root: str, nomi: list[str]) -> str | None:
     return None
 
 
-def parse_du_output(text: str, fs_root: str, src_root: str) -> tuple[list[dict], int]:
+def parse_du_output(
+    text: str, fs_root: str, src_root: str, escludi: list[str] | None = None,
+) -> tuple[list[dict], int]:
+    """`escludi`: i nomi che la copia salta comunque; chiusi o no, non si segnalano."""
     root = fs_root.rstrip("/")
     logical_root = sanitize_path(src_root).rstrip("/")
     folders: list[dict] = []
@@ -99,8 +105,23 @@ def parse_du_output(text: str, fs_root: str, src_root: str) -> tuple[list[dict],
         per_nome = {f["name"]: f for f in folders}
         for riga in errori:
             nome = _cartella_dell_errore(riga, root, list(per_nome))
-            if nome and "illeggibile" not in per_nome[nome]:
-                per_nome[nome]["illeggibile"] = riga[:300]
+            if not nome:
+                continue
+            f = per_nome[nome]
+            percorso, motivo = leggi_errore(riga, f["path"])
+            percorso = percorso or f["path"]
+            if da_ignorare(percorso, f["path"], motivo, escludi or []):
+                continue
+            if not e_un_diritto(motivo):
+                f.setdefault("illeggibile", riga[:300])
+                continue
+            chiuse = f.setdefault("chiuse", [])
+            if not chiuse:
+                f["illeggibile"] = riga[:300]  # un diritto che manca conta più di un altro errore
+            f["chiuse_totale"] = f.get("chiuse_totale", 0) + 1
+            # La cartella intera non deve restare fuori dal tetto.
+            if percorso == f["path"] or len(chiuse) < MASSIMO_CHIUSE:
+                chiuse.append(percorso)
     return folders, total
 
 
@@ -140,7 +161,11 @@ async def refresh_job_du_catalog(job_id: int) -> None:
         argv, env = build_ssh_argv(source)
         for src_path in job.source_paths or []:
             fs_root = build_source_fs_path(source, src_path)
-            script, dati = con_sudo(source, build_du_script(fs_root))
+            script, dati = build_du_script(fs_root), None
+            if job.resolved_engine not in (ENGINE_RCLONE, ENGINE_RCLONE_S3):
+                # Queste due leggono via SMB, dove sudo non arriva: col sudo il catalogo
+                # direbbe leggibili cartelle che la copia non apre.
+                script, dati = con_sudo(source, script)
             _catalog_progress[job_id] = {
                 "status": "catalog_refresh",
                 "phase": "starting",
@@ -178,7 +203,8 @@ async def refresh_job_du_catalog(job_id: int) -> None:
                             proc.kill()
                 raise
             folders, total = parse_du_output(
-                out_b.decode(errors="replace"), fs_root, src_path
+                out_b.decode(errors="replace"), fs_root, src_path,
+                build_exclude_lines(job.exclude_presets or [], job.exclude_patterns or []),
             )
             precedente = (state.get("catalog") or {}).get(sanitize_path(src_path))
             folders = confronta_con_precedente(folders, precedente)
@@ -204,11 +230,7 @@ async def refresh_job_du_catalog(job_id: int) -> None:
         sospette = cartelle_da_controllare(state)
         messaggio = "Catalogo du aggiornato"
         if sospette:
-            nomi = ", ".join(str(f["path"]) for f in sospette[:5])
-            messaggio = (
-                f"ATTENZIONE: {len(sospette)} cartelle illeggibili per l'utente dell'origine "
-                f"o molto più piccole dell'ultimo catalogo: {nomi}"
-            )
+            messaggio = frase(sospette, source.username, massimo=5)
             logger.warning("NasSyncJob %s: %s", job_id, messaggio)
         _catalog_progress[job_id] = {
             "status": "success",

@@ -99,7 +99,7 @@ class NasSyncJobOut(BaseModel):
     catalog_updated_at: Optional[str] = None
     catalog_folder_count: Optional[int] = None
     catalog_has_du: Optional[bool] = None
-    # Cartelle illeggibili per l'utente dell'origine o crollate rispetto al catalogo prima.
+    # Una voce per cartella, col caso (chiusa, parziale, errore, ridotta): cartelle_sospette.py.
     catalog_da_controllare: list[dict[str, Any]] = []
 
     class Config:
