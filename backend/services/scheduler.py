@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 from database import SessionLocal, SyncJob, JobLog, Node, NotificationConfig, SystemConfig, HostBackupJob, MigrationJob, FileReplicationJob, BackupJob, RecoveryJob
 from services.notification_service import avviso_partito, notification_service
 from services.notification_service import consegnato as _riepilogo_consegnato
-from services.host_backup_service import host_backup_service
 from services.host_info_service import host_info_service
 from services.cache_service import cache_service
 
@@ -1434,7 +1433,6 @@ class SchedulerService:
     async def _execute_host_backup_job(self, job_id: int):
         """Esegue un job di host backup schedulato"""
         db = SessionLocal()
-        log_entry = None
         
         try:
             job = db.query(HostBackupJob).filter(HostBackupJob.id == job_id).first()
@@ -1447,131 +1445,18 @@ class SchedulerService:
                 logger.error(f"Nodo non trovato per HostBackupJob {job_id}")
                 return
             
-            # Rileva tipo host
-            host_type = await host_backup_service.detect_host_type(
-                hostname=node.hostname,
-                port=node.ssh_port,
-                username=node.ssh_user,
-                key_path=node.ssh_key_path
-            )
-            
-            # Crea log entry
-            log_entry = JobLog(
-                job_type="host_backup",
-                job_id=job_id,
-                node_name=node.name,
-                dataset=f"config-{host_type}",
-                status="running",
-                message=f"Backup schedulato configurazione {host_type.upper()} su {node.name}"
-            )
-            db.add(log_entry)
-            
-            job.current_status = "running"
-            job.run_count += 1
-            db.commit()
-            
-            start_time = datetime.utcnow()
-            
-            # Esegui backup
-            result = await host_backup_service.create_host_backup(
-                hostname=node.hostname,
-                host_type=host_type,
-                port=node.ssh_port,
-                username=node.ssh_user,
-                key_path=node.ssh_key_path,
-                dest_path=job.dest_path,
-                compress=job.compress,
-                encrypt=job.encrypt,
-                encrypt_password=job.encrypt_password,
-                node_name=node.name
-            )
-            
-            end_time = datetime.utcnow()
-            duration = int((end_time - start_time).total_seconds())
-            
-            if result['success']:
-                # Applica retention
-                conservazione = await host_backup_service.apply_retention(
-                    hostname=node.hostname,
-                    port=node.ssh_port,
-                    username=node.ssh_user,
-                    key_path=node.ssh_key_path,
-                    backup_path=job.dest_path,
-                    keep_last=job.keep_last,
-                    node_name=node.name
-                )
-                
-                job.current_status = "completed"
-                job.last_status = "success"
-                job.last_backup_time = end_time
-                job.last_backup_file = result.get('backup_file')
-                job.last_backup_size = result.get('size', 0)
-                job.last_run = end_time
-                job.last_duration = duration
-                job.last_error = None
-                
-                log_entry.status = "success"
-                log_entry.message = (
-                    f"Backup {host_type.upper()} completato: {result['backup_name']} ({result['size_human']})"
-                    + host_backup_service.frase_conservazione(conservazione)
-                )
-                log_entry.completed_at = end_time
-                log_entry.duration = duration
-                
-                logger.info(f"HostBackupJob {job_id} completato: {result['backup_name']}")
-                from services.host_backup_service import notify_host_backup_result
-                await notify_host_backup_result(
-                    job, node, status="success", duration=duration,
-                    backup_name=result.get('backup_name'),
-                    size_human=result.get('size_human'), is_scheduled=True,
-                )
+            from services.host_backup_esecuzione import esegui_job
+            esito = await esegui_job(db, job, node, is_scheduled=True)
+            if esito["success"]:
+                logger.info(f"HostBackupJob {job_id} completato: {esito['backup_name']}")
             else:
-                job.current_status = "failed"
-                job.last_status = "failed"
-                job.last_run = end_time
-                job.last_duration = duration
-                job.last_error = result.get('error')
-                job.error_count += 1
-                
-                log_entry.status = "failed"
-                log_entry.error = result.get('error')
-                log_entry.message = f"Backup {host_type.upper()} fallito"
-                log_entry.completed_at = end_time
-                log_entry.duration = duration
-                
-                logger.error(f"HostBackupJob {job_id} fallito: {result.get('error')}")
-                from services.host_backup_service import notify_host_backup_result
-                await notify_host_backup_result(
-                    job, node, status="failed", duration=duration,
-                    error=result.get('error'), is_scheduled=True,
-                )
+                logger.error(f"HostBackupJob {job_id} fallito: {esito.get('error')}")
 
-            db.commit()
-            
-            # Invia notifica - il notification_service gestisce notify_mode internamente
-            try:
-                await notification_service.send_job_notification(
-                    job_name=job.name,
-                    status=job.last_status,
-                    source=node.name,
-                    destination=job.dest_path,
-                    duration=duration,
-                    error=job.last_error if job.last_status == 'failed' else None,
-                    details=f"File: {result.get('backup_name', 'N/A')}, Size: {result.get('size_human', 'N/A')}",
-                    job_id=job_id,
-                    is_scheduled=True,
-                    notify_mode=job.notify_mode or "daily",
-                    job_type="host_backup",
-                    source_node_name=node.name,
-                    dest_node_name=None  # Host backup non ha un nodo destinazione
-                )
-            except Exception as notify_err:
-                logger.warning(f"Errore invio notifica per HostBackupJob {job_id}: {notify_err}")
-            
         except Exception as e:
             logger.error(f"Errore esecuzione HostBackupJob {job_id}: {e}")
             # C-10/B12: senza questo il job resta 'running' per sempre dopo un crash.
             try:
+                db.rollback()
                 job = db.query(HostBackupJob).filter(HostBackupJob.id == job_id).first()
                 if job:
                     job.current_status = "failed"
@@ -1580,10 +1465,6 @@ class SchedulerService:
                     job.error_count = (job.error_count or 0) + 1
             except Exception:
                 pass
-            if log_entry:
-                log_entry.status = "failed"
-                log_entry.error = str(e)
-                log_entry.completed_at = datetime.utcnow()
             db.commit()
         finally:
             db.close()

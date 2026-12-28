@@ -261,5 +261,7 @@
   "Il nome del gruppo non può essere vuoto": "The group name cannot be empty",
   "C'è già un gruppo con questo nome": "A group with this name already exists",
   "Nessun campo da cambiare": "Nothing to change",
-  "Esito dell'ultima corsa non registrato: controllare il registro e rilanciare il job.": "The result of the last run was not recorded: check the log and run the job again."
+  "Esito dell'ultima corsa non registrato: controllare il registro e rilanciare il job.": "The result of the last run was not recorded: check the log and run the job again.",
+  "Per cifrare serve una password": "A password is required to encrypt",
+  "Gli archivi da togliere sono cambiati: rileggi il numero e conferma di nuovo": "The archives to remove have changed: check the number and confirm again"
 }

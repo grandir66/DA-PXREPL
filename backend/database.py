@@ -856,6 +856,9 @@ class HostBackupJob(Base):
     
     # Retention policy
     keep_last = Column(Integer, default=7)
+    # Vuota = nessuno ha ancora detto sì: gli archivi vecchi non si toccano.
+    # Così i job di prima della migrazione aspettano una conferma in pagina.
+    conservazione_confermata = Column(Boolean, nullable=True)
     
     # Scheduling
     schedule = Column(String(100), nullable=True)  # Cron format
@@ -871,6 +874,7 @@ class HostBackupJob(Base):
     last_backup_time = Column(DateTime, nullable=True)
     last_backup_file = Column(String(500), nullable=True)
     last_backup_size = Column(BigInteger, nullable=True)
+    last_solo_sul_nodo = Column(Boolean, nullable=True)  # None = non verificato
     
     # Stats
     last_run = Column(DateTime, nullable=True)
