@@ -1,7 +1,7 @@
 """«Ritorna all'originale»: dalla replica accesa alla VM originale, con syncoid.
 
-Incidente DTS 2026-11-24: il 3CX (VM 103 su DTS-PX-UP) lavorava da 12 giorni
-sulla replica 9103 (DTS-PX-04). Il ritorno fatto a mano ha lasciato la 103
+incidente 2026-11-24: il centralino (VM 103 in un'installazione-PX-UP) lavorava da 12 giorni
+sulla replica 9103 (pve-c). Il ritorno fatto a mano ha lasciato la 103
 isolata 3 minuti: la conf della replica portava `bridge=vmbr1`, che sul nodo
 d'origine non ha porte; quello giusto era `vmbr_vm`. Da qui le regole:
 al ritorno valgono i valori DELL'ORIGINALE, il disco vecchio si rinomina e
@@ -27,13 +27,13 @@ UUID_REPL = "0d7a3a3d-1a8b-5c1f-9d2e-2b3c4d5e6f70"
 VMGENID_ORIG = "0c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
 QUANDO = datetime(2026, 11, 24, 19, 33)
 
-CONF_103 = f"""#Centralino 3CX
+CONF_103 = f"""#Centralino centralino
 agent: 1
 boot: order=scsi0
 cores: 4
 cpu: x86-64-v2-AES
 memory: 8192
-name: 3CX-V20
+name: centralino
 net0: virtio=BC:24:11:AA:BB:CC,bridge=vmbr_vm,tag=20
 onboot: 1
 ostype: l26
@@ -44,14 +44,14 @@ tags: ha;p1;r
 vmgenid: {VMGENID_ORIG}
 
 [pre-upgrade]
-name: 3CX-V20
+name: centralino
 onboot: 1
 smbios1: uuid={UUID_ORIG}
 snaptime: 1762000000
 """
 
 DESCR_REPLICA = (
-    f"dapx-replica di VM 103 da DTS-PX-UP | smbios1 originale: uuid={UUID_ORIG} | "
+    f"dapx-replica di VM 103 da pve-a | smbios1 originale: uuid={UUID_ORIG} | "
     f"vmgenid originale: {VMGENID_ORIG} | attivazione DR: ripristinare smbios1 prima dello start"
     " | DR ATTIVATO 2026-11-12 08:10 UTC da admin"
 )
@@ -62,7 +62,7 @@ cores: 4
 cpu: host
 description: {DESCR_REPLICA}
 memory: 8192
-name: 3CX-V20-replica
+name: centralino-replica
 net0: virtio=BC:24:11:AA:BB:CC,bridge=vmbr1
 onboot: 0
 ostype: l26
@@ -79,8 +79,8 @@ vmgenid: 11111111-2222-3333-4444-555555555555
 
 @pytest.fixture
 def nodi(db):
-    src = Node(name="DTS-PX-UP", hostname="px-up.dts", ssh_port=22, ssh_user="root")
-    dst = Node(name="DTS-PX-04", hostname="px-04.dts", ssh_port=22, ssh_user="root")
+    src = Node(name="pve-a", hostname="px-up.lab", ssh_port=22, ssh_user="root")
+    dst = Node(name="pve-c", hostname="px-04.lab", ssh_port=22, ssh_user="root")
     db.add_all([src, dst])
     db.commit()
     return src, dst
@@ -143,7 +143,7 @@ def test_fotografia_letta_dal_nodo_anche_a_vm_gia_registrata(db, nodi):
     conf = {"testo": CONF_103}
 
     async def execute(hostname, command, **kw):
-        assert hostname == "px-up.dts" and "qemu-server/103.conf" in command
+        assert hostname == "px-up.lab" and "qemu-server/103.conf" in command
         return SSHResult(success=True, stdout=conf["testo"], stderr="", exit_code=0)
 
     with patch("services.ssh_service.ssh_service.execute", AsyncMock(side_effect=execute)):
@@ -183,7 +183,7 @@ def test_nome_disco_vecchio_non_combacia_con_il_modello_di_proxmox():
     assert nome_disco_vecchio("rpool/data/vm-103-disk-1", QUANDO).startswith("rpool/data/dapx-vecchio-103-disk-1-")
 
 
-def test_bridge_dell_originale_rimesso_caso_dts():
+def test_bridge_dell_originale_rimesso_caso():
     from services.replica_identity import valore_config
     from services.ritorno_originale import config_originale_per_ritorno
 
@@ -192,7 +192,7 @@ def test_bridge_dell_originale_rimesso_caso_dts():
     )
     assert "bridge=vmbr_vm,tag=20" in valore_config(conf, "net0")
     assert "vmbr1" not in conf
-    assert valore_config(conf, "name") == "3CX-V20"
+    assert valore_config(conf, "name") == "centralino"
     assert valore_config(conf, "onboot") == "1"
     assert valore_config(conf, "tags") == "ha;p1;r"
     assert valore_config(conf, "smbios1") == f"uuid={UUID_ORIG}"
@@ -202,7 +202,7 @@ def test_bridge_dell_originale_rimesso_caso_dts():
     assert "unused0" not in conf and "[pre-upgrade]" not in conf
     assert "dapx-replica" not in conf
     assert "Ripristinata da replica 9103 il 2026-11-24 19:33 da riccardo" in conf
-    assert "#Centralino 3CX" in conf  # la nota dell'originale resta
+    assert "#Centralino centralino" in conf  # la nota dell'originale resta
     # replica e fotografia differiscono sulla cpu: lo dice
     assert any("cpu" in a for a in avvisi)
 
@@ -216,7 +216,7 @@ def test_senza_fotografia_nome_senza_suffisso_e_avviso():
         None, conf_replica, {"scsi0": "ZFS:vm-103-disk-0"}, QUANDO, "riccardo",
         vmid_replica=9103, suffisso_nome="-replica",
     )
-    assert valore_config(conf, "name") == "3CX-V20"
+    assert valore_config(conf, "name") == "centralino"
     assert valore_config(conf, "smbios1") == f"uuid={UUID_ORIG}"
     assert valore_config(conf, "vmgenid") == VMGENID_ORIG
     assert valore_config(conf, "scsi0").startswith("ZFS:vm-103-disk-0,")
@@ -279,9 +279,9 @@ class Mondo:
     """Due nodi finti: stato delle VM, dataset, file di conf, comandi ricevuti."""
 
     def __init__(self):
-        self.vm = {("px-up.dts", 103): "stopped", ("px-04.dts", 9103): "running"}
-        self.dataset = {"px-up.dts": {"ZFS/vm-103-disk-0"}, "px-04.dts": {"ZFS/replica/vm-103-disk-0"}}
-        self.conf = {("px-up.dts", 103): CONF_103, ("px-04.dts", 9103): CONF_9103}
+        self.vm = {("px-up.lab", 103): "stopped", ("px-04.lab", 9103): "running"}
+        self.dataset = {"px-up.lab": {"ZFS/vm-103-disk-0"}, "px-04.lab": {"ZFS/replica/vm-103-disk-0"}}
+        self.conf = {("px-up.lab", 103): CONF_103, ("px-04.lab", 9103): CONF_9103}
         self.comandi = []
         self.sync = []
         self.replica_si_spegne = True
@@ -386,14 +386,14 @@ def test_prepara_mette_da_parte_il_disco_e_copia_al_contrario(db, nodi, mondo, f
     assert j.ritorno_stato == "pronto", j.ritorno_dettaglio
     assert j.is_active is False  # una corsa normale riporterebbe indietro la replica
     rinomine = mondo.cmd("zfs rename")
-    assert len(rinomine) == 1 and rinomine[0][0] == "px-up.dts"
+    assert len(rinomine) == 1 and rinomine[0][0] == "px-up.lab"
     assert re.search(r"zfs rename ZFS/vm-103-disk-0 ZFS/dapx-vecchio-103-disk-0-\d{8}-\d{4}$", rinomine[0][1])
     s = mondo.sync[0]
-    assert s["executor_host"] == "px-04.dts" and s["source_dataset"] == "ZFS/replica/vm-103-disk-0"
-    assert s["dest_host"] == "px-up.dts" and s["dest_dataset"] == "ZFS/vm-103-disk-0"
+    assert s["executor_host"] == "px-04.lab" and s["source_dataset"] == "ZFS/replica/vm-103-disk-0"
+    assert s["dest_host"] == "px-up.lab" and s["dest_dataset"] == "ZFS/vm-103-disk-0"
     assert s["force_delete"] is False and s["no_sync_snap"] is False
     # la replica non e' stata toccata
-    assert not mondo.cmd("qm shutdown") and not mondo.cmd("qm start") and mondo.vm[("px-04.dts", 9103)] == "running"
+    assert not mondo.cmd("qm shutdown") and not mondo.cmd("qm start") and mondo.vm[("px-04.lab", 9103)] == "running"
     assert db.query(JobLog).filter(JobLog.job_type == "ritorno_prepara").one().status == "success"
 
     # ripetibile: la seconda volta solo l'incrementale, il disco nuovo NON si rinomina
@@ -405,7 +405,7 @@ def test_prepara_mette_da_parte_il_disco_e_copia_al_contrario(db, nodi, mondo, f
 
 def test_prepara_si_rifiuta_se_l_originale_e_accesa(db, nodi, mondo, fabbrica):
     j = _job(db, nodi)
-    mondo.vm[("px-up.dts", 103)] = "running"
+    mondo.vm[("px-up.lab", 103)] = "running"
     _prepara(j, fabbrica)
     db.refresh(j)
     assert j.ritorno_stato == "fallito" and "accesa" in j.ritorno_dettaglio
@@ -447,10 +447,10 @@ def test_completa_riuscita_rimette_i_valori_dell_originale(db, nodi, mondo, fabb
     i_accendi = next(i for i, c in enumerate(testi) if c.startswith("qm start 103"))
     assert i_spegni < i_scrivi < i_accendi
     assert "dapx-bak-" in testi[i_scrivi]  # copia della conf di prima
-    conf = mondo.conf[("px-up.dts", 103)]
+    conf = mondo.conf[("px-up.lab", 103)]
     assert "bridge=vmbr_vm,tag=20" in conf and "vmbr1" not in conf
-    assert "name: 3CX-V20\n" in conf and "onboot: 1" in conf and f"uuid={UUID_ORIG}" in conf
-    assert mondo.vm[("px-up.dts", 103)] == "running" and mondo.vm[("px-04.dts", 9103)] == "stopped"
+    assert "name: centralino\n" in conf and "onboot: 1" in conf and f"uuid={UUID_ORIG}" in conf
+    assert mondo.vm[("px-up.lab", 103)] == "running" and mondo.vm[("px-04.lab", 9103)] == "stopped"
     # la replica torna replica: uuid derivato, onboot 0, segno nella description
     qm_set = mondo.cmd("qm set 9103")
     assert len(qm_set) == 1 and "--onboot 0" in qm_set[0][1] and "dapx-replica" in qm_set[0][1]
@@ -469,7 +469,7 @@ def test_completa_replica_non_spenta_non_accende_l_originale(db, nodi, mondo, fa
     assert not mondo.cmd("qm start 103")
     assert not mondo.cmd("cat > /etc/pve/qemu-server/103.conf")
     assert len(mondo.sync) == 1  # nessun syncoid finale
-    assert mondo.vm[("px-04.dts", 9103)] == "running"
+    assert mondo.vm[("px-04.lab", 9103)] == "running"
 
 
 def test_completa_avvio_fallito_riaccende_la_replica(db, nodi, mondo, fabbrica):
@@ -483,7 +483,7 @@ def test_completa_avvio_fallito_riaccende_la_replica(db, nodi, mondo, fabbrica):
     i_stop = next(i for i, c in enumerate(testi) if c.startswith("qm stop 103"))
     i_riaccendi = next(i for i, c in enumerate(testi) if c.startswith("qm start 9103"))
     assert i_stop < i_riaccendi
-    assert mondo.vm[("px-up.dts", 103)] == "stopped" and mondo.vm[("px-04.dts", 9103)] == "running"
+    assert mondo.vm[("px-up.lab", 103)] == "stopped" and mondo.vm[("px-04.lab", 9103)] == "running"
     assert j.is_active is False
     assert not mondo.cmd("qm set 9103")  # la replica resta com'era
     assert db.query(JobLog).filter(JobLog.job_type == "ritorno_completa").one().status == "failed"
@@ -497,32 +497,32 @@ def test_completa_syncoid_finale_fallito_riaccende_la_replica(db, nodi, mondo, f
     db.refresh(j)
     assert j.ritorno_stato == "fallito"
     assert not mondo.cmd("qm start 103")
-    assert mondo.vm[("px-04.dts", 9103)] == "running"
+    assert mondo.vm[("px-04.lab", 9103)] == "running"
 
 
 def test_originale_sparita_si_ricrea_dalla_fotografia(db, nodi, mondo, fabbrica):
     j = _job(db, nodi, source_config_snapshot=CONF_103)
-    del mondo.conf[("px-up.dts", 103)]
-    del mondo.vm[("px-up.dts", 103)]
-    mondo.dataset["px-up.dts"].clear()
+    del mondo.conf[("px-up.lab", 103)]
+    del mondo.vm[("px-up.lab", 103)]
+    mondo.dataset["px-up.lab"].clear()
     _prepara(j, fabbrica)
     assert not mondo.cmd("zfs rename")
     _completa(j, fabbrica)
     db.refresh(j)
     assert j.ritorno_stato == "completato", j.ritorno_dettaglio
-    assert "bridge=vmbr_vm" in mondo.conf[("px-up.dts", 103)]
+    assert "bridge=vmbr_vm" in mondo.conf[("px-up.lab", 103)]
 
 
 def test_due_dischi_tutti_copiati_prima_di_accendere(db, nodi, mondo, fabbrica):
     a = _job(db, nodi, "scsi0", 0, source_config_snapshot=CONF_103)
     _job(db, nodi, "scsi1", 1, source_config_snapshot=CONF_103)
-    mondo.dataset["px-04.dts"].add("ZFS/replica/vm-103-disk-1")
+    mondo.dataset["px-04.lab"].add("ZFS/replica/vm-103-disk-1")
     _prepara(a, fabbrica)
     _completa(a, fabbrica)
     db.refresh(a)
     assert a.ritorno_stato == "completato", a.ritorno_dettaglio
     assert len(mondo.sync) == 4
-    assert "scsi1: ZFS:vm-103-disk-1" in mondo.conf[("px-up.dts", 103)]
+    assert "scsi1: ZFS:vm-103-disk-1" in mondo.conf[("px-up.lab", 103)]
 
 
 def test_nessun_comando_distrugge(db, nodi, mondo, fabbrica):
@@ -577,7 +577,7 @@ def test_rotte_rifiutano_senza_conferma_e_senza_pronto(client, operator_token, v
 
 def test_rotta_prepara_rifiuta_se_il_piano_e_impossibile(client, operator_token, db, nodi, mondo):
     _job(db, nodi)
-    mondo.vm[("px-up.dts", 103)] = "running"
+    mondo.vm[("px-up.lab", 103)] = "running"
     with patch("routers.vms.asyncio.create_task") as ct:
         r = client.post(_url(nodi[1], "/prepara"), json={"confirm": "RITORNA"},
                         headers={"Authorization": f"Bearer {operator_token}"})
@@ -600,7 +600,7 @@ def test_annulla_rimette_i_job_com_erano_senza_toccare_niente(client, operator_t
     _prepara(a, fabbrica)  # la seconda «Prepara» trova i job gia' spenti: non deve crederli spenti da prima
     db.refresh(a); db.refresh(b)
     assert (a.is_active, b.is_active) == (False, False)
-    mondo.vm[("px-04.dts", 9103)] = "stopped"
+    mondo.vm[("px-04.lab", 9103)] = "stopped"
     mondo.comandi.clear(); mondo.sync.clear()
 
     assert _annulla(client, operator_token, nodi[1], "RITORNA").status_code == 400
@@ -620,17 +620,17 @@ def test_annulla_rimette_i_job_com_erano_senza_toccare_niente(client, operator_t
 def test_annulla_con_la_replica_accesa_lascia_i_job_spenti(client, operator_token, db, nodi, mondo, fabbrica, stato):
     j = _job(db, nodi, source_config_snapshot=CONF_103, is_active=True)
     _prepara(j, fabbrica)
-    mondo.vm[("px-04.dts", 9103)] = stato
+    mondo.vm[("px-04.lab", 9103)] = stato
     r = _annulla(client, operator_token, nodi[1])
     assert r.status_code == 200, r.text
     db.refresh(j)
     assert j.ritorno_stato == "annullato" and j.is_active is False
-    assert "3CX-V20" in r.json()["avvisi"][0] and "restano spenti" in r.json()["avvisi"][0]
+    assert "centralino" in r.json()["avvisi"][0] and "restano spenti" in r.json()["avvisi"][0]
 
 
 def test_annulla_un_ritorno_non_riuscito_aperto_da_una_versione_vecchia(client, operator_token, db, nodi, mondo):
     j = _job(db, nodi, is_active=False, ritorno_stato="fallito", ritorno_dettaglio='{"dischi": {}}')
-    mondo.vm[("px-04.dts", 9103)] = "stopped"
+    mondo.vm[("px-04.lab", 9103)] = "stopped"
     r = _annulla(client, operator_token, nodi[1])
     assert r.status_code == 200, r.text
     db.refresh(j)

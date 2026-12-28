@@ -34,7 +34,7 @@ async def get_cluster_entry(
 ):
     """
     Risolve il nodo PVE da usare come entry point per pvecm/HA.
-    Evita nodi standalone (es. PX-NAS) quando esiste un cluster Proxmox reale.
+    Evita nodi standalone (es. pve-dr) quando esiste un cluster Proxmox reale.
     """
     from routers.nodes import filter_nodes_for_user
 

@@ -69,7 +69,7 @@ class CacheService:
     async def refresh_node_vms(self, db: Session, node: Node):
         """Aggiorna cache VM e dettagli Host per un singolo nodo"""
         # Un nodo già segnato non in linea si riprova solo se la porta ssh
-        # risponde: a DTS un PBS con l'indirizzo cambiato ha scritto due errori
+        # risponde: in un'installazione un PBS con l'indirizzo cambiato ha scritto due errori
         # ogni 5 minuti per tre settimane (26/11/2026).
         if not node.is_online and not node.is_auth_node:
             if not await self._porta_aperta(node.hostname, node.ssh_port or 22):
@@ -88,7 +88,7 @@ class CacheService:
             # un avviso a ogni giro (~1900 a settimana a Domarc, 24/11/2026).
             # Il suo stato «in linea» viene dalla raccolta dei dati host: prima
             # non lo aggiornava nessuno e un PBS irraggiungibile restava «in
-            # linea» (DTS2-PBS, 26/11/2026).
+            # linea» (pbs-b, 26/11/2026).
             if node.node_type == NodeType.PBS.value:
                 from services.host_info_service import ha_risposto as host_ha_risposto
                 self._segna_esito(node, host_ha_risposto(dettagli))

@@ -80,7 +80,7 @@ def test_errore_del_pbs_non_mostra_righe_strane():
 # ------------------------------------------------------------- pacchetto
 
 def _imp():
-    return pacchetto.impostazioni(codice="acme", nome_cliente="Acme Srl", host_pbs="192.168.16.123",
+    return pacchetto.impostazioni(codice="acme", nome_cliente="Acme Srl", host_pbs="192.168.70.123",
                                   impronta_cert="77:e4", tokenid="acme@pbs!PC-01", segreto=SEGRETO,
                                   datastore="Synology")
 
@@ -89,7 +89,7 @@ def test_impostazioni_nel_formato_di_salvanza():
     imp = _imp()
     s = imp["config"]["pbs_servers"]["domarc"]
     assert imp["bundleVersion"] == 1 and imp["config"]["default_pbs_id"] == "domarc"
-    assert s["baseurl"] == "https://192.168.16.123:8007"
+    assert s["baseurl"] == "https://192.168.70.123:8007"
     assert s["namespace"] == "acme" and s["authid"] == "acme@pbs!PC-01"
     assert s["encryption_key_file"] == r"C:\ProgramData\Salvanza\chiavi\chiave-acme.json"
     job = imp["scheduledJobs"][0]
@@ -148,7 +148,7 @@ def test_carica_a_mano_scarta_un_file_con_impronta_sbagliata(tmp_path):
 @pytest.fixture
 def pbs_node(db):
     from database import Node
-    n = Node(name="PBS-DA", hostname="192.168.16.123", node_type="pbs", is_active=True)
+    n = Node(name="pbs-1", hostname="192.168.70.123", node_type="pbs", is_active=True)
     db.add(n)
     db.commit()
     db.refresh(n)

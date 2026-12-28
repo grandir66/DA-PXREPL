@@ -1,6 +1,6 @@
-"""Tempesta SSH verso PX-04 di DTS (13 settembre 2026).
+"""Tempesta SSH verso il nodo di destinazione di un cliente (13 settembre 2026).
 
-`dts-repl` apriva ~2.000 connessioni SSH fallite l'ora verso il nodo di
+l'appliance apriva ~2.000 connessioni SSH fallite l'ora verso il nodo di
 destinazione: `sshd` raggiungeva `MaxStartups` e scartava a caso — anche il
 proxy interno del cluster. Due cause, provate qui una per una:
 
@@ -41,7 +41,7 @@ async def test_reconcile_non_registra_se_il_test_f_fallisce_per_trasporto():
 
     db = MagicMock()
     db.query.return_value.filter.return_value.all.return_value = [_job()]
-    dest = MagicMock(); dest.hostname = "172.16.1.144"; dest.ssh_port = 22
+    dest = MagicMock(); dest.hostname = "172.20.0.144"; dest.ssh_port = 22
     dest.ssh_user = "root"; dest.ssh_key_path = "/root/.ssh/id_rsa"
     db.query.return_value.filter.return_value.first.return_value = dest
 
@@ -64,7 +64,7 @@ async def test_reconcile_registra_quando_il_conf_manca_davvero():
 
     db = MagicMock()
     db.query.return_value.filter.return_value.all.return_value = [_job()]
-    dest = MagicMock(); dest.hostname = "172.16.1.144"; dest.ssh_port = 22
+    dest = MagicMock(); dest.hostname = "172.20.0.144"; dest.ssh_port = 22
     dest.ssh_user = "root"; dest.ssh_key_path = "/root/.ssh/id_rsa"
     log = MagicMock(); log.id = 55; log.message = "ok"
     db.query.return_value.filter.return_value.first.return_value = dest
@@ -112,7 +112,7 @@ def test_get_client_una_sola_riconnessione_per_host_con_thread_paralleli():
 
     def worker():
         partenza.wait()
-        clients.append(svc._get_client("172.16.1.144", 22, "root", "/k"))
+        clients.append(svc._get_client("172.20.0.144", 22, "root", "/k"))
 
     with patch("services.ssh_service.paramiko.SSHClient", side_effect=factory), \
          patch("services.ssh_service.os.path.exists", return_value=False):
@@ -132,10 +132,10 @@ def test_get_client_in_quarantena_dopo_un_connect_fallito():
     with patch("services.ssh_service.paramiko.SSHClient", side_effect=factory), \
          patch("services.ssh_service.os.path.exists", return_value=False):
         with pytest.raises(Exception):
-            svc._get_client("172.16.1.144", 22, "root", "/k")
+            svc._get_client("172.20.0.144", 22, "root", "/k")
         for _ in range(20):
             with pytest.raises(Exception):
-                svc._get_client("172.16.1.144", 22, "root", "/k")
+                svc._get_client("172.20.0.144", 22, "root", "/k")
 
     assert conta["n"] == 1, "dopo un fallimento l'host è in quarantena: nessun nuovo connect"
 
@@ -179,11 +179,11 @@ def test_ensure_executor_key_scrive_attraverso_il_link_non_lo_sostituisce():
     """Su Proxmox ~/.ssh/authorized_keys è un link a /etc/pve/priv/authorized_keys
     (condiviso dal cluster). `mv tmp ~/.ssh/authorized_keys` sostituiva il link
     con un file normale: da quel momento il nodo leggeva un file suo, senza la
-    chiave dell'orchestratore (PX-04 di DTS, dal 9 settembre 2026)."""
+    chiave dell'orchestratore (il nodo di destinazione di un cliente, dal 9 settembre 2026)."""
     # 08/11/2026: la prova leggeva il testo del comando; il comando è cambiato
-    # (chiavi sparite a DTS il 06/11) e ora la stessa garanzia si prova
+    # (chiavi sparite in un'installazione il 06/11) e ora la stessa garanzia si prova
     # eseguendolo in bash su un link vero:
-    # test_chiavi_cluster_dts_2026_11_06.py::
+    # test_chiavi_cluster_2026_11_06.py::
     # test_chiave_nuova_aggiunta_senza_perdere_le_altre_e_link_intatto
     import inspect
     from services.syncoid_service import SyncoidService

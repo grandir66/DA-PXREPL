@@ -461,8 +461,8 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         duration = int((datetime.utcnow() - started).total_seconds())
         final_view = build_view(progress_state)
         tot = totali(passi_resoconto)
-        # Cartelle intere non lette: la corsa non è «riuscita» (DTS, 11/12/2026).
-        # Così anche se il catalogo du le ha trovate illeggibili (DTS, 28/12/2026).
+        # Cartelle intere non lette: la corsa non è «riuscita» (11/12/2026).
+        # Così anche se il catalogo du le ha trovate illeggibili (28/12/2026).
         sospette = cartelle_da_controllare(run_state)
         illeggibili = [f for f in sospette if f.get("illeggibile")]
         esito = "warning" if tot["non_lette"] or illeggibili else "success"

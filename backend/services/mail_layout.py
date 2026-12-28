@@ -16,7 +16,7 @@ Le regole d'obbligo, che spiegano perché il codice è così noioso, sono le
 stesse che INTEGRA si è scritto in `app/mail_layout.py` (2026-08-26). Questa
 è una **copia dichiarata**, non un modulo condiviso: repo separati, nessun
 contratto comune. Se una delle due cambia, l'altra non la segue da sola — e
-nemmeno la terza gemella, in DA-News.
+nemmeno la terza gemella.
 
 * **Tabelle, non flex/grid.** Outlook impagina con Word: `display:flex`,
   `grid` e `float` non esistono. Quel che sta in riga sta in un `<td>`. Il
@@ -184,7 +184,7 @@ STATI = {
     # e aver smesso ieri, ed è il caso peggiore perché non alza nessun errore.
     "fermo": ("Non partito", AMBRA),
     # Disco dopo uno fallito della stessa VM: non è partito perché la fila
-    # dei dischi si è fermata prima (DTS, 08/11/2026).
+    # dei dischi si è fermata prima (08/11/2026).
     "saltato": ("Saltato: disco precedente fallito", AMBRA),
     # Fallito e rimesso a posto dalla riprova automatica: il sistema si è
     # aggiustato da solo. Ciano scuro, non ambra: non c'è niente da fare.

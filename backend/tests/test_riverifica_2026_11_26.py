@@ -1,6 +1,6 @@
 """Riverifica del 26/11/2026.
 
-A DTS un PBS con l'indirizzo cambiato restava «in linea» e scriveva due errori
+In un'installazione un PBS con l'indirizzo cambiato restava «in linea» e scriveva due errori
 ogni 5 minuti; mancavano le intestazioni di sicurezza; tre rotte di prova
 facevano partire connessioni ssh anche per un «viewer».
 """
@@ -90,11 +90,11 @@ def test_ripristino_pbs_antepone_lo_storage_al_percorso_nudo():
         return SSHResult(success=True, stdout="", stderr="", exit_code=0 if "qmrestore" in command else 1)
 
     with patch("services.pbs_service.ssh_service.execute", finto), \
-         patch.object(pbs_service, "_ensure_pbs_storage", AsyncMock(return_value=(True, "PBS-BACK"))):
+         patch.object(pbs_service, "_ensure_pbs_storage", AsyncMock(return_value=(True, "pbs-1"))):
         esito = asyncio.run(pbs_service.run_restore(
             dest_node_hostname="px", vm_id=9802, pbs_hostname="192.0.2.1", datastore="Synology",
             backup_id="vm/9801/2026-11-26T01:12:56Z", pbs_user="backup@pbs", pbs_password="x",
             dest_vm_id=9802, dest_storage="zfs", vm_type="qemu", overwrite=True, unique=True))
     assert esito["success"], esito
     finale = [c for c in comandi if c.startswith("qmrestore")][0]
-    assert finale.startswith("qmrestore PBS-BACK:backup/vm/9801/2026-11-26T01:12:56Z 9802")
+    assert finale.startswith("qmrestore pbs-1:backup/vm/9801/2026-11-26T01:12:56Z 9802")

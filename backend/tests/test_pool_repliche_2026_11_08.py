@@ -1,4 +1,4 @@
-"""Pool di connessioni esaurito a DTS (8 novembre 2026, 15:00).
+"""Pool di connessioni esaurito in un'installazione (8 novembre 2026, 15:00).
 
 Dodici gruppi di replica lanciati insieme: ogni `execute_sync_job_task` apre
 una sessione SQLAlchemy e la tiene per tutto il trasferimento syncoid, il pool

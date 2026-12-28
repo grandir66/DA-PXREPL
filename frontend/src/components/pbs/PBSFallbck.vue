@@ -120,7 +120,7 @@
       </div>
       <div class="form-group">
         <label>{{ t('fallbck.urlAgenti') }}</label>
-        <input v-model="imp.url_agenti" class="form-input" placeholder="https://192.168.4.199:8443" />
+        <input v-model="imp.url_agenti" class="form-input" placeholder="https://192.168.50.199:8443" />
         <small class="fb-muted">{{ t('fallbck.urlAgentiNota') }}</small>
       </div>
       <div class="form-group">
@@ -139,7 +139,7 @@
         <p class="fb-muted">{{ t('fallbck.registraNota') }}</p>
         <div class="form-group">
           <label>{{ t('fallbck.nomeAgente') }}</label>
-          <input v-model="nomeAgenteNuovo" class="form-input" placeholder="DA-SEVEN" />
+          <input v-model="nomeAgenteNuovo" class="form-input" placeholder="gestionale" />
         </div>
       </template>
       <template v-else>

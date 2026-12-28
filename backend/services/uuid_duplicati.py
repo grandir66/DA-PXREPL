@@ -2,7 +2,7 @@
 
 Due VM con lo stesso `smbios1 uuid` nello stesso cluster sono un guasto
 silenzioso: Veeam esclude la sorgente dal backup («same BIOS ID») e non lo
-dice a nessuno (DTS, 2026-09-21: 12 VM di produzione fuori backup per
+dice a nessuno (2026-09-21: 12 VM di produzione fuori backup per
 settimane). Qui si legge una riga per VM da ogni nodo e si segnalano le
 coppie; l'alert viaggia sul canale di «replica in ritardo».
 """
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 # `-m1`: la PRIMA riga per file, cioè la sezione principale. Le sezioni
 # `[snapshot]` che seguono portano l'uuid di quando lo snapshot fu preso — in
 # una replica registrata prima della 3.22.0 è quello della SORGENTE — e Veeam
-# non le guarda (falso allarme DTS 2026-09-22: 9115 con 11 sezioni).
+# non le guarda (falso allarme 2026-09-22: 9115 con 11 sezioni).
 COMANDO_SMBIOS = "grep -H -m1 '^smbios1:' /etc/pve/nodes/*/qemu-server/*.conf 2>/dev/null || true"
 
 
@@ -57,8 +57,8 @@ async def raccogli_smbios(ssh_service, nodi: Iterable) -> Tuple[List[Tuple[str, 
 # Repliche fatte da Veeam Backup for Proxmox: Veeam copia di proposito l'identità
 # della sorgente nella replica (spenta) e ne tiene i punti di ripristino come
 # sezioni `[VeeamRP-AAAAMMGG-hhmmss]`. Non è un nostro guasto e un `qm set` lo
-# rifarebbe Veeam al giro dopo (Domarc, 25/12/2026: VM 108 «DA-SNS-rp-veeam» su
-# PX-NAS con l'uuid della VM 423 «DA-MANAGER»; Riccardo: «deve essere gestito»).
+# rifarebbe Veeam al giro dopo (Domarc, 25/12/2026: VM 108 «app-1-rp-veeam» su
+# pve-dr con l'uuid della VM 423 «app-1»; Riccardo: «deve essere gestito»).
 COMANDO_VEEAM = "grep -l '^\\[VeeamRP-' /etc/pve/nodes/*/qemu-server/*.conf 2>/dev/null || true"
 _PAT_CONF = re.compile(r"^/etc/pve/nodes/([^/]+)/qemu-server/(\d+)\.conf$")
 

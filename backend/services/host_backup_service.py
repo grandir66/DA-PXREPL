@@ -62,7 +62,7 @@ PBS_BACKUP_PATHS = [
 ]
 
 
-# «DA-PX-01-pve-config-20261227_000001.tar.gz»: nodo, tipo e ora li scrive create_host_backup.
+# «pve-1-pve-config-20261227_000001.tar.gz»: nodo, tipo e ora li scrive create_host_backup.
 # Fino al 27/12/2026 elenco e conservazione cercavano `proxmox-*`, il nome senza
 # nodo: gli archivi col nome del nodo non si vedevano e non si toglievano mai.
 _ARCHIVIO = re.compile(
@@ -223,7 +223,7 @@ class HostBackupService:
         if mk.exit_code == -1:
             # Trasporto SSH fallito: senza questo controllo ogni `test -e`
             # successivo falliva in silenzio e l'errore diventava «Nessun file
-            # di configurazione trovato» (DTS 06-08/11/2026, chiavi sparite).
+            # di configurazione trovato» (06-08/11/2026, chiavi sparite).
             return {
                 "success": False,
                 "error": f"Accesso SSH a {hostname} fallito: {(mk.stderr or '').strip()[:200]}"
@@ -281,7 +281,7 @@ class HostBackupService:
         ).strip()[-500:]
 
         # tar esce con 1 quando un file cambia mentre lo legge (succede con
-        # /etc/pve): l'archivio c'e' ed e' buono (DA-PX-04, 24/11/2026). Ogni
+        # /etc/pve): l'archivio c'e' ed e' buono (pve-4, 24/11/2026). Ogni
         # altro errore, di tar o di openssl, esce con un codice diverso.
         if not result.success and result.exit_code == 1:
             logger.warning(

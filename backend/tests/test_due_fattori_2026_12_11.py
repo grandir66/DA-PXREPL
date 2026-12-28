@@ -3,7 +3,7 @@
 Richiesta di Riccardo: «evitare di far accedere all'interfaccia solo con la
 password di utenti: un'opzione abilitabile utente per utente». Zona rossa
 (autenticazione, gettoni, segreti). Decisioni e disegno in
-docs/superpowers/plans/2026-12-11-verifica-in-due-passaggi.md.
+2026-12-11-verifica-in-due-passaggi.md.
 
 Cosa proteggono queste prove:
 - chi non ha la 2FA entra come prima (la risposta del login non cambia);

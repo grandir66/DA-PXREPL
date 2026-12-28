@@ -1,17 +1,17 @@
 """Identità della VM replicata: UUID SMBIOS, vmgenid, onboot, snapshot.
 
 Una replica registrata sul nodo DR NON porta l'identità della sorgente
-(incidente DTS 2026-09-21: Veeam escludeva dal backup 12 VM di produzione
+(incidente 2026-09-21: Veeam escludeva dal backup 12 VM di produzione
 perché le repliche avevano lo stesso BIOS UUID). Qui vivono le funzioni pure
 che decidono come la replica si distingue e come si ritrova l'originale per
-attivare il DR. Specifica: docs/2026-09-21-replica-identita-vm-spec.md.
+attivare il DR. Specifica: 2026-09-21-replica-identita-vm-spec.md (DA-PXREPL-note).
 
 Formato della `description` scritta nella replica (una riga, ASCII):
 
     dapx-replica di VM 101 da px-01 | smbios1 originale: uuid=<U> |
     vmgenid originale: <G> | attivazione DR: ripristinare smbios1 prima dello start
 
-Lo stesso `smbios1 originale: uuid=` e' la forma scritta a mano su DTS il
+Lo stesso `smbios1 originale: uuid=` e' la forma scritta a mano in un'installazione il
 21/09, quindi `estrai_identita_da_descrizione` legge entrambe.
 """
 

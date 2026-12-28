@@ -82,7 +82,7 @@ def test_api_nasce_spenta_e_vuole_codice_cliente(client, auth_headers):
 
 def test_sync_file_con_notifiche_spente_manda_lo_stesso_l_esito():
     """3.29.1: la sync dei file filtrava per notify_mode PRIMA di arrivare all'esito; con «never»
-    il successo non partiva (prova di Riccardo a DTS, 09/12)."""
+    il successo non partiva (prova di Riccardo in un'installazione, 09/12)."""
     from types import SimpleNamespace
 
     from services.file_replication.file_replication_notifications import notify_file_replication_result

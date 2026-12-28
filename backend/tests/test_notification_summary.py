@@ -149,13 +149,13 @@ def test_loggetto_della_mail_risponde_senza_aprirla():
 
 def test_il_testo_semplice_dice_le_stesse_cose():
     dati = riepilogo(
-        [job(name="rotto", vm_name="DA-DC01", vm_id=301, failed_24h=1,
+        [job(name="rotto", vm_name="dc-1", vm_id=301, failed_24h=1,
              last_error="dataset is busy")],
         total_runs=4, successful=3, failed=1, total_duration=252,
     )
     testo = r.render_testo(dati, impianto="DAPX")
     html = r.render_html(dati, impianto="DAPX")
-    for pezzo in ("DA-DC01 (301)", "dataset is busy"):
+    for pezzo in ("dc-1 (301)", "dataset is busy"):
         assert pezzo in testo, pezzo
         assert pezzo in html, pezzo
     assert "Fallito" in testo
@@ -242,8 +242,8 @@ def test_il_testo_distingue_job_che_replicano_la_stessa_vm():
     """Tre job sulla stessa VM (dischi diversi) davano tre righe identiche."""
     testo = r.render_testo(
         riepilogo([
-            job(name="seven-disk0", vm_name="DA-SEVEN", vm_id=404, source_dataset="zfs/vm-404-disk-0"),
-            job(name="seven-disk1", vm_name="DA-SEVEN", vm_id=404, source_dataset="zfs/vm-404-disk-1"),
+            job(name="seven-disk0", vm_name="gestionale", vm_id=404, source_dataset="zfs/vm-404-disk-0"),
+            job(name="seven-disk1", vm_name="gestionale", vm_id=404, source_dataset="zfs/vm-404-disk-1"),
         ]),
         impianto="DAPX",
     )
@@ -291,7 +291,7 @@ def test_fallito_e_rientrato_alla_riprova_non_e_un_guasto():
 def test_ma_resta_scritto_nel_riepilogo():
     """Un job che ogni notte fallisce e rientra è un problema che matura."""
     html = r.render_html(
-        riepilogo([job(name="ballerino", vm_name="DA-SEVEN", vm_id=404, runs_24h=2,
+        riepilogo([job(name="ballerino", vm_name="gestionale", vm_id=404, runs_24h=2,
                        success_24h=1, failed_24h=1, esito_finale="success",
                        tentativi_max=2, last_error="dataset is busy")]),
         impianto="DAPX",

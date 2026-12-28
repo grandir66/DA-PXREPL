@@ -6,7 +6,7 @@ attaccate e troncate) e non diceva quanti file erano stati controllati,
 copiati o saltati, né se la copia scendeva sotto il primo livello. Qui i
 numeri vengono dalle statistiche di rsync (`--stats`), che sono la fonte:
 il contatore ricavato dalle righe dei file ne perdeva (65.980 contro 69.048
-sulla prima corsa di una cartella di DTS).
+sulla prima corsa di una cartella di un cliente).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ _RE_PROBLEMA = re.compile(
     r"^(rsync: |rsync error|file has vanished|skipping |cannot |IO error|ERROR)", re.IGNORECASE
 )
 # Una cartella intera che rsync non riesce ad aprire: non è «un file non copiato».
-# A DTS (11/12/2026) 14 cartelle di `/Funzione` erano «Permission denied» e la corsa
+# In un'installazione (11/12/2026) 14 cartelle di `/Reparto` erano «Permission denied» e la corsa
 # chiudeva «riuscita, con 38 segnalazioni».
 # `change_dir` è la cartella di partenza, `opendir` una sottocartella: chiuse tutte e due.
 _RE_CAMBIO = re.compile(r'(?:change_dir|opendir) "(.+?)"(?: \(in [^)]*\))? failed: (.+?)(?: \(\d+\))?$')

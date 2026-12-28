@@ -6,9 +6,9 @@ from services.replica_lotti import controlla, proponi, pulisci_nome, stato_lotto
 
 
 def test_la_regola_propone_id_e_nome_e_la_riga_scritta_a_mano_vince():
-    assert proponi({"vm_id": 103, "vm_name": "3CX V20"}, 20000, "-replica") == {
-        "vm_id": 103, "vm_name": "3CX V20", "dest_vm_id": 20103, "dest_vm_name": "3CX-V20-replica"}
-    r = proponi({"vm_id": 103, "vm_name": "3CX", "dest_vm_id": 555, "dest_vm_name": "mio"}, 20000, "-r")
+    assert proponi({"vm_id": 103, "vm_name": "centralino V20"}, 20000, "-replica") == {
+        "vm_id": 103, "vm_name": "centralino V20", "dest_vm_id": 20103, "dest_vm_name": "centralino-V20-replica"}
+    r = proponi({"vm_id": 103, "vm_name": "centralino", "dest_vm_id": 555, "dest_vm_name": "mio"}, 20000, "-r")
     assert (r["dest_vm_id"], r["dest_vm_name"]) == (555, "mio")
     assert proponi({"vm_id": 7, "vm_name": None}, 0, "")["dest_vm_name"] == "vm-7"
     assert pulisci_nome("-a_b c.") == "a-b-c"

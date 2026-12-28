@@ -61,7 +61,7 @@
 - Solo animazione funzionale (spinner, progress, indicatore live).
 - Rimozione effetti hover decorativi + `@media (prefers-reduced-motion: reduce)`.
 
-## Rollout a fasi (ognuna = rilascio + deploy solo su .199, con checkpoint)
+## Rollout a fasi (ognuna = rilascio + deploy solo in sviluppo, con checkpoint)
 
 1. **Fondamenta** — `lucide` + `Icon.vue` rifatto (retro-compatibile) + nuovi token in `style.css` (additivi). **Vista pilota** convertita al look nuovo (Cluster.vue) per approvazione del look reale prima del fan-out. Impatto sul resto: nullo.
 2. **Icone** — sostituzione delle 157 emoji → `<Icon>` sui restanti file, dai concentrati in giù.
@@ -70,7 +70,7 @@
 
 ## Vincoli operativi
 
-- Deploy **solo su .199** (dev); **mai .145** (cliente in produzione, resta a 3.17.36).
+- Deploy **solo in sviluppo** (dev); **mai in produzione**.
 - Backup DB prima di ogni deploy; backup sorgente fatto (`_backups-ui-restyle/frontend-src-pre-restyle-20260726-120635.tar.gz`) + anchor `v3.20.4`.
 - `vue-tsc` a 0 errori e `npm run build` verde prima di ogni rilascio.
 - Nessuna regressione grafica sui moduli non ancora convertiti (i vecchi token restano validi finché non migrati).

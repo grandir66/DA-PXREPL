@@ -2,7 +2,7 @@
 
 Montato su ``/api/auth`` in ``main.py``. La logica sta in ``services/due_fattori.py``;
 disegno e decisioni di Riccardo (11/12/2026) in
-``docs/superpowers/plans/2026-12-11-verifica-in-due-passaggi.md``.
+``2026-12-11-verifica-in-due-passaggi.md``.
 
 Zona rossa: ogni rotta che accetta un codice passa dal limite per IP del login
 (``_login_rate_limit_check``), e ogni codice sbagliato conta lì. Le rotte che
@@ -80,7 +80,7 @@ def _ip(request: Request) -> Optional[str]:
 
 
 def _sito(request: Request) -> Optional[str]:
-    """Indirizzo con cui si è aperta la pagina: nell'app distingue Domarc da DTS."""
+    """Indirizzo con cui si è aperta la pagina: nell'app distingue un sito dall'altro."""
     return request.url.hostname
 
 

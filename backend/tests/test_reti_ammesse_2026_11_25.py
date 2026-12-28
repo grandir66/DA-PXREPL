@@ -12,9 +12,9 @@ from services.reti_ammesse import FiltroReti, ammesso, leggi_reti
 
 def test_default_solo_reti_private():
     reti = leggi_reti("")
-    assert ammesso("192.168.40.4", reti)
+    assert ammesso("192.168.60.4", reti)
     assert ammesso("10.1.2.3", reti)
-    assert ammesso("172.16.1.141", reti)
+    assert ammesso("172.20.0.141", reti)
     assert ammesso("100.92.0.5", reti)
     assert ammesso("127.0.0.1", reti)
     assert ammesso("::1", reti)
@@ -25,11 +25,11 @@ def test_default_solo_reti_private():
 
 
 def test_elenco_esplicito_e_loopback_sempre():
-    reti = leggi_reti("203.0.113.7, 192.168.4.0/24")
+    reti = leggi_reti("203.0.113.7, 192.168.50.0/24")
     assert ammesso("203.0.113.7", reti)
-    assert ammesso("192.168.4.19", reti)
+    assert ammesso("192.168.50.19", reti)
     assert ammesso("127.0.0.1", reti)
-    assert not ammesso("192.168.40.4", reti)
+    assert not ammesso("192.168.60.4", reti)
 
 
 def test_asterisco_apre_tutto():
@@ -68,7 +68,7 @@ def test_middleware_rifiuta_prima_delle_rotte():
     assert not passato
     assert inviati[0]["status"] == 403
 
-    passato, inviati = _chiama("", "192.168.4.10")
+    passato, inviati = _chiama("", "192.168.50.10")
     assert passato and not inviati
 
 
@@ -80,8 +80,8 @@ def test_exec_start_rispetta_dapx_host(tmp_path, monkeypatch):
     monkeypatch.delenv("DAPX_HOST", raising=False)
     assert "--host 0.0.0.0 " in dapx_systemd.build_exec_start(cfg)
 
-    monkeypatch.setenv("DAPX_HOST", "192.168.40.5")
-    assert "--host 192.168.40.5 " in dapx_systemd.build_exec_start(cfg)
+    monkeypatch.setenv("DAPX_HOST", "192.168.60.5")
+    assert "--host 192.168.60.5 " in dapx_systemd.build_exec_start(cfg)
 
     monkeypatch.setenv("DAPX_HOST", "x; rm -rf /")
     assert "--host 0.0.0.0 " in dapx_systemd.build_exec_start(cfg)

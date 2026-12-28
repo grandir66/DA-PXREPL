@@ -7,6 +7,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ### Modificato
 
+- **Documenti, commenti e prove**: tolti o resi generici nomi di clienti e di macchine e indirizzi interni; alcune
+  specifiche passano nel repository privato. Il comportamento non cambia; nell'interfaccia cambiano solo gli esempi
+  dentro alcuni campi.
 - **Note di lavoro fuori dal repository**: `CONTEXT.md` e `TASKS.md` passano in un repository privato, perché
   questo è pubblico. Nessun effetto sulle installazioni: né il programma né `update.sh` li usano (`AGENTS.md`,
   `.gitignore`).
@@ -122,7 +125,7 @@ Copie dei NAS: lettura con sudo sull'endpoint di origine.
 
 ## [3.66.0] - 2026-12-28
 
-Copie dei NAS: si vede cosa c'è, cosa si copia e quali diritti bloccano; difetti delle repliche dati visti a DTS il 28/12.
+Copie dei NAS: si vede cosa c'è, cosa si copia e quali diritti bloccano; difetti delle repliche dati visti in un'installazione il 28/12.
 
 **Da sapere prima di aggiornare**
 - Dopo l'aggiornamento conviene rifare il catalogo du dei job NAS: solo il catalogo nuovo sa dire quali cartelle l'utente dell'origine non legge.
@@ -141,7 +144,7 @@ Copie dei NAS: si vede cosa c'è, cosa si copia e quali diritti bloccano; difett
 - **L'utente con cui si legge è visibile** su ogni job e su ogni endpoint, in evidenza se è root.
 
 ### Corretto
-- Repliche dati (difetti visti a DTS il 28/12): un job con origine LINUX e `base_path` aperto mostra di nuovo le cartelle che copia (lo sfoglia partiva dalla radice del NAS) e il selettore le elenca per nome; la pianificazione mostrata e modificata viene dal cron quando `schedule_config` manca o dice altro (prima il modale rimetteva nel cron l'orario vecchio); il catalogo `du` segna le cartelle illeggibili per l'utente dell'origine o crollate rispetto al catalogo prima, lo dice in elenco, e il giro con cartelle illeggibili finisce «avviso». Prove in `backend/tests/test_difetti_dts_2026_12_28.py`.
+- Repliche dati (difetti visti in un'installazione il 28/12): un job con origine LINUX e `base_path` aperto mostra di nuovo le cartelle che copia (lo sfoglia partiva dalla radice del NAS) e il selettore le elenca per nome; la pianificazione mostrata e modificata viene dal cron quando `schedule_config` manca o dice altro (prima il modale rimetteva nel cron l'orario vecchio); il catalogo `du` segna le cartelle illeggibili per l'utente dell'origine o crollate rispetto al catalogo prima, lo dice in elenco, e il giro con cartelle illeggibili finisce «avviso». Prove in `backend/tests/test_difetti_2026_12_28.py`.
 
 ## [3.65.0] - 2026-12-28
 
@@ -244,7 +247,7 @@ Revisione di fine anno: le operazioni che toccano i dischi leggono prima com'è 
 ## [3.61.2] - 2026-12-25
 
 ### Correzioni
-- Avviso «UUID SMBIOS duplicati»: le repliche fatte da Veeam Backup for Proxmox (riconosciute dalle sezioni `[VeeamRP-…]` nella configurazione) non contano più come doppioni. Veeam copia di proposito l'identità della sorgente nella sua replica spenta, e il `qm set` suggerito l'avrebbe rifatto Veeam al giro dopo (Domarc, 25/12: VM 108 «DA-SNS-rp-veeam» su PX-NAS con l'uuid della VM 423 «DA-MANAGER»). Se lo stesso uuid lo porta anche un'altra VM vera, l'avviso resta (`backend/services/uuid_duplicati.py`, `backend/services/scheduler.py`).
+- Avviso «UUID SMBIOS duplicati»: le repliche fatte da Veeam Backup for Proxmox (riconosciute dalle sezioni `[VeeamRP-…]` nella configurazione) non contano più come doppioni. Veeam copia di proposito l'identità della sorgente nella sua replica spenta, e il `qm set` suggerito l'avrebbe rifatto Veeam al giro dopo (Domarc, 25/12: VM 108 «app-1-rp-veeam» su pve-dr con l'uuid della VM 423 «app-1»). Se lo stesso uuid lo porta anche un'altra VM vera, l'avviso resta (`backend/services/uuid_duplicati.py`, `backend/services/scheduler.py`).
 
 ## [3.61.1] - 2026-12-21
 
@@ -306,7 +309,7 @@ Revisione di fine anno: le operazioni che toccano i dischi leggono prima com'è 
 - Repliche, menu «Nuovo job»: «Replica via PBS» creava ancora il tipo vecchio (backup e ripristino completo a ogni giro) con lo stesso nome della replica PBS nuova, che dalla 3.54.0 ha una pagina sua. Ora la voce porta a quella pagina, sotto «In altre pagine» insieme a «Backup verso PBS»; il tipo vecchio si chiama «Ripristino completo via PBS» ovunque (scheda, finestra del job, dashboard) e la sua scheda compare solo se ci sono job di quel tipo (`frontend/src/views/Replication.vue`, `frontend/src/components/jobs/JobModal.vue`, locali).
 
 ### Correzioni
-- `update_db_schema.py` lanciato da `update.sh` falliva con `NameError: cifra_segreti_in_chiaro` e annullava la migrazione (la rifaceva poi `main.py` all'avvio): il blocco `if __name__` stava prima della funzione, ora è in fondo. Visto aggiornando DTS alla 3.58.0 (`backend/update_db_schema.py`).
+- `update_db_schema.py` lanciato da `update.sh` falliva con `NameError: cifra_segreti_in_chiaro` e annullava la migrazione (la rifaceva poi `main.py` all'avvio): il blocco `if __name__` stava prima della funzione, ora è in fondo. Visto aggiornando un'installazione alla 3.58.0 (`backend/update_db_schema.py`).
 
 ## [3.58.0] - 2026-12-13
 
@@ -315,7 +318,7 @@ Revisione di fine anno: le operazioni che toccano i dischi leggono prima com'è 
 - La chiave del pannello: nasce spenta, la crea, rifà o revoca un admin da Impostazioni → Generale → «Pannello nella UI di Proxmox», si salva solo come impronta e si vede una volta; apre solo i job di una VM e il loro avvio, agisce a nome dell'admin che l'ha creata e smette di valere se quell'admin non lo è più. Login, 2FA e ruoli non cambiano (`frontend/src/views/settings/PannelloProxmox.vue`).
 - Voce «DA-PXREPL» nel menu Datacenter della UI di Proxmox, che apre l'app in una scheda a parte col suo accesso; si installa nodo per nodo con `pve_ui/installa-ui.sh attiva <url>` e un hook di apt la rimette dopo gli aggiornamenti di pve-manager. È fuori dall'app: non serve un rilascio (`pve_ui/`).
 - Disegno della replica di VM senza ZFS, su qualunque storage, in due strade: via PBS confrontando gli indici dei backup, oppure con un motore proprio sulle dirty bitmap di QEMU; serve ai clienti con LVM-thin, directory, NFS o Ceph, che oggi restano senza replica ([docs/replica-senza-zfs.md](docs/replica-senza-zfs.md)).
-- Applicatore di prova: comando `verifica-disco`, che rilegge tutto il disco della replica e lo confronta con l'indice del backup; la prova in laboratorio (DA-PX-04 → PX-NAS) ha dato una replica identica allo snapshot nuovo (`scripts/prove/replica-pbs/PROVA.md`).
+- Applicatore di prova: comando `verifica-disco`, che rilegge tutto il disco della replica e lo confronta con l'indice del backup; la prova in laboratorio (pve-4 → pve-dr) ha dato una replica identica allo snapshot nuovo (`scripts/prove/replica-pbs/PROVA.md`).
 - Prova della strada via PBS, fuori dal prodotto: applicatore che scrive sul disco della replica solo i blocchi cambiati fra due snapshot, a vuoto di serie, e procedura di laboratorio (`scripts/prove/replica-pbs/`).
 
 ### Correzioni
@@ -373,7 +376,7 @@ Revisione di fine anno: le operazioni che toccano i dischi leggono prima com'è 
 ## [3.51.1] - 2026-12-13
 
 ### Correzioni
-- «Nuovo PC» dei client Salvanza non creava il gettone: sul PBS `proxmox-backup-manager user generate-token` non accetta `--output-format` e stampa «Result: {…}» su più righe; ora si legge così (`backend/services/client_salvanza/pbs.py`). Visto alla prima prova a Domarc, provato sul PBS-DA con un PC di sonda: gettone, permesso e revoca.
+- «Nuovo PC» dei client Salvanza non creava il gettone: sul PBS `proxmox-backup-manager user generate-token` non accetta `--output-format` e stampa «Result: {…}» su più righe; ora si legge così (`backend/services/client_salvanza/pbs.py`). Visto alla prima prova a Domarc, provato sul pbs-1 con un PC di sonda: gettone, permesso e revoca.
 
 ## [3.51.0] - 2026-12-13
 
@@ -412,7 +415,7 @@ Riccardo, 11/12: terza revisione, fatta sulla 3.49.0; undici rilievi verificati 
 ## [3.49.1] - 2026-12-11
 
 ### Correzioni
-- **Repliche dati, cartelle non lette**: una cartella intera che rsync non riesce ad aprire sull'origine (a DTS 14 cartelle con «Permission denied») contava come «2 file non copiati» e la corsa chiudeva «riuscita». Ora il resoconto apre con «ATTENZIONE: N cartelle non lette, NON copiate» e il loro elenco, la corsa chiude «con avvisi» e manda l'avviso anche a chi ha scelto «solo sui fallimenti». Le cartelle che non esistono più sull'origine sono elencate a parte e non danno attenzione (`backend/services/nas_sync/resoconto.py`, `execution.py`, `notifications.py`).
+- **Repliche dati, cartelle non lette**: una cartella intera che rsync non riesce ad aprire sull'origine (in un'installazione 14 cartelle con «Permission denied») contava come «2 file non copiati» e la corsa chiudeva «riuscita». Ora il resoconto apre con «ATTENZIONE: N cartelle non lette, NON copiate» e il loro elenco, la corsa chiude «con avvisi» e manda l'avviso anche a chi ha scelto «solo sui fallimenti». Le cartelle che non esistono più sull'origine sono elencate a parte e non danno attenzione (`backend/services/nas_sync/resoconto.py`, `execution.py`, `notifications.py`).
 
 ## [3.49.0] - 2026-12-11
 
@@ -562,7 +565,7 @@ Riccardo, 11/12: «procedi con altre correzioni di sicurezza» (rilievi della va
 ## [3.39.2] - 2026-12-10
 
 ### Modifiche
-- **Repliche dati, resoconto della corsa**: il registro di una corsa riuscita non è più l'uscita grezza di rsync ma un resoconto: file controllati e cartelle a tutti i livelli, file copiati con i byte, già uguali, non copiati con l'elenco, regole di esclusione, e una riga per ogni cartella di primo livello dove c'era qualcosa da copiare. I numeri vengono dalle statistiche di rsync (`--stats`), perché il contatore ricavato dalle righe dei file ne perdeva (65.980 contro 69.048 su una cartella di DTS). Anche «file trasferiti» e «byte trasferiti» del job vengono da lì (`backend/services/nas_sync/resoconto.py`).
+- **Repliche dati, resoconto della corsa**: il registro di una corsa riuscita non è più l'uscita grezza di rsync ma un resoconto: file controllati e cartelle a tutti i livelli, file copiati con i byte, già uguali, non copiati con l'elenco, regole di esclusione, e una riga per ogni cartella di primo livello dove c'era qualcosa da copiare. I numeri vengono dalle statistiche di rsync (`--stats`), perché il contatore ricavato dalle righe dei file ne perdeva (65.980 contro 69.048 su una cartella di un cliente). Anche «file trasferiti» e «byte trasferiti» del job vengono da lì (`backend/services/nas_sync/resoconto.py`).
 
 ### Correzioni
 - **Repliche dati**: nel passo finale le cartelle già copiate erano escluse per nome a qualunque livello; una sottocartella con lo stesso nome dentro una cartella nuova veniva saltata. Ora l'esclusione vale solo al primo livello.
@@ -629,7 +632,7 @@ Giro di verifica su tutte le pagine fatto a Domarc: orari, dati dei nodi e tempi
 
 ### Correzioni
 - **Orari un'ora indietro (due d'estate)**: il server salva in UTC e manda la data senza fuso, il browser la leggeva come ora locale. Un job delle 02:00 risultava eseguito alle 01:04. Ora `frontend/src/utils/formato.ts` tratta come UTC le date senza fuso, e le pagine che formattavano per conto loro (Snapshot VM, Host Backup, Migrazioni, registri PBS, repliche file) passano di lì. Tolta la scritta «(UTC)» dal selettore dell'orario e dalla dashboard: la pianificazione è in ora locale del server.
-- **Wizard di replica, spazio libero della destinazione sbagliato**: dall'output di `pvesm status` si prendeva la colonna del totale al posto di quella dello spazio disponibile, e il valore in KiB veniva letto come byte. ZFS-LARGE su PX-NAS mostrava «liberi 18 GiB» con 8,8 TiB liberi.
+- **Wizard di replica, spazio libero della destinazione sbagliato**: dall'output di `pvesm status` si prendeva la colonna del totale al posto di quella dello spazio disponibile, e il valore in KiB veniva letto come byte. ZFS-LARGE su pve-dr mostrava «liberi 18 GiB» con 8,8 TiB liberi.
 - **Dashboard, carico a 5 minuti sempre 0**: il comando spezzava male l'output di `uptime`, e nella colonna dei 15 minuti finiva il valore dei 5. Ora si legge `/proc/loadavg`.
 - **Menu, «Dashboard» evidenziata su ogni pagina** insieme alla voce giusta.
 - **Wizard di replica, passo Destinazione**: senza nodo scelto comparivano insieme «Scegli prima un nodo» e «Nessuno storage disponibile».
@@ -744,8 +747,8 @@ Job, esiti e spazi del PBS dentro il prodotto: lettura in cache, scheda «Stato 
 ## [3.29.1] - 2026-12-09
 
 ### Correzioni
-- **Esiti dei lavori: sync dei file, sync NAS e snapshot VM non mandavano l'esito** se il job aveva le notifiche su «mai» (e i successi con «solo errori»): quei tre lavori filtrano per modalità di notifica prima di arrivare al punto che manda l'esito. Ora l'esito al collettore parte sempre, prima dei filtri della mail. Trovato alla prima prova di Riccardo su una sync dei file a DTS.
-- **Il mittente in Graylog era sovrascritto** dalla sorgente del lavoro (a DTS «DTS-PX-UP:ZFS/vm-103-disk-0» al posto di `dapx-repl`): nel JSON i campi si chiamano ora `job_source` e `job_destination`.
+- **Esiti dei lavori: sync dei file, sync NAS e snapshot VM non mandavano l'esito** se il job aveva le notifiche su «mai» (e i successi con «solo errori»): quei tre lavori filtrano per modalità di notifica prima di arrivare al punto che manda l'esito. Ora l'esito al collettore parte sempre, prima dei filtri della mail. Trovato alla prima prova di Riccardo su una sync dei file in un'installazione.
+- **Il mittente in Graylog era sovrascritto** dalla sorgente del lavoro (in un'installazione «pve-a:ZFS/vm-103-disk-0» al posto di `dapx-repl`): nel JSON i campi si chiamano ora `job_source` e `job_destination`.
 
 ## [3.29.0] - 2026-12-09
 
@@ -849,7 +852,7 @@ Ritorno all'originale dalla replica, e primo pezzo dell'interfaccia in due lingu
   `dapx-vecchio-…`, mai cancellato, e copia syncoid replica → origine) e «Completa»
   con fermo breve (spegnimento della replica, ultimo syncoid, configurazione
   dell'originale riscritta, accensione e controllo; se l'originale non risponde la
-  si spegne e si riaccende la replica). A DTS il 24/11 il ritorno del 3CX fatto a
+  si spegne e si riaccende la replica). In un'installazione il 24/11 il ritorno del centralino fatto a
   mano ha lasciato la VM isolata tre minuti, perché la configurazione della replica
   portava il bridge della destinazione: per questo a ogni corsa il job ora salva la
   configurazione dell'originale (nome, rete, onboot, tag, uuid) e al ritorno
@@ -870,7 +873,7 @@ Migliorie dopo la verifica delle due installazioni del 24/11.
 ### Aggiunte
 
 - **Recupero all'avvio delle corse saltate** (Impostazioni → Generale → Scheduler,
-  spento di default). A DTS il container è rimasto spento dal 12 al 24/11: alla
+  spento di default). In un'installazione il container è rimasto spento dal 12 al 24/11: alla
   ripartenza ogni job ha aspettato il suo prossimo orario, quello settimanale
   un'altra settimana. Con l'opzione accesa, nei primi cinque minuti dopo l'avvio
   un job che ha saltato l'ultimo orario parte subito, una volta; un job mai
@@ -885,7 +888,7 @@ Migliorie dopo la verifica delle due installazioni del 24/11.
   prima risposta, non in linea dopo tre giri senza. Prima lo scriveva solo il
   «Test» a mano.
 - **`update.sh` tiene le ultime 10 copie** del database e del file d'ambiente e
-  limita il journal a 200 MB (a Domarc 36 copie, a DTS 502 MB di journal). La
+  limita il journal a 200 MB (a Domarc 36 copie, in un'installazione 502 MB di journal). La
   rotazione parte dall'aggiornamento successivo a questo.
 - Frontend: `npm run lint` e `npm run build:check` di nuovo verdi.
 
@@ -911,13 +914,13 @@ Richieste di Riccardo del 24/11 dopo la verifica delle due installazioni.
 
 ## [3.24.5] - 2026-11-24
 
-Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
+Correzioni nate dalla verifica delle due installazioni del 24/11.
 
 ### Correzioni
 
 - **Il backup della configurazione non fallisce più con un messaggio vuoto.** `tar`
   esce con 1 quando un file cambia mentre lo legge (capita con `/etc/pve`) e il suo
-  stderr veniva buttato: a Domarc DA-PX-04 ha dato tre «Errore creazione backup:» in
+  stderr veniva buttato: a Domarc pve-4 ha dato tre «Errore creazione backup:» in
   14 giorni senza dire perché. Ora l'uscita 1 con archivio non vuoto è un avviso nel
   log; ogni altro errore riporta il codice di uscita e il messaggio del nodo.
 - **La pulizia del registro di audit funziona.** Cancellava per una colonna
@@ -939,7 +942,7 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
 ### Correzioni
 
 - **Il riepilogo dice «Saltato: disco precedente fallito» invece di «Non partito».**
-  I dischi di una VM si replicano in fila e la fila si ferma al primo fallito: a DTS
+  I dischi di una VM si replicano in fila e la fila si ferma al primo fallito: in un'installazione
   il disco 0 della VM 114 è rimasto fermo dal 27/10 all'8/11 e il riepilogo lo
   chiamava «non partito», come un guasto dello scheduler.
 - **«VMID già in uso» non è più «Registrazione VM fallita» se la VM è la replica.**
@@ -951,7 +954,7 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
 ### Correzioni
 
 - **Al massimo 4 repliche insieme, le altre in coda.** Ogni replica tiene una
-  connessione al database per tutto il trasferimento: l'8/11 a DTS dodici VM
+  connessione al database per tutto il trasferimento: l'8/11 in un'installazione dodici VM
   rilanciate insieme hanno esaurito il pool (5 + 10), cinque non sono mai partite,
   il «Esegui» del backup config ha dato 500 e la registrazione della replica della
   VM 117 è saltata. Ora chi supera il tetto aspetta prima di aprire la connessione;
@@ -963,9 +966,9 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
 
 ### Correzioni
 
-- **Le chiavi SSH del cluster non si perdono più.** Il 06/11 a DTS il file
+- **Le chiavi SSH del cluster non si perdono più.** Il 06/11 in un'installazione il file
   `/etc/pve/priv/authorized_keys` (condiviso dai tre nodi) è rimasto senza la chiave
-  dell'orchestratore e senza quella di DTS-PX-04: repliche e backup della configurazione
+  dell'orchestratore e senza quella di pve-c: repliche e backup della configurazione
   fermi per due giorni. Ogni corsa di ogni job riscriveva l'intero file, con un tmp dal
   nome fisso e senza serializzazione; con più job insieme una corsa leggeva il file mentre
   un'altra lo troncava. Ora: se la chiave c'è già il file non si tocca, se manca si
@@ -992,7 +995,7 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
 
 ### Correzioni
 
-- **Lo scheduler non muore più in silenzio.** Su dts-repl il loop si è
+- **Lo scheduler non muore più in silenzio.** Su un'appliance il loop si è
   bloccato il 21/09 alle 15:52 dentro un SSH a un nodo (connessione mezza
   morta durante una tempesta di rete: `recv_exit_status()` non ha timeout) e
   per nove ore non ha fatto niente — niente corse, niente cache, niente
@@ -1018,7 +1021,7 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
   snapshot.** Il controllo leggeva tutte le righe `smbios1:` di ogni `.conf`,
   comprese quelle dentro le sezioni `[snapshot]`: in una replica registrata
   prima della 3.22.0 e corretta a mano con `qm set` quelle sezioni portano
-  ancora l'uuid della sorgente, e il primo giro su DTS ha segnalato due
+  ancora l'uuid della sorgente, e il primo giro in un'installazione ha segnalato due
   coppie (9104, 9115) che non lo erano — la sezione principale era a posto.
   Ora conta solo la prima riga per file (`grep -m1`, e il parser tiene la
   prima occorrenza), come fa Veeam. (`services/uuid_duplicati.py`,
@@ -1105,7 +1108,7 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
   **link simbolico** a `/etc/pve/priv/authorized_keys`, condiviso dal cluster:
   il `mv` lo sostituiva con un file normale, scollegato dal cluster, e da lì
   in poi il nodo non riconosceva più la chiave dell'appliance
-  («Authentication failed», PX-04 di DTS dal 9 settembre). Ora si scrive
+  («Authentication failed», il nodo di destinazione di un cliente dal 9 settembre). Ora si scrive
   **attraverso** il link (`cat tmp > file`). Sul nodo colpito il link va
   ripristinato a mano: `ln -sf /etc/pve/priv/authorized_keys
   /root/.ssh/authorized_keys` (prima di farlo, verificare che il file
@@ -1113,7 +1116,7 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
 - **Backup della configurazione host che non partivano mai.** La pagina
   proponeva «Giornaliero» e «Settimanale» salvando le parole `daily` e
   `weekly` al posto di un cron; lo scheduler le scartava a ogni avvio
-  («Cron non valido 'daily'») e il job restava fermo senza fallire — su DTS
+  («Cron non valido 'daily'») e il job restava fermo senza fallire — in un'installazione
   tre nodi con backup di luglio e agosto. Ora: la pagina manda cron veri
   (`0 1 * * *`, `0 1 * * 0`) e li mostra in chiaro; l'API rifiuta con 422
   una pianificazione che non sia un cron; la migrazione
@@ -1134,8 +1137,8 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
 ### Correzioni
 
 - **Tempesta SSH verso il nodo di destinazione, che faceva fallire le proprie
-  repliche.** Su DTS `dts-repl` apriva ~2.000 connessioni SSH fallite l'ora
-  verso PX-04: `sshd` raggiungeva `MaxStartups` e scartava a caso — le
+  repliche.** In un'installazione l'appliance apriva ~2.000 connessioni SSH fallite l'ora
+  verso la destinazione: `sshd` raggiungeva `MaxStartups` e scartava a caso — le
   registrazioni delle VM replicate («Registrazione VM fallita: Error reading
   SSH protocol banner» su ogni run), i dischi successivi al primo fallito di
   un gruppo (VM-109 ferma dal 5/9), e perfino il proxy interno del cluster
@@ -1218,8 +1221,8 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
 - **Allarme falso: sei repliche puntuali dichiarate «non partite».** La regola
   introdotta lo stesso giorno diceva «pianificato + zero esecuzioni in 24 ore =
   fermo», e per un job **settimanale** è vera sei giorni su sette. Il primo
-  riepilogo generato sui dati veri ha gridato al guasto su DA-RDH, chr-7.9.2,
-  DA-ESVA e DA-VulcAn — repliche del lunedì, del mercoledì e del venerdì, tutte
+  riepilogo generato sui dati veri ha gridato al guasto su vm-a, vm-b,
+  vm-c e vm-d — repliche del lunedì, del mercoledì e del venerdì, tutte
   arrivate sul loro slot. Adesso «fermo» lo decide `check_job_overdue`, che il
   progetto aveva già, usa il cron in **ora locale** e dice la cosa giusta:
   *in ritardo se l'ultima corsa è precedente all'ultimo slot atteso*. Due
@@ -1250,10 +1253,10 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
 - **Backup della configurazione host: pianificato su tutti e quattro i nodi.**
   Non era rotto — non era **mai stato pianificato**: il job «Backup Config»
   esisteva dal 29 aprile con `schedule = None` ed era partito una volta sola,
-  a mano, il 3 maggio. Copriva inoltre il solo DA-PX-01, cioè un nodo su
-  quattro. Creati i job per DA-PX-02/03/04 e messo un orario notturno
+  a mano, il 3 maggio. Copriva inoltre il solo pve-1, cioè un nodo su
+  quattro. Creati i job per pve-2/3/4 e messo un orario notturno
   scaglionato di dieci minuti (01:00, 01:10, 01:20, 01:30), retention 7 come
-  quello esistente. Verificato eseguendone uno davvero su DA-PX-04: riuscito,
+  quello esistente. Verificato eseguendone uno davvero su pve-4: riuscito,
   239 KB, con la sua riga in `job_logs`.
 
 
@@ -1449,7 +1452,7 @@ Correzioni nate dalla verifica delle due installazioni (Domarc e DTS) del 24/11.
 
 ## [3.20.0] - 2026-07-24
 
-Remediation non-breaking a tappeto: N+1, sicurezza log, Docker. Deploy solo su dev (.199).
+Remediation non-breaking a tappeto: N+1, sicurezza log, Docker. Deploy solo sull'installazione di sviluppo.
 
 ### Ottimizzazioni
 - **Query N+1 nelle liste (P-04)**: le liste job Backup PBS, Recovery, Host Backup e Migration precaricano i nodi una volta sola invece di 1-2 query per job; Recovery usa una query unica per le durate ultime fasi (`backup_jobs.py`, `recovery_jobs.py`, `host_backup.py`, `migration_jobs.py`).
@@ -1465,7 +1468,7 @@ Remediation non-breaking a tappeto: N+1, sicurezza log, Docker. Deploy solo su d
 
 ## [3.19.0] - 2026-07-24
 
-Remediation Wave 2 (performance). Deploy solo su installazione dev (.199).
+Remediation Wave 2 (performance). Deploy solo sull'installazione di sviluppo.
 
 ### Ottimizzazioni
 - **Event loop non più bloccato (P-09/P7)**: invio email SMTP (bloccante) spostato in thread (`asyncio.to_thread`) in notifiche job, riepilogo giornaliero e test email (`notification_service.py`, `settings.py`).
@@ -1478,7 +1481,7 @@ Remediation Wave 2 (performance). Deploy solo su installazione dev (.199).
 
 ## [3.18.1] - 2026-07-24
 
-Remediation Wave 3 (robustezza e bug residui). Deploy solo su installazione dev (.199).
+Remediation Wave 3 (robustezza e bug residui). Deploy solo sull'installazione di sviluppo.
 
 ### Correzioni
 - **Migrazioni schema (C-09)**: un errore di `update_db_schema` allo startup non è più silenziato a warning — ora log a livello ERROR con stacktrace e stato riportato in `/api/health` (`checks.schema`), così un endpoint che fallisce per colonna mancante è correlabile subito (`main.py`).
@@ -1617,7 +1620,7 @@ Remediation Wave 0 + sicurezza non-breaking (audit 2026-07-23). Backup DB pre-re
 - Replica file: esclusione **obbligatoria** di `#snapshot`, `@Snapshot`, `#recycle`, `@eaDir` e cartelle di sistema; nessuno storico sorgente — versioning solo snapshot QNAP (`exclude_presets.py`).
 - UI replica file: visualizzazione **compatta** origine → destinazione (una riga per cartella, senza tabella estesa).
 - Replica file Synology → QNAP: destinazione limitata alla **share QNAP** (es. `/share/DATI`); la sottostruttura Synology viene ereditata senza annidamenti extra (`normalize_qnap_dest_share`, `FolderBrowser` share-only).
-- Replica file Synology → QNAP: ogni sorgente mantiene la **struttura share** su DATI (`/Comune/foo` → `DATI/Comune/foo`, `/Duerre` → `DATI/Duerre`) invece di finire tutte sotto la stessa sottocartella staging (`path_utils.py`, `file_sync_service.py`).
+- Replica file Synology → QNAP: ogni sorgente mantiene la **struttura share** su DATI (`/Comune/foo` → `DATI/Comune/foo`, `/Disegni` → `DATI/Disegni`) invece di finire tutte sotto la stessa sottocartella staging (`path_utils.py`, `file_sync_service.py`).
 - UI job replica: **browser cartelle QNAP** per path staging destinazione (come sorgente); normalizzazione `/DATI` → `/share/DATI` (`FolderBrowser.vue`, `FileReplJobModal.vue`, `path_utils.py`).
 - Browse Synology: cache sessione condivisa, SynoToken e retry automatico su errori 106/107/119 (`synology_client.py`).
 
@@ -1723,7 +1726,7 @@ Remediation Wave 0 + sicurezza non-breaking (audit 2026-07-23). Backup DB pre-re
 - Documentazione design e setup QNAP h6.0 (`docs/superpowers/specs/2026-07-17-nas-worm-replication-design.md`, `docs/file-replication-setup-qnap-h6.md`).
 
 ### Fix
-- **Wizard replica (syncoid → PX-NAS)**: caricamento nodi all'apertura modale, dropdown storage ZFS, auto-selezione `ZFS-LARGE/replica` (`JobModal.vue`, `StoragePicker.vue`).
+- **Wizard replica (syncoid → pve-dr)**: caricamento nodi all'apertura modale, dropdown storage ZFS, auto-selezione `ZFS-LARGE/replica` (`JobModal.vue`, `StoragePicker.vue`).
 - **Dischi ISO/CD-ROM**: esclusi dalla replica syncoid per default; checkbox disabilitati nel wizard; config VM destinazione senza ISO montate (`proxmox_service.py`, `JobModal.vue`, `sync_jobs.py`).
 - **Wizard replica (pve_native)**: storage destinazione visibile nello step Destinazione; risolto blocco con "Avanti" disabilitato senza picker (`JobModal.vue`, `StoragePicker.vue`). monitor syncoid segna `failed` dopo timeout (~6h); reconcile PVE native/BTRFS; correzione automatica log con `completed_at` ma status `started`/`running` (`sync_job_execution.py`, `sync_job_reconciliation.py`, `scripts/db_maintenance.py`).
 - **Schema DB**: migrazioni per `sync_jobs.force_cpu_host`, `recovery_jobs.notify_on_each_run`, `backup_jobs.notify_on_each_run` (`update_db_schema.py`).
@@ -1758,7 +1761,7 @@ Remediation Wave 0 + sicurezza non-breaking (audit 2026-07-23). Backup DB pre-re
 ### Aggiunte (precedenti)
 - **Alert replica in ritardo**: notifica proattiva email/Telegram/webhook quando VM/gruppi schedulati saltano slot cron (`notification_service`, `scheduler`, cooldown 6h).
 - **Dashboard pianificazione**: widget salute replica con prossima run, slot saltati e tabella VM/gruppi collassabile (`Dashboard.vue`, `replication_health_service`).
-- **Script cleanup produzione**: `scripts/cleanup_production_layout.sh` archivia file legacy non tracciati su CT332.
+- **Script cleanup produzione**: `scripts/cleanup_production_layout.sh` archivia file legacy non tracciati nel container di prova.
 - **Test salute replica**: copertura slot cron, aggregazione gruppi VM e alert (`test_replication_health.py`).
 - **CI GitHub Actions**: pytest backend + build frontend su push/PR (`/.github/workflows/ci.yml`).
 - **Salute replica in dashboard**: widget job schedulati in ritardo vs ultimo slot cron (`/api/dashboard/replication-health`, `Dashboard.vue`).
@@ -1824,7 +1827,7 @@ Remediation Wave 0 + sicurezza non-breaking (audit 2026-07-23). Backup DB pre-re
 - `get_current_user` accetta `sub` numerico o username (token legacy) senza HTTP 500 (`backend/routers/auth.py`).
 - UI aggiornamento: feedback errori HTTP, bulk include nodi mancanti (`frontend/src/views/SanoidSyncoid.vue`).
 - Fix parser `pvecm status` per formato PVE moderno (`Name:` invece di `Cluster Name:`) in `cluster_service.py`.
-- Nuovo endpoint `GET /api/ha/cluster-entry` per scegliere il nodo PVE entry point del cluster (esclude standalone come PX-NAS).
+- Nuovo endpoint `GET /api/ha/cluster-entry` per scegliere il nodo PVE entry point del cluster (esclude standalone come pve-dr).
 
 ### Aggiunte
 - Verifica versioni Sanoid/Syncoid sui nodi PVE vs ultima release GitHub (`backend/services/sanoid_version_service.py`, `ssh_service.check_syncoid_installed`).

@@ -23,7 +23,7 @@ CHIAVE = "attesa_s3"
 # Attese fra un tentativo e il successivo, in minuti; dopo l'ultima si resta lì.
 ATTESE_MIN = (5, 15, 30, 60)
 
-# Frasi della libreria S3 di rclone: vengono solo dal lato S3. Provato il 10/12 sull'LXC 332
+# Frasi della libreria S3 di rclone: vengono solo dal lato S3. Provato il 10/12 nel container di prova
 # di Domarc con porta chiusa, host spento e nome inesistente: sempre «RequestError: send request failed».
 _SEGNI_S3 = (
     "requesterror: send request failed",

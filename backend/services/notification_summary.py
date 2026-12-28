@@ -108,7 +108,7 @@ def segna_dischi_saltati(jobs: list[dict[str, Any]]) -> None:
     disco fallito o fermo: quelli dopo non partono. Li segna con
     `saltato_dopo` (il nome del disco che li ha fermati) perché il riepilogo
     dica «saltato» e non «non partito», che sembrava un guasto dello
-    scheduler (DTS, VM 114 disco 0 fermo dal 27/10 all'8/11/2026)."""
+    scheduler (VM 114 disco 0 fermo dal 27/10 all'8/11/2026)."""
     gruppi: dict[str, list[dict[str, Any]]] = {}
     for j in jobs:
         g = j.get("vm_group_id")
@@ -148,7 +148,7 @@ def _stato(job: dict[str, Any]) -> str:
         return "failed"
     if job.get("in_ritardo"):
         # Disco dopo uno fallito nella stessa VM: la catena del gruppo si è
-        # fermata prima di lui (DTS, VM 114, 27/10-08/11/2026).
+        # fermata prima di lui (VM 114, 27/10-08/11/2026).
         return "saltato" if job.get("saltato_dopo") else "fermo"
     ultimo = str(job.get("last_status") or "never_run")
     if ultimo in ml.STATI:
@@ -410,7 +410,7 @@ def render_testo(summary: dict[str, Any], *, impianto: str) -> str:
             )
             righe += [capo, f"    {sotto}"]
             # I dataset distinguono job che replicano la stessa VM (dischi
-            # diversi): senza, nel testo comparivano tre righe «DA-SEVEN (404)»
+            # diversi): senza, nel testo comparivano tre righe «gestionale (404)»
             # identiche e non si capiva quale fosse quale.
             da, a = job.get("source_dataset"), job.get("dest_dataset")
             if da or a:

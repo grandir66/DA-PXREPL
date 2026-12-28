@@ -1,7 +1,7 @@
 """Diritti di lettura dell'utente dell'origine e mappa di ciò che il NAS contiene.
 
 Riccardo, 28/12/2026: «vedere cosa esiste e poterlo copiare, vedere che diritti
-bloccano la copia file». A DTS il diritto dato sulla share non arrivava alle
+bloccano la copia file». In un'installazione il diritto dato sulla share non arrivava alle
 sottocartelle con permessi propri, e il programma non lo diceva.
 
 Tutto in sola lettura, via SSH con l'utente dell'endpoint: si vede quello che

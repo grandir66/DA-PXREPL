@@ -8,14 +8,14 @@ T0 = datetime(2026, 12, 10, 8, 0)
 
 
 def test_errori_di_rete_si_riprovano():
-    # frase vera di rclone 1.60 sull'LXC 332, porta chiusa (10/12/2026)
-    assert a.e_blocco_s3('Failed to copy: RequestError: send request failed\ncaused by: Get "http://192.168.4.197:9999/da-repl')
+    # frase vera di rclone 1.60 container di prova, porta chiusa (10/12/2026)
+    assert a.e_blocco_s3('Failed to copy: RequestError: send request failed\ncaused by: Get "http://192.168.50.197:9999/da-repl')
     assert a.e_blocco_s3("operation error S3: PutObject, StatusCode: 503, ServiceUnavailable")
     assert a.e_blocco_s3('Get "https://s3.local/x": context deadline exceeded', "s3.local")
 
 
 def test_rete_del_nas_non_e_s3():
-    assert not a.e_blocco_s3("dial tcp 172.16.1.10:445: connect: connection refused", "192.168.4.197")
+    assert not a.e_blocco_s3("dial tcp 172.20.0.10:445: connect: connection refused", "192.168.50.197")
     assert not a.e_blocco_s3("dial tcp 10.0.0.5:443: connection refused")
 
 

@@ -50,7 +50,7 @@ def test_build_exec_start_https_with_certs(tmp_path, monkeypatch):
 
 # --- sync_systemd_unit: dove finiscono le righe e dove vanno i log ----------
 #
-# Su dts-repl (2026-09-13) l'unit aveva le due `Environment="DAPX_*"` sotto
+# su un'appliance (2026-09-13) l'unit aveva le due `Environment="DAPX_*"` sotto
 # [Install] — accodate in fondo al file, ignorate da systemd con un warning a
 # ogni avvio — e `StandardOutput=append:` su un file che nessuno ruotava:
 # 934 MB in due mesi.

@@ -26,10 +26,10 @@ RISORSE = """[
  {"type":"node","node":"px-01","status":"online"},
  {"type":"node","node":"px-02","status":"online"},
  {"type":"node","node":"px-04","status":"online"},
- {"type":"qemu","vmid":101,"node":"px-02","name":"3CX-V20","status":"running"},
+ {"type":"qemu","vmid":101,"node":"px-02","name":"centralino","status":"running"},
  {"type":"qemu","vmid":103,"node":"px-01","name":"web","status":"running"},
  {"type":"lxc","vmid":200,"node":"px-01","name":"ct","status":"stopped"},
- {"type":"qemu","vmid":9101,"node":"px-04","name":"3CX-V20-replica","status":"stopped"},
+ {"type":"qemu","vmid":9101,"node":"px-04","name":"centralino-replica","status":"stopped"},
  {"type":"storage","storage":"local-zfs","node":"px-01"}
 ]"""
 
@@ -145,7 +145,7 @@ async def test_rifiutata_se_il_dataset_manca_sul_nodo_nuovo(db, cluster):
 
 @pytest.mark.asyncio
 async def test_nodo_nuovo_che_non_risponde_non_e_dataset_assente(db, cluster):
-    """`zfs list` fallito per trasporto (-1) non vale «manca» (DTS 2026-09-13)."""
+    """`zfs list` fallito per trasporto (-1) non vale «manca» (2026-09-13)."""
     n1, n2, n4 = cluster
     job = _job(db, n1, n4, vm_id=101)[0]
     ssh, _ = _ssh({"px-01": RISORSE}, dataset_exit=-1)

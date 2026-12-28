@@ -3,7 +3,7 @@
 from services.nas_sync.execution import _step_exclude_lines
 from services.nas_sync.resoconto import componi, frase_breve, leggi_statistiche, righe_problema
 
-# Forma vera, presa dalla prova a vuoto su /Duerre a DTS.
+# Forma vera, presa dalla prova a vuoto su /Disegni in un'installazione.
 STATS = [
     "Number of files: 73,173 (reg: 69,048, dir: 4,125)",
     "Number of created files: 12 (reg: 12)",
@@ -38,20 +38,20 @@ def test_righe_problema():
 
 def test_resoconto_dice_livelli_copiati_e_saltati():
     passi = [
-        {"etichetta": "/Duerre/ELENA", "statistiche": leggi_statistiche(STATS),
+        {"etichetta": "/Disegni/ELENA", "statistiche": leggi_statistiche(STATS),
          "problemi": ['rsync: send_files failed to open "a.xls": Permission denied (13)']},
-        {"etichetta": "/Duerre/GV", "statistiche": {"controllati": 10, "cartelle": 2, "copiati": 0,
+        {"etichetta": "/Disegni/GV", "statistiche": {"controllati": 10, "cartelle": 2, "copiati": 0,
                                                     "byte_totali": 100, "byte_copiati": 0}, "problemi": []},
     ]
-    testo = componi(nome_job="Duerre_share", origine="Synology-DTS2", destinazione="QNAP /share/DATI",
-                    percorsi=["/Duerre"], durata_sec=144, passi=passi, esclusioni=["*.lnk", "@eaDir"],
+    testo = componi(nome_job="Disegni_share", origine="Synology-NAS2", destinazione="QNAP /share/DATI",
+                    percorsi=["/Disegni"], durata_sec=144, passi=passi, esclusioni=["*.lnk", "@eaDir"],
                     nuovi=10, aggiornati=2)
-    assert testo.startswith("RESOCONTO — Duerre_share")
+    assert testo.startswith("RESOCONTO — Disegni_share")
     assert "69.058 file in 4.127 cartelle, a tutti i livelli" in testo
     assert "Copiati:      12 file" in testo and "10 nuovi, 2 aggiornati" in testo
     assert "Già uguali:   69.046" in testo
     assert "*.lnk" in testo and "Permission denied" in testo
-    assert "/Duerre/ELENA" in testo and "altre 1 cartelle: già uguali" in testo
+    assert "/Disegni/ELENA" in testo and "altre 1 cartelle: già uguali" in testo
     assert "to-chk" not in testo
     assert frase_breve(passi) == "69.058 file controllati, 12 copiati (7.2 MiB), 1 saltati"
 
@@ -61,14 +61,14 @@ def test_esclusione_delle_cartelle_fatte_solo_al_primo_livello():
 
 
 def test_cartelle_non_lette_non_sono_file_non_copiati():
-    """DTS, 11/12/2026: 14 cartelle di /Funzione «Permission denied» e la corsa
+    """11/12/2026: 14 cartelle di /Reparto «Permission denied» e la corsa
     chiudeva «riuscita, con 38 segnalazioni di file non copiati»."""
     from services.nas_sync.resoconto import cartelle_non_lette, componi, frase_breve, totali
 
     coda = "rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1462) [sender=3.1.2]"
     passi = [
-        {"etichetta": "/Funzione/Acquisti", "statistiche": {},
-         "problemi": ['rsync: change_dir "/volume2/Funzione/Acquisti" failed: Permission denied (13)', coda]},
+        {"etichetta": "/Reparto/Acquisti", "statistiche": {},
+         "problemi": ['rsync: change_dir "/volume2/Reparto/Acquisti" failed: Permission denied (13)', coda]},
         {"etichetta": "/Comune/Laser Kalo", "statistiche": {},
          "problemi": ['rsync: change_dir "/volume2/Comune/Laser Kalo" failed: No such file or directory (2)', coda]},
         {"etichetta": "/Comune/progetti", "statistiche": {"controllati": 10, "copiati": 1},
@@ -77,15 +77,15 @@ def test_cartelle_non_lette_non_sono_file_non_copiati():
     ]
     chiuse = cartelle_non_lette(passi)
     assert [(c["percorso"], c["motivo"], c["assente"]) for c in chiuse] == [
-        ("/volume2/Funzione/Acquisti", "Permission denied", False),
+        ("/volume2/Reparto/Acquisti", "Permission denied", False),
         ("/volume2/Comune/Laser Kalo", "No such file or directory", True),
     ]
     t = totali(passi)
     assert (t["non_lette"], t["assenti"], t["saltati"]) == (1, 1, 2)
-    testo = componi(nome_job="Funzione", origine="a", destinazione="b", percorsi=["/Funzione"],
+    testo = componi(nome_job="Reparto", origine="a", destinazione="b", percorsi=["/Reparto"],
                     durata_sec=5, passi=passi, esclusioni=[])
     assert "Esito: ATTENZIONE: 1 cartelle non lette sull'origine, NON copiate; 2 file non copiati" in testo
-    assert "  /volume2/Funzione/Acquisti — Permission denied" in testo
+    assert "  /volume2/Reparto/Acquisti — Permission denied" in testo
     assert "Non più presenti sull'origine: /volume2/Comune/Laser Kalo" in testo
     assert frase_breve(passi).startswith("ATTENZIONE: 1 cartelle non lette")
     # Senza cartelle chiuse resta com'era.

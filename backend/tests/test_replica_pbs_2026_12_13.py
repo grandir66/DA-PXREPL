@@ -223,13 +223,13 @@ def test_backup_senza_vm_non_e_riuscito_e_il_job_segue_la_vm():
     assert rp.snapshot_del_backup(vero.replace("Finished", "Failed"), 334) is None
     assert rp.snapshot_del_backup(vero, 33) is None
 
-    censiti = {"DA-PX-01": object(), "DA-PX-03": object()}
-    assert rp.nodo_della_vm({334: "DA-PX-03"}, 334, "DA-PX-03", censiti) == ("DA-PX-03", None)
-    assert rp.nodo_della_vm({334: "DA-PX-01"}, 334, "DA-PX-03", censiti) == ("DA-PX-01", None)
-    assert rp.nodo_della_vm(None, 334, "DA-PX-03", censiti) == ("DA-PX-03", None)
-    nodo, err = rp.nodo_della_vm({1: "DA-PX-01"}, 450, "DA-PX-04", censiti)
+    censiti = {"pve-1": object(), "pve-3": object()}
+    assert rp.nodo_della_vm({334: "pve-3"}, 334, "pve-3", censiti) == ("pve-3", None)
+    assert rp.nodo_della_vm({334: "pve-1"}, 334, "pve-3", censiti) == ("pve-1", None)
+    assert rp.nodo_della_vm(None, 334, "pve-3", censiti) == ("pve-3", None)
+    nodo, err = rp.nodo_della_vm({1: "pve-1"}, 450, "pve-4", censiti)
     assert nodo is None and "non è più nel cluster" in err
-    nodo, err = rp.nodo_della_vm({334: "ALTRO"}, 334, "DA-PX-03", censiti)
+    nodo, err = rp.nodo_della_vm({334: "ALTRO"}, 334, "pve-3", censiti)
     assert nodo is None and "non è censito" in err
 
 

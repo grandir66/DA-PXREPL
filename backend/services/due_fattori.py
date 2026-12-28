@@ -2,7 +2,7 @@
 
 Dal 11/12/2026, richiesta di Riccardo: «evitare di far accedere all'interfaccia
 solo con la password di utenti: un'opzione abilitabile utente per utente».
-Disegno e decisioni: docs/superpowers/plans/2026-12-11-verifica-in-due-passaggi.md.
+Disegno e decisioni: 2026-12-11-verifica-in-due-passaggi.md (DA-PXREPL-note).
 
 Zona rossa (autenticazione e segreti). Regole che questo modulo tiene:
 - il segreto TOTP sta nel database solo cifrato; se la cifratura non riesce non
@@ -164,7 +164,7 @@ def verifica_codice(
 
 
 def uri_otpauth(segreto: str, utente: str, sito: Optional[str]) -> str:
-    """Indirizzo da mettere nel codice QR. Il sito distingue Domarc da DTS nell'app."""
+    """Indirizzo da mettere nel codice QR. Nell'app distingue un sito dall'altro."""
     account = f"{utente}@{sito}" if sito else utente
     etichetta = f"{quote(EMITTENTE)}:{quote(account, safe='')}"
     return (

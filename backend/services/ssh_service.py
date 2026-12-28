@@ -55,7 +55,7 @@ class SSHService:
 
     # Dopo un connect fallito l'host resta in quarantena per questi secondi:
     # ogni chiamata nel frattempo fallisce subito, senza toccare la rete.
-    # Nato il 2026-09-13 su DTS: senza, ogni `execute` di ogni thread riapriva
+    # Nato il 2026-09-13 in un'installazione: senza, ogni `execute` di ogni thread riapriva
     # una connessione verso un nodo che le scartava (`MaxStartups`), e la
     # tempesta — ~2.000 connect falliti l'ora — teneva il nodo scartante.
     QUARANTENA_SEC = 60
@@ -182,7 +182,7 @@ class SSHService:
     # Keepalive: una connessione mezza morta (nodo spento col tasto, tempesta
     # L2) restava «active» per il pool e ogni comando su di lei si bloccava
     # in `recv_exit_status()` — per sempre, senza timeout, fermando lo
-    # scheduler intero (dts-repl, 21/09/2026, nove ore). Con il keepalive di
+    # scheduler intero (appliance, 21/09/2026, nove ore). Con il keepalive di
     # paramiko e il TCP_USER_TIMEOUT del kernel il trasporto si accorge in
     # ~2 minuti che dall'altra parte non c'e' piu' nessuno e si chiude.
     KEEPALIVE_S = 30

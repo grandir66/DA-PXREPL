@@ -1,7 +1,7 @@
 """FallBCK nel DA-PXREPL (alpha, 3.56.0).
 
 Riccardo, 13/12/2026: «abilitiamo la funzione e la usiamo per domarc ... alpha per gli altri».
-Il backup SQL di DA-SEVEN deve essere copy_only (i piani di manutenzione esistenti restano la
+Il backup SQL di gestionale deve essere copy_only (i piani di manutenzione esistenti restano la
 catena buona); le corse non riuscite si avvisano una volta sola e l'accensione non manda lo storico.
 """
 import pytest
@@ -63,7 +63,7 @@ def test_indirizzo_validato():
 def test_gruppo_pbs_col_nome_della_macchina():
     """13/12: .41 e .42 con host localhost finivano entrambe in db-postgres-localhost."""
     base = {"nome": "x", "tipo": "database", "agente_id": "a", "target_id": "t", "motore": "postgres"}
-    assert fallbck.corpo_job(base, "da-sns-dev.domarc.it")["db_config"]["backup_id"] == "db-postgres-da-sns-dev"
-    assert fallbck.corpo_job(base, "DA-SEVEN")["db_config"]["backup_id"] == "db-postgres-da-seven"
+    assert fallbck.corpo_job(base, "app-1-dev.domarc.it")["db_config"]["backup_id"] == "db-postgres-app-1-dev"
+    assert fallbck.corpo_job(base, "gestionale")["db_config"]["backup_id"] == "db-postgres-gestionale"
     remoto = dict(base, host="db1.lan")
-    assert "backup_id" not in fallbck.corpo_job(remoto, "da-sns")["db_config"]
+    assert "backup_id" not in fallbck.corpo_job(remoto, "app-1")["db_config"]

@@ -74,8 +74,8 @@ def payload(dati: Dict[str, Any], cfg: Dict[str, Any], adesso: Optional[datetime
         "start_time": inizio,
         "end_time": fine,
         "duration_s": durata,
-        # «source» lo usa Graylog per il mittente: qui si chiama job_source (3.29.1, a DTS il
-        # mittente in Graylog era diventato «DTS-PX-UP:ZFS/vm-103-disk-0»)
+        # «source» lo usa Graylog per il mittente: qui si chiama job_source (3.29.1, in un'installazione il
+        # mittente in Graylog era diventato «pve-a:ZFS/vm-103-disk-0»)
         "job_source": dati.get("source"),
         "job_destination": dati.get("destination"),
         "transferred": dati.get("transferred"),

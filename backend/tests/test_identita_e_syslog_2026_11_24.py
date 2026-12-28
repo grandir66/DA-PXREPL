@@ -20,8 +20,8 @@ from services.repliche_onboot import _AWK, comando_onboot, repliche_con_onboot
 from services.ssh_service import SSHResult
 
 UUID_SRC = "4225318c-2a81-4c99-7279-2d941d957a06"
-CONFIG_SORGENTE = f"name: DA-DC01\nonboot: 1\nsmbios1: uuid={UUID_SRC}\nvmgenid: 0c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f\n"
-CONFIG_REPLICA_VECCHIA = f"name: DA-DC01-replica\nonboot: 1\nsmbios1: uuid={UUID_SRC}\n"
+CONFIG_SORGENTE = f"name: dc-1\nonboot: 1\nsmbios1: uuid={UUID_SRC}\nvmgenid: 0c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f\n"
+CONFIG_REPLICA_VECCHIA = f"name: dc-1-replica\nonboot: 1\nsmbios1: uuid={UUID_SRC}\n"
 
 
 # ---------- syslog ----------
@@ -92,8 +92,8 @@ def test_awk_guarda_solo_la_sezione_principale_e_salta_il_dr_attivato(tmp_path):
 
 @pytest.fixture
 def replica(db):
-    src = Node(name="DA-PX-01", hostname="px-01.da", ssh_port=22, ssh_user="root")
-    dst = Node(name="PX-NAS", hostname="px-nas.da", ssh_port=22, ssh_user="root")
+    src = Node(name="pve-1", hostname="px-01.da", ssh_port=22, ssh_user="root")
+    dst = Node(name="pve-dr", hostname="px-nas.da", ssh_port=22, ssh_user="root")
     db.add_all([src, dst])
     db.commit()
     db.add(SyncJob(

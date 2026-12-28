@@ -1438,7 +1438,7 @@ class PBSService:
                 }
             # `_ensure_pbs_storage` restituisce il nome dello storage che ha
             # trovato (o creato): sul nodo puo' chiamarsi diversamente da
-            # `pbs-<datastore>` (a Domarc `PBS-BACK`).
+            # `pbs-<datastore>` (a Domarc `pbs-1`).
             if storage_msg and re.fullmatch(r"[A-Za-z][A-Za-z0-9_.\-]*", storage_msg):
                 storage_name = storage_msg
         

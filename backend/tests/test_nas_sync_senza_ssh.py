@@ -60,12 +60,12 @@ def test_password_sbagliata_non_vale_come_tutto_leggibile(tmp_path, monkeypatch)
 def test_condivisa_vera_sul_qnap():
     d = _dst()
     assert d.endpoint_type == FileEndpointType.QNAP
-    assert so.remoto_destinazione(d, "/share/DATI", "/FQ") == "DATI/FQ"
+    assert so.remoto_destinazione(d, "/share/DATI", "/Archivio") == "DATI/Archivio"
     s = FileEndpoint(endpoint_type=FileEndpointType.SYNOLOGY)
-    assert so.remoto_destinazione(s, "/volume1/Copie", "/FQ") == "Copie/FQ"
+    assert so.remoto_destinazione(s, "/volume1/Copie", "/Archivio") == "Copie/Archivio"
 
 
-def _copia(monkeypatch, da, a, *, mirror=True, src="/FQ"):
+def _copia(monkeypatch, da, a, *, mirror=True, src="/Archivio"):
     async def elenca(ep, _remoto, **_k):
         return da if ep.username == "copia" else (a, [])
 
@@ -93,7 +93,7 @@ def test_cartella_chiusa_avviso_ma_altri_errori_no(tmp_path, monkeypatch):
     chiusa = _riga("error reading source directory: open Chiusa: permission denied", "Chiusa")
     _rclone(tmp_path, monkeypatch, f"echo '{chiusa}'; exit 1")
     r = _copia(monkeypatch, (["Chiusa/"], [("Chiusa", "permission denied")]), [])
-    assert r.problem_lines == ['rclone: opendir "/FQ/Chiusa" failed: open Chiusa: permission denied']
+    assert r.problem_lines == ['rclone: opendir "/Archivio/Chiusa" failed: open Chiusa: permission denied']
     _rclone(tmp_path, monkeypatch, f"echo '{chiusa}'; echo '{_riga('Failed to copy: disk full', 'a.txt')}'; exit 1")
     with pytest.raises(engine_rclone.EngineError):
         _copia(monkeypatch, (["Chiusa/"], []), [])

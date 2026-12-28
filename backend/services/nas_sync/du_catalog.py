@@ -47,12 +47,12 @@ def build_du_script(fs_root: str) -> str:
         f"find '{root}' -mindepth 1 -maxdepth 1 -type d "
         "! -name '@*' ! -name '#*' ! -name '.*' -print0 2>/dev/null "
         # stderr di ogni cartella nello stesso flusso: «Permission denied» deve
-        # arrivare a parse_du_output (DTS, 28/12/2026).
+        # arrivare a parse_du_output (28/12/2026).
         "| xargs -0 -r -n1 du -sb 2>&1"
     )
 
 
-# Una cartella che l'utente dell'origine non legge passava per quasi vuota: a DTS
+# Una cartella che l'utente dell'origine non legge passava per quasi vuota: in un'installazione
 # (28/12/2026) `Laboratorio` risultava di 66 byte su 2,5 TB veri (`d---------+` per
 # l'utente `backup`). du dice «Permission denied» su stderr: si legge e si segna.
 _SOGLIA_RIDOTTA = 0.10          # meno del 10% del catalogo precedente

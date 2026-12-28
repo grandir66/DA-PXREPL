@@ -1,6 +1,6 @@
 """Backup config host con `schedule = 'daily'`: non partivano MAI.
 
-DTS, 2026-09-13: tre job «Backup Config» (uno per nodo PVE) con la parola
+2026-09-13: tre job «Backup Config» (uno per nodo PVE) con la parola
 `daily` al posto di un cron. Lo scheduler la scartava a ogni avvio
 («Cron non valido 'daily': job non schedulato») e i backup risalivano a
 luglio e agosto. Nessuno lo vedeva: un job che non parte non fallisce.

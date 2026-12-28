@@ -64,7 +64,7 @@ def synology_to_qnap_dest_path(src_path: str, dest_staging_path: str) -> str:
     """Replica struttura Synology sotto la share QNAP.
 
     /Comune/AArchivio + staging /share/DATI[/Comune] → /share/DATI/Comune/AArchivio/
-    /Duerre              + staging /share/DATI       → /share/DATI/Duerre/
+    /Disegni              + staging /share/DATI       → /share/DATI/Disegni/
     """
     share, subpath = parse_synology_share_path(src_path)
     root = qnap_share_root(dest_staging_path).rstrip("/")

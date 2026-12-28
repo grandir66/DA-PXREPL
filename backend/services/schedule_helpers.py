@@ -31,7 +31,7 @@ def schedule_config_coerente(
     Lo scheduler legge solo il cron: se `schedule_config` manca o dice altro
     (un cron cambiato a mano), vale quella ricavata dal cron. Prima la pagina
     mostrava l'orario vecchio della config e, salvando, lo rimetteva nel cron
-    (DTS, 28/12/2026: Rsync1 spostato alle 02:00 è tornato alle 23:00).
+    (28/12/2026: copia-1 spostato alle 02:00 è tornato alle 23:00).
     """
     cron = (schedule or "").strip() or None
     if isinstance(schedule_config, dict) and schedule_config.get("kind"):

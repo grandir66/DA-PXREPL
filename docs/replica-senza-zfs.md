@@ -2,7 +2,7 @@
 
 > 13/12/2026, Riccardo: «potresti immaginare come gestire la replica di vm in proxmox senza zfs come fa
 > Asternodis» → «Sì, salva e prepara». **Stato (13/12): il cuore della strada 1 è provato in laboratorio**
-> (DA-PX-04 → PX-NAS, replica identica allo snapshot nuovo, accesa senza rete); dettaglio ed elenco di cosa
+> (pve-4 → pve-dr, replica identica allo snapshot nuovo, accesa senza rete); dettaglio ed elenco di cosa
 > non è provato in [`scripts/prove/replica-pbs/PROVA.md`](../scripts/prove/replica-pbs/PROVA.md).
 
 ## Perché

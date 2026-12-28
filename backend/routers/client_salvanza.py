@@ -2,7 +2,7 @@
 
 Tutto riservato agli amministratori: crea utenti e gettoni sul PBS e consegna segreti.
 Ogni azione lascia una riga nel registro di audit, senza segreti.
-Spec: docs/superpowers/specs/2026-12-13-client-salvanza-design.md.
+Spec: 2026-12-13-client-salvanza-design.md, nel repository privato DA-PXREPL-note.
 """
 import hashlib
 import os

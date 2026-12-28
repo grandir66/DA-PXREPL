@@ -122,7 +122,7 @@ def test_lallarme_replica_in_ritardo_resta_immediato(servizio, monkeypatch):
     """
     esito = asyncio.run(
         servizio.send_replication_overdue_alert(
-            [{"vm_name": "DA-DC01", "vm_id": 301, "missed_slots": 3,
+            [{"vm_name": "dc-1", "vm_id": 301, "missed_slots": 3,
               "last_run": "05/09 02:00", "hours_since_last_run": 76.5}]
         )
     )

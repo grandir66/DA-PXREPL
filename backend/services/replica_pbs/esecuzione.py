@@ -47,7 +47,7 @@ class ErroreGiro(Exception):
 # ------------------------------------------------------------------ funzioni pure (provate)
 
 def con_nome(vmid: int, nome: Optional[str]) -> str:
-    """«334 DA-SMTP»: mai il solo id di una VM nei messaggi."""
+    """«334 posta»: mai il solo id di una VM nei messaggi."""
     return f"{vmid} {nome}" if nome else str(vmid)
 
 

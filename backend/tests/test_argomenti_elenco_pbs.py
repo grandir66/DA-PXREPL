@@ -12,7 +12,7 @@ from services.pbs_service import pbs_service
 from tests.test_operazioni_distruttive_2026_12_26 import due_nodi, nodo_finto, ok  # noqa: F401
 
 ROTTE = ["backups", "backups/vms", "backups/vms/100"]
-STATO = "Name Type Status Total Used Available %\nPBS-BACK pbs active 1 1 1 1%\n"
+STATO = "Name Type Status Total Used Available %\npbs-1 pbs active 1 1 1 1%\n"
 NON_VALIDI = ["a b", "a;b", "$(a)", "a|b", "-a", "a/b", "a\n", "a'b"]
 
 
@@ -43,8 +43,8 @@ def test_valore_non_valido_rifiutato(client, auth_headers, due_nodi, nodo_finto,
 @pytest.mark.parametrize("rotta", ROTTE)
 @pytest.mark.parametrize("params,atteso", [
     ({"pbs_storage": "PBS_2.a-b", "datastore": "2tb"}, "PBS_2.a-b"),
-    ({"pbs_storage": "", "datastore": ""}, "PBS-BACK"),
-    ({}, "PBS-BACK"),
+    ({"pbs_storage": "", "datastore": ""}, "pbs-1"),
+    ({}, "pbs-1"),
 ])
 def test_valore_valido_o_vuoto_accettato(client, auth_headers, due_nodi, nodo_finto, rotta, params, atteso):  # noqa: F811
     r, n = _chiedi(client, auth_headers, due_nodi, nodo_finto, rotta, **params)

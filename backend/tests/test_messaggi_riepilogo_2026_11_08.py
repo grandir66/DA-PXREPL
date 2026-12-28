@@ -1,4 +1,4 @@
-"""Due messaggi del riepilogo che a DTS (8 novembre 2026) dicevano il falso.
+"""Due messaggi del riepilogo che in un'installazione (8 novembre 2026) dicevano il falso.
 
 1. «Non partito» sui dischi secondari di una VM: la catena del gruppo si
    ferma al primo disco fallito, quindi gli altri non partono. Il riepilogo
@@ -56,7 +56,7 @@ scsi2: ZFS-replica:vm-114-disk-0,discard=on,iothread=1,size=150G
 def test_vmid_in_uso_dalla_replica_stessa_non_e_un_fallimento():
     nota = nota_registrazione_vm(
         "VMID 9114 già in uso su questo nodo", 9114, CONFIG_9114,
-        "ZFS/replica/vm-114-disk-1", "DTS-PX-04",
+        "ZFS/replica/vm-114-disk-1", "pve-c",
     )
     assert "fallita" not in nota.lower()
     assert "9114" in nota and "già registrata" in nota
@@ -66,12 +66,12 @@ def test_vmid_in_uso_da_un_altra_vm_resta_un_errore():
     nota = nota_registrazione_vm(
         "VMID 9114 già in uso su questo nodo", 9114,
         "name: altra\nscsi0: local-zfs:vm-9114-disk-0,size=32G\n",
-        "ZFS/replica/vm-114-disk-1", "DTS-PX-04",
+        "ZFS/replica/vm-114-disk-1", "pve-c",
     )
     assert "Registrazione VM fallita" in nota
     assert "un'altra VM" in nota
 
 
 def test_altri_errori_restano_come_prima():
-    nota = nota_registrazione_vm("storage mancante", 9114, None, "ZFS/replica/vm-114-disk-1", "DTS-PX-04")
+    nota = nota_registrazione_vm("storage mancante", 9114, None, "ZFS/replica/vm-114-disk-1", "pve-c")
     assert nota == " | Registrazione VM fallita: storage mancante"

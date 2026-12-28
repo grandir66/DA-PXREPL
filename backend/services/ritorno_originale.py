@@ -1,10 +1,10 @@
 """Ritorno all'originale: dalla replica accesa alla VM originale, con syncoid.
 
-Caso reale: 3CX di DTS, 24/11/2026. L'originale (VM 103) si era danneggiata,
+Caso reale: il centralino di un cliente, 24/11/2026. L'originale (VM 103) si era danneggiata,
 la replica (9103) ha lavorato 12 giorni al suo posto, e il ritorno fatto a
 mano ha lasciato la 103 isolata 3 minuti perche' la conf della replica
 portava il bridge della destinazione. Piano:
-docs/superpowers/plans/2026-11-24-ritorno-all-originale.md.
+2026-11-24-ritorno-all-originale.md (DA-PXREPL-note).
 
 Regole che questo modulo non viola mai:
 - nessun `zfs destroy`, nessun `qm destroy`: il disco vecchio si RINOMINA;

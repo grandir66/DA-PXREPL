@@ -12,7 +12,7 @@ from services.copie_replica import (
 )
 
 ELENCO = (
-    "ZFS/replica/vm-103-disk-0@syncoid_DTS-PX-UP_2026-12-08:18:00:41-GMT01:00\t1796749241\t0\n"
+    "ZFS/replica/vm-103-disk-0@syncoid_pve-a_2026-12-08:18:00:41-GMT01:00\t1796749241\t0\n"
     "ZFS/replica/vm-103-disk-0@backup_2026-12-07_17:05:00\t1796663100\t1048576\n"
     "ZFS/replica/vm-103-disk-0@backup_2026-12-08_17:05:02\t1796749502\t2097152\n"
     "riga rotta\n"
@@ -20,7 +20,7 @@ ELENCO = (
 
 CONF = """#dapx-replica di VM 103 da px-up | smbios1 originale%3A uuid=aaaaaaaa-0000-0000-0000-000000000001
 boot: order=scsi0
-name: 3CX-V20-replica
+name: centralino-replica
 net0: virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,tag=17
 onboot: 0
 scsi0: ZFS-replica:vm-103-disk-0,size=40G
@@ -65,13 +65,13 @@ def test_riepilogo_conta_il_minimo_fra_i_dischi():
 
 def test_config_della_vm_di_prova():
     conf, tolti = config_vm_di_prova(
-        CONF, nuovo_nome="prova-3cx", volumi={"vm-103-disk-0": "vm-9903-disk-0"},
+        CONF, nuovo_nome="prova-centralino", volumi={"vm-103-disk-0": "vm-9903-disk-0"},
         rete_staccata=True, origine="prova",
     )
     assert "scsi0: ZFS-replica:vm-9903-disk-0,size=40G" in conf
     assert tolti == ["scsi1"] and "vm-103-disk-1" not in conf      # disco non clonato: via
     assert "ide2: none,media=cdrom" in conf
-    assert "link_down=1" in conf and "name: prova-3cx" in conf and "onboot: 0" in conf
+    assert "link_down=1" in conf and "name: prova-centralino" in conf and "onboot: 0" in conf
     assert "bbbbbbbb-0000" not in conf and "aaaaaaaa-0000" not in conf and "cccccccc-0000" not in conf
     assert "manufacturer=x" in conf and "[vecchio]" not in conf and "dapx-replica" not in conf
 

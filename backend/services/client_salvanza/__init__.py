@@ -1,6 +1,6 @@
 """Client Salvanza per PBS preparati da DA-PXREPL (3.51.0).
 
-Spec: docs/superpowers/specs/2026-12-13-client-salvanza-design.md.
+Spec: 2026-12-13-client-salvanza-design.md, nel repository privato DA-PXREPL-note.
 Riccardo, 13/12/2026: «semplificare l'install e la config dei client»; «che fosse da-repl
 stesso a scaricare i file, presentarli come download».
 

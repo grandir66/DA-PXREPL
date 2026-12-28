@@ -27,7 +27,7 @@ def _ripristina(nodo, tipo="qemu", **kw):
     with patch.object(ssh_service, "execute", nodo.execute):
         return asyncio.run(pbs_service.run_restore(
             dest_node_hostname="px", vm_id=100, pbs_hostname="non-serve", datastore="non-serve",
-            pbs_storage_id="PBS-BACK", backup_id=f"PBS-BACK:backup/{dove}/100/2026-12-26T01:12:56Z",
+            pbs_storage_id="pbs-1", backup_id=f"pbs-1:backup/{dove}/100/2026-12-26T01:12:56Z",
             dest_vm_id=900, vm_type=tipo, start_vm=True, **kw))
 
 

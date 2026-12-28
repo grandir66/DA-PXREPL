@@ -56,7 +56,7 @@ def _prev_run_before(schedule: str, before_utc: datetime) -> datetime:
     return prev.astimezone(timezone.utc).replace(tzinfo=None)
 
 
-# Recupero delle corse saltate (3.26.0). DTS, 12-24/11/2026: container spento
+# Recupero delle corse saltate (3.26.0). 12-24/11/2026: container spento
 # 12 giorni, alla ripartenza ogni job ha aspettato il suo prossimo orario (la
 # replica del sabato un'altra settimana). Se l'impostazione
 # `scheduler_recupero_avvio` e' accesa, nei primi minuti dopo l'avvio un job
@@ -128,7 +128,7 @@ class SchedulerService:
         self._last_vm_cache_refresh: Optional[datetime] = None
         self._daily_summary_hour: int = 8  # Ora predefinita: 08:00 UTC
         self._daily_summary_enabled: bool = True
-        # Vita del loop (3.24.0, dopo nove ore di silenzio su dts-repl il
+        # Vita del loop (3.24.0, dopo nove ore di silenzio su un'appliance il
         # 21/09: un check bloccato su un SSH aveva fermato tutto, e nessuno
         # lo vedeva). `last_tick` è l'ultimo giro completo; `_scadenze` conta,
         # per check, quante volte di fila ha superato il suo tetto.
@@ -346,7 +346,7 @@ class SchedulerService:
 
         Ogni check ha un tetto (`CHECKS`): se non finisce si logga, si conta e
         si passa oltre — un SSH che non torna non ferma le repliche degli
-        altri (dts-repl, 21/09/2026: fermo dalle 15:52 per nove ore dentro
+        altri (appliance, 21/09/2026: fermo dalle 15:52 per nove ore dentro
         `update_host_details`, senza una riga di log). A fine giro il battito.
         """
         while self._running:
@@ -580,7 +580,7 @@ class SchedulerService:
     async def _check_uuid_duplicati(self):
         """Alert se due VM di un cluster portano lo stesso `smbios1 uuid` (ogni 6 h).
 
-        Incidente DTS 2026-09-21: repliche con l'uuid della sorgente, Veeam
+        Incidente 2026-09-21: repliche con l'uuid della sorgente, Veeam
         escludeva la produzione dal backup e nessuno lo vedeva. Stesso
         canale e stessa cadenza di «replica in ritardo»: una volta al giorno
         per le stesse coppie, subito per una coppia nuova.
@@ -789,7 +789,7 @@ class SchedulerService:
     async def _check_avvio_repliche(self):
         """Alert se una replica non potrebbe partire (ogni 6 h, sola lettura).
 
-        DTS, 21/12/2026: repliche «riuscite» da mesi senza il disco EFI. Una
+        21/12/2026: repliche «riuscite» da mesi senza il disco EFI. Una
         replica che non parte si ripete ogni giorno; dischi non copiati e
         configurazioni scostate si dicono una volta, finché non cambiano:
         possono essere una scelta. Non corregge: avvisa.

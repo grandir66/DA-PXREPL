@@ -14,9 +14,9 @@ class _FakeJob:
 
 def test_summarize_inventory_groups_by_vmid():
     entries = [
-        {"vmid": 100, "vm_name": "DA-WEB", "vm_type": "qemu", "backup_time": 1000, "size": 100},
-        {"vmid": 100, "vm_name": "DA-WEB", "vm_type": "qemu", "backup_time": 2000, "size": 200},
-        {"vmid": 201, "vm_name": "DA-SMTP", "vm_type": "qemu", "backup_time": 1500, "size": 50},
+        {"vmid": 100, "vm_name": "web", "vm_type": "qemu", "backup_time": 1000, "size": 100},
+        {"vmid": 100, "vm_name": "web", "vm_type": "qemu", "backup_time": 2000, "size": 200},
+        {"vmid": 201, "vm_name": "posta", "vm_type": "qemu", "backup_time": 1500, "size": 50},
     ]
     summaries = summarize_inventory_entries(entries)
     assert len(summaries) == 2

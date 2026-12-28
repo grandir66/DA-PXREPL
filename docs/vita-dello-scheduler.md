@@ -6,7 +6,7 @@
 
 ## Il fatto
 
-dts-repl, 21 settembre 2026, 15:52:04: l'ultima riga di journal prima del
+appliance, 21 settembre 2026, 15:52:04: l'ultima riga di journal prima del
 riavvio del 22. Il loop dello scheduler era entrato in `refresh_all_nodes →
 update_host_details` — un SSH a un nodo durante una tempesta L2, col nodo
 appena spento col tasto — e non ne è più uscito: la connessione era mezza
