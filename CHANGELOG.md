@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.71.0] - 2026-12-28
+
+Copie dei NAS: la riga del job dice quali cartelle hanno un problema, che effetto ha e cosa fare. Per le copie
+verso S3 e via SMB il controllo passa dalla condivisa. Non provato su un NAS vero.
+
 ### Modificato
 
 - **Copie dei NAS, cartelle segnalate nella riga del job**: una frase sola («illeggibili o molto più piccole»)
