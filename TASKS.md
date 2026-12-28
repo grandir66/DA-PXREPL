@@ -2,6 +2,17 @@
 
 
 
+## 2026-12-28 — Diritti di accesso fra NAS nelle repliche di file: analisi (Riccardo, 28/12)
+
+Riccardo: «gestire tra i nas i diritti di accesso idonei, effettuando eventualmente una procedura di sudo dell'utente o una proposta per i diritti da applicare alle cartelle». Letto il codice della 3.69.0; niente modificato, niente provato su un NAS.
+- [ ] Riccardo: scegliere la strada per leggere le cartelle chiuse (utente dedicato in sola lettura con proposta dei diritti, consigliata; oppure sudo dell'utente)
+- [ ] Riccardo: chi applica i diritti proposti (lui, coi comandi pronti; oppure il programma, con conferma cartella per cartella)
+- [ ] Riccardo: diritti sulla copia (quelli della condivisa di destinazione, consigliato; oppure quelli dell'origine, come oggi)
+- [ ] Proposta dei diritti: per ogni cartella chiusa la voce da aggiungere, letta una volta con un amministratore la cui password non si salva; prima di applicare si salvano le regole di prima, con «Annulla»; mai riscrivere le regole esistenti
+- [ ] Destinazione: provare la scrittura prima della corsa, e provare su un NAS vero come arrivano proprietario e permessi con `rsync -a`
+- [ ] Stesso controllo dei diritti anche per i job «QNAP WORM» (`services/file_replication`)
+- [ ] Salvare accanto alla copia l'elenco di chi può entrare nelle cartelle: nessun motore oggi lo porta dall'altra parte
+
 ## 2026-12-28 — `update.sh` si legge mentre si riscrive: smentito
 
 - [-] Ipotesi: `git reset --hard` riscrive `update.sh` mentre bash lo legge, che riprende a metà del file nuovo e fallisce. **Non succede** (verificato il 28/12): git crea un file nuovo, bash continua a leggere quello vecchio fino in fondo. Prova in piccolo su macOS e sul CT 332: esito 0, ultima riga del vecchio script. Domarc, 3.63.0 → 3.65.0 delle 02:14: passi finali eseguiti (dipendenze, frontend, unit riscritta alle 02:14:29, un solo avvio, schema con le colonne nuove).
