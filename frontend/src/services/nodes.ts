@@ -130,6 +130,10 @@ export default {
     )
   },
 
+  diagnosiSnapshot(id: number | string) {
+    return apiClient.get<DiagnosiSnapshot>(`/snapshots/node/${id}/diagnosi`)
+  },
+
   getSanoidSyncoidStatus(refresh = false) {
     return apiClient.get<SanoidSyncoidStatusResponse>('/nodes/sanoid-syncoid/status', {
       params: { refresh },
@@ -141,6 +145,25 @@ export default {
       '/nodes/sanoid-syncoid/update-outdated'
     )
   },
+}
+
+export interface DiagnosiVm {
+  vmid: number
+  nome: string
+  tipo: 'qemu' | 'lxc'
+  voci_senza_disco: { snapshot: string; dischi: string[] }[]
+  ritorno_bloccato: { snapshot: string; piu_recenti: number }[]
+  doppia_conservazione: boolean
+  regola_a_zero: boolean
+  dischi_senza_regola: number
+}
+
+export interface DiagnosiSnapshot {
+  node_id: number
+  node_name: string
+  vm_lette: number
+  conteggi: Record<string, number>
+  vm: DiagnosiVm[]
 }
 
 export interface SanoidSyncoidNodeStatus {

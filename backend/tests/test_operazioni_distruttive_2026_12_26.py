@@ -127,6 +127,7 @@ def test_container_acceso_non_si_riporta(client, auth_headers, sample_node, due_
 
 def test_un_disco_senza_snapshot_ferma_tutto_prima(client, auth_headers, sample_node, due_dischi, nodo_finto):
     n = nodo_finto(
+        (r"qemu-server/100.conf", ok("name: web01\nscsi0: local-zfs:vm-100-disk-0\n")),
         (r"qm status", ok("status: stopped\n")),
         (r"zfs list .*disk-1@", ko("dataset does not exist")),
     )
@@ -137,6 +138,7 @@ def test_un_disco_senza_snapshot_ferma_tutto_prima(client, auth_headers, sample_
 
 def test_disco_che_fallisce_e_un_errore(client, auth_headers, sample_node, due_dischi, nodo_finto):
     nodo_finto(
+        (r"qemu-server/100.conf", ok("name: web01\nscsi0: local-zfs:vm-100-disk-0\n")),
         (r"qm status", ok("status: stopped\n")),
         (r"zfs rollback .*disk-1@", ko("dataset is busy")),
     )
@@ -152,7 +154,10 @@ def test_nessun_disco_e_un_errore(client, auth_headers, sample_node, nodo_finto,
 
 
 def test_vm_spenta_si_riporta_su_tutti_i_dischi(client, auth_headers, sample_node, due_dischi, nodo_finto):
-    n = nodo_finto((r"qm status", ok("status: stopped\n")))
+    n = nodo_finto(
+        (r"qm status", ok("status: stopped\n")),
+        (r"qemu-server/100.conf", ok("name: web01\nscsi0: local-zfs:vm-100-disk-0\n")),
+    )
     r = _riporta_vm(client, auth_headers, sample_node)
     assert r.status_code == 200, r.text
     assert n.con("zfs rollback") == [

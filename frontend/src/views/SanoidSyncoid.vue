@@ -95,6 +95,40 @@
         </table>
       </div>
     </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3>{{ t('sanoid.dTitolo') }}</h3>
+        <button class="btn btn-secondary btn-sm" :disabled="controllo || !toolStatus" @click="controllaSnapshot">
+          <Icon name="search" :size="14" />
+          {{ controllo ? t('sanoid.dLettura') : t('sanoid.dControlla') }}
+        </button>
+      </div>
+      <div class="card-body">
+        <p class="text-secondary">{{ t('sanoid.dSotto') }}</p>
+        <p v-for="r in diagnosiRighe" :key="r.testo"><Icon :name="r.icona" :size="14" /> {{ r.testo }}</p>
+        <div v-if="diagnosiVm.length" class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ t('comune.nodo') }}</th>
+                <th>{{ t('sanoid.dMacchina') }}</th>
+                <th>{{ t('sanoid.dTrovato') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="v in diagnosiVm" :key="v.nodo + v.vmid">
+                <td>{{ v.nodo }}</td>
+                <td><strong>{{ v.nome || '?' }}</strong> ({{ v.vmid }})</td>
+                <td>
+                  <span v-for="f in v.trovati" :key="f" class="block"><Icon name="alert-triangle" :size="14" /> {{ f }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -104,7 +138,7 @@ import PageHeader from '../components/ui/PageHeader.vue'
 import SummaryStrip from '../components/ui/SummaryStrip.vue'
 import StatusPill, { type StatusTone } from '../components/ui/StatusPill.vue'
 import Icon from '../components/ui/Icon.vue'
-import nodesService, { type SanoidSyncoidStatusResponse } from '../services/nodes'
+import nodesService, { type DiagnosiVm, type SanoidSyncoidStatusResponse } from '../services/nodes'
 import { useAuthStore } from '../stores/auth'
 import { useToast, errorMessage } from '../stores/toast'
 import { useI18n } from 'vue-i18n'
@@ -131,6 +165,36 @@ const loadToolStatus = async (refresh = false) => {
   } finally {
     toolsLoading.value = false
   }
+}
+
+// --- Controllo degli snapshot: sola lettura, un nodo alla volta ---
+const controllo = ref(false)
+const diagnosiRighe = ref<{ icona: string; testo: string }[]>([])
+const diagnosiVm = ref<{ nodo: string; vmid: number; nome: string; trovati: string[] }[]>([])
+
+const trovatiDi = (v: DiagnosiVm): string[] => [
+  ...(v.voci_senza_disco.length ? [t('sanoid.dVoci', { elenco: v.voci_senza_disco.map(x => x.snapshot).join(', ') })] : []),
+  ...(v.ritorno_bloccato.length ? [t('sanoid.dBloccato', { elenco: v.ritorno_bloccato.map(x => x.snapshot).join(', ') })] : []),
+  ...(v.doppia_conservazione ? [t('sanoid.dDoppia')] : []),
+  ...(v.regola_a_zero ? [t('sanoid.dZero')] : []),
+  ...(v.dischi_senza_regola ? [t('sanoid.dFuori', { n: v.dischi_senza_regola })] : []),
+]
+
+const controllaSnapshot = async () => {
+  controllo.value = true
+  diagnosiRighe.value = []
+  diagnosiVm.value = []
+  for (const nodo of toolStatus.value?.nodes || []) {
+    if (nodo.status === 'skipped') continue
+    try {
+      const { data } = await nodesService.diagnosiSnapshot(nodo.node_id)
+      if (!data.vm.length) diagnosiRighe.value.push({ icona: 'check', testo: t('sanoid.dPulito', { nodo: nodo.node_name, n: data.vm_lette }) })
+      diagnosiVm.value.push(...data.vm.map(v => ({ nodo: nodo.node_name, vmid: v.vmid, nome: v.nome, trovati: trovatiDi(v) })))
+    } catch (e) {
+      diagnosiRighe.value.push({ icona: 'alert-triangle', testo: t('sanoid.dErrore', { nodo: nodo.node_name, motivo: errorMessage(e) }) })
+    }
+  }
+  controllo.value = false
 }
 
 const formatToolVersion = (installed: boolean, version: string | null) => {

@@ -11,7 +11,7 @@ from database import JobLog, Node, SessionLocal
 from services.proxmox_service import proxmox_service
 from services.vm_snapshot.models import VmSnapshotJob
 from services.vm_snapshot.naming import build_description, build_snapshot_name
-from services.vm_snapshot.resolver import resolve_targets
+from services.vm_snapshot.resolver import nodi_mancanti, resolve_targets
 from services.vm_snapshot.retention import prune_vm
 
 logger = logging.getLogger(__name__)
@@ -132,7 +132,8 @@ def _summarize(results: list[dict]) -> tuple[str, dict]:
     pruned_total = sum(len(r.get("pruned") or []) for r in results)
     if not results or ok == 0:
         status = "failed"
-    elif failed:
+    elif failed or any(r.get("warning") for r in results):
+        # Conservazione non riuscita: gli snapshot si accumulano e nessuno lo sa
         status = "partial"
     else:
         status = "success"
@@ -183,7 +184,11 @@ async def execute_vm_snapshot_job(job_id: int, *, is_scheduled: bool = False) ->
         db.add(log_row)
         db.commit()
 
-        targets = await resolve_targets(db, job)
+        non_letti: list[dict] = []
+        targets = await resolve_targets(db, job, non_letti)
+        mancanti = nodi_mancanti(non_letti, job.selectors)
+        if not targets and mancanti:
+            raise RuntimeError(f"Nodi non raggiungibili, VM non lette: {', '.join(mancanti)}")
         if not targets:
             raise RuntimeError(
                 "Nessuna VM da processare: la selezione (checkbox + selettori) è vuota"
@@ -224,6 +229,10 @@ async def execute_vm_snapshot_job(job_id: int, *, is_scheduled: bool = False) ->
         results.sort(key=lambda r: (r["node_name"], r["vmid"]))
 
         status, summary = _summarize(results)
+        avviso_nodi = ""
+        if mancanti:
+            avviso_nodi = f"Nodi non raggiungibili, le loro VM non sono nella corsa: {', '.join(mancanti)}"
+            status = "partial" if status == "success" else status
         duration = int((datetime.utcnow() - started).total_seconds())
         job.run_state = {"results": results, "summary": summary, "snapname": snapname}
         job.last_run_at = datetime.utcnow()
@@ -238,12 +247,13 @@ async def execute_vm_snapshot_job(job_id: int, *, is_scheduled: bool = False) ->
                 f"Snapshot {snapname}: {summary['ok']}/{len(results)} VM ok, "
                 f"{summary['pruned_total']} potati ({duration}s)"
             )
-            log_row.output = "\n".join(_result_lines(results))
+            log_row.output = "\n".join([*([avviso_nodi] if avviso_nodi else []), *_result_lines(results)])
             if status != "success":
-                log_row.error = "; ".join(
-                    f"{r.get('vm_name') or r['vmid']}: {r['error']}"
-                    for r in results if r.get("error")
-                )[:2000]
+                log_row.error = "; ".join([
+                    *([avviso_nodi] if avviso_nodi else []),
+                    *(f"{r.get('vm_name') or r['vmid']}: {r.get('error') or r.get('warning')}"
+                      for r in results if r.get("error") or r.get("warning")),
+                ])[:2000]
             log_row.duration = duration
             log_row.completed_at = datetime.utcnow()
             db.commit()
@@ -259,7 +269,7 @@ async def execute_vm_snapshot_job(job_id: int, *, is_scheduled: bool = False) ->
 
         await notify_vm_snapshot_result(
             job, status=status, duration=duration, results=results,
-            is_scheduled=is_scheduled,
+            error=avviso_nodi or None, is_scheduled=is_scheduled,
         )
 
     except Exception as exc:  # noqa: BLE001 — qualunque errore chiude il run come failed

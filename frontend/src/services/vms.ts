@@ -56,13 +56,17 @@ export interface SanoidConfig {
     monthly: number;
     yearly: number;
     datasets: string[];
+    dischi_senza_regola?: string[];
+    regole_diverse?: boolean;
+    regole_superiori?: string[];
 }
 
 export interface ZFSSnapshot {
     name: string;
     dataset: string;
-    creation?: string;
-    used?: string;
+    creation_ts?: number;
+    used_bytes?: number | null;
+    di_proxmox?: boolean | null; // null: la configurazione della VM non si è letta
     datasetsCount?: number; // Added for grouped snapshots
 }
 
@@ -128,8 +132,8 @@ export default {
     },
 
     // Snapshots
-    createSnapshot(node: number | string, vmid: number | string, snapname: string, description: string = '', vmstate: boolean = false) {
-        return apiClient.post(`/vms/node/${node}/vm/${vmid}/snapshot`, { snapname, description, vmstate });
+    createSnapshot(node: number | string, vmid: number | string, snapname: string, description: string = '', vmstate: boolean = false, vm_type: string = 'qemu') {
+        return apiClient.post(`/vms/node/${node}/vm/${vmid}/snapshot?vm_type=${vm_type}`, { snapname, description, vmstate });
     },
 
     rollbackSnapshot(node: number | string, vmid: number | string, snapname: string, start_vm: boolean = false, vm_type: string = 'qemu') {
@@ -149,12 +153,12 @@ export default {
         return apiClient.post(`/vms/node/${node}/vm/${vmid}/sanoid-config`, config);
     },
 
-    getZFSSnapshots(node: number | string, vmid: number | string) {
-        return apiClient.get<ZFSSnapshot[]>(`/vms/node/${node}/vm/${vmid}/zfs-snapshots`);
+    getZFSSnapshots(node: number | string, vmid: number | string, vm_type: string = 'qemu') {
+        return apiClient.get<ZFSSnapshot[]>(`/vms/node/${node}/vm/${vmid}/zfs-snapshots?vm_type=${vm_type}`);
     },
 
-    restoreZFSSnapshot(node: number | string, vmid: number | string, snapshot_name: string, action: 'rollback' | 'clone', new_vmid?: number) {
-        return apiClient.post(`/vms/node/${node}/vm/${vmid}/zfs-restore`, { snapshot_name, action, new_vmid });
+    restoreZFSSnapshot(node: number | string, vmid: number | string, snapshot_name: string, action: 'rollback' | 'clone', new_vmid?: number, new_name?: string) {
+        return apiClient.post(`/vms/node/${node}/vm/${vmid}/zfs-restore`, { snapshot_name, action, new_vmid, new_name });
     },
 
     deleteZfsSnapshot(node: number | string, vmid: number | string, snapshot_name: string) {

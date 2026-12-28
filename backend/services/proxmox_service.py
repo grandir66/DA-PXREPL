@@ -9,6 +9,8 @@ import json
 import re
 import shlex
 
+from fastapi import HTTPException
+
 from services.ssh_service import ssh_service, SSHResult
 from services.pve_tags import ensure_vm_replication_tag, merge_tag_in_vm_config
 from services.replica_identity import applica_identita_replica
@@ -678,9 +680,13 @@ class ProxmoxService:
         vm_type: str = "qemu",
         port: int = 22,
         username: str = "root",
-        key_path: str = "/root/.ssh/id_rsa"
+        key_path: str = "/root/.ssh/id_rsa",
+        solo_certi: bool = False,
     ) -> List[str]:
-        """Trova i dataset ZFS associati a una VM"""
+        """Trova i dataset ZFS associati a una VM.
+
+        `solo_certi`, per chi poi scrive: se un disco si trova solo per nome e
+        quel nome sta su più pool (l'originale e la sua replica), ci si ferma."""
         
         # Prima ottieni la config per trovare gli storage
         success, config = await self.get_vm_config(hostname, vmid, vm_type, port, username, key_path)
@@ -751,6 +757,11 @@ class ProxmoxService:
                     username=username,
                     key_path=key_path
                 )
+                if solo_certi and len((result_fallback.stdout or "").split()) > 1:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Il disco {disk_name} della VM {vmid} ha lo stesso nome su più pool: niente è stato toccato",
+                    )
                 if result_fallback.success and result_fallback.stdout.strip():
                     for line in result_fallback.stdout.strip().split('\n'):
                         if line.strip() and line.strip() not in datasets:
