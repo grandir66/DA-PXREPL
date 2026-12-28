@@ -7,6 +7,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ### Corretto
 
+- **Lettura dai PBS: «nessun task» e «task non letti» sono due cose diverse**
+  (`backend/services/pbs_raccolta.py`). Se il PBS non dava l'elenco dei task il giro risultava riuscito con
+  zero task, e un PC che salvava poteva risultare «Fermo». Ora il giro salva gli spazi e risulta incompleto
+  col motivo; «Stato e ripristino» e la panoramica scrivono «Task non letti», Backup dei PC «Non so: PBS non
+  letto». Se i task mancano al primo giro, quello dopo non rovescia più l'archivio sul collettore.
 - **Controllo di salute** (`/api/health`): «repliche_fallite» e «fallimenti_di_fila_max» contano anche le
   repliche via PBS attive. Prima guardavano solo quelle ZFS: a Domarc una replica via PBS falliva ogni sera
   e il conto diceva 0, quindi un controllo esterno non se ne accorgeva.
@@ -18,6 +23,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
   PBS se ne vedeva solo il primo. Se il nome è già di un altro PBS se ne crea uno col nome del server in coda
   (`services/pbs_service.py`).
 - **Primo backup verso un PBS nuovo**: creato lo storage, il backup si fermava con «Storage name non valido».
+- **Copie dei NAS, albero di un'origine LINUX che è un Synology**: le cartelle interne di DSM (`@appstore`,
+  `@database`, `@docker`, `@iSCSI` e simili) alla radice di un volume sono segnate «escluso», come `@eaDir`, e non si scelgono per
+  sbaglio. Cambia solo l'albero: i job esistenti copiano quello che copiavano prima.
 
 ## [3.69.0] - 2026-12-28
 

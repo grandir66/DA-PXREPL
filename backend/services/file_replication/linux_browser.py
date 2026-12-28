@@ -9,6 +9,7 @@ from typing import Optional
 
 import paramiko
 
+from services.file_replication.exclude_presets import is_synology_internal_dir
 from services.file_replication.path_utils import is_excluded_name, sanitize_path
 from services.file_replication_schemas import BrowseEntryOut, ConnectionTestResult
 from services.ssh_service import SSHResult, ssh_service
@@ -104,7 +105,8 @@ class LinuxSshBrowser:
     ) -> list[BrowseEntryOut]:
         presets = exclude_presets or DEFAULT_EXCLUDE_PRESETS
         path = sanitize_path(path)
-        quoted = shlex.quote(self.fs_path(path))
+        fs_dir = self.fs_path(path)
+        quoted = shlex.quote(fs_dir)
         cmd = (
             f"find {quoted} -mindepth 1 -maxdepth 1 -printf '%y\\t%f\\t%s\\n' 2>/dev/null "
             f"|| ls -1 {quoted} 2>/dev/null"
@@ -132,7 +134,7 @@ class LinuxSshBrowser:
             if name in (".", ".."):
                 continue
             item_path = f"{path.rstrip('/')}/{name}"
-            excluded = is_excluded_name(name, presets)
+            excluded = is_excluded_name(name, presets) or (is_dir and is_synology_internal_dir(fs_dir, name))
             entries.append(
                 BrowseEntryOut(
                     name=name,

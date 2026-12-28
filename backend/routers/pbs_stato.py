@@ -76,9 +76,13 @@ async def stato(user: User = Depends(get_current_user), db: Session = Depends(ge
             riga[esito] = riga.get(esito, 0) + 1
     giro = pbs_raccolta.ultimo_giro()
     giro["nodi"] = {k: v for k, v in giro.get("nodi", {}).items() if k in {n.name for n in nodi.values()}}
+    letture = {i: pbs_raccolta.lettura_task(db, i) for i in nodi}
     return {
         "enabled": pbs_raccolta.accesa(db),
-        "nodes": [{"id": n.id, "name": n.name, "is_online": bool(n.is_online)} for n in nodi.values()],
+        "nodes": [{"id": n.id, "name": n.name, "is_online": bool(n.is_online),
+                   "tasks_error": letture[n.id].get("errore"),
+                   "tasks_read_at": letture[n.id]["ok"] + "Z" if letture[n.id].get("ok") else None}
+                  for n in nodi.values()],
         "last_run": giro, "datastores": datastore, "jobs": jobs, "tasks_24h": riepilogo, "tasks_24h_by_node": per_nodo,
     }
 
