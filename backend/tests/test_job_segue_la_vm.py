@@ -27,6 +27,12 @@ def _posizione(db, esito, nodo_id, nodo_pve, messaggio):
     return AsyncMock(side_effect=finto)
 
 
+async def ssh_finto(*a, command="", **k):
+    """Ogni comando «riesce» con un testo qualsiasi; nessuna VM usa il disco di destinazione."""
+    testo = "letto\n" if "/etc/pve/qemu-server/*.conf" in command else "ZFS/replica\n"
+    return SSHResult(success=True, stdout=testo, stderr="", exit_code=0)
+
+
 def _corsa(db, posizione, run):
     """I doppi comuni a ogni corsa: sessione, localizzatore, syncoid, ssh, poller, notifiche.
     All'uscita `db` scarta quel che ha in memoria: la corsa ha scritto da un'altra sessione."""
@@ -40,7 +46,7 @@ def _corsa(db, posizione, run):
     stack.enter_context(patch("services.syncoid_service.syncoid_service.run_sync", run))
     stack.enter_context(patch(
         "services.ssh_service.ssh_service.execute",
-        AsyncMock(return_value=SSHResult(success=True, stdout="ZFS/replica\n", stderr="", exit_code=0)),
+        AsyncMock(side_effect=ssh_finto),
     ))
     stack.enter_context(patch("services.sync_job_execution._poll_sync_progress", AsyncMock()))
     stack.enter_context(patch("services.sync_job_execution.send_job_notification_helper", AsyncMock()))
