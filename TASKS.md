@@ -55,7 +55,11 @@ Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza
 - [ ] Dopo l'installazione: confermare la conservazione in Backup host, job per job (prima, se serve, alzare le copie da «Modifica»); avviare a mano e confermare le copie di VM già esistenti in Migrazioni; aprire «Controllo degli snapshot» in Sanoid / Syncoid; leggere il primo giro di ogni Replica via PBS.
 - [ ] Provare su VM di prova: «Sposta», la copia, «Annulla ritorno», il clone da snapshot ZFS col nome scelto.
 - [ ] Riccardo: Backup PBS, «mantieni ultimi» del job non viene mai applicato. Applicarlo cancellerebbe backup: si collega o si toglie il campo?
-- [ ] Backup PBS: il ripristino usa sempre il datastore predefinito del PBS, anche se in pagina ne è scelto un altro.
+- [x] Backup PBS: il ripristino usa sempre il datastore predefinito del PBS, anche se in pagina ne è scelto un altro. Corretto il 28/12: vale il datastore dell'elenco mostrato, e lo storage sul nodo si sceglie guardando server e datastore, non il nome (`tests/test_ripristino_datastore_2026_12_28.py`). Nella pull request, non ancora in `main`.
+- [ ] Il ripristino da un datastore non predefinito non è provato su un PBS vero, né la pagina guardata a schermo: farlo su una VM di prova, con due datastore.
+- [ ] Backup PBS, elenco: senza «Storage PBS» indicato si aggiungono i backup del primo storage PBS attivo del nodo, che può essere di un altro datastore; il ripristino di quelle righe risponde che il backup non c'è. Va scelto lo storage che punta al datastore dell'elenco.
+- [ ] Macchine virtuali, scheda dei backup di una VM: si leggono solo i datastore predefiniti, e a ogni backup letto dall'API si attribuisce il primo storage PBS del nodo, anche se punta altrove.
+- [ ] Job di recovery: lo storage PBS indicato nel job si usa senza controllare che punti al datastore del job.
 - [ ] Riccardo: Migrazioni, se il backup a caldo non riesce la copia ripiega su uno che spegne per un po' l'originale. Va bene o deve fermarsi?
 - [ ] Riccardo: Backup host, gli archivi contengono chiavi private e i permessi di lettura sul nodo non vengono limitati. Limitarli può fermare chi li copia con un altro utente.
 - [ ] Backup host cifrati fatti prima della 3.65.0: possono essere incompleti, aprirne uno per nodo.

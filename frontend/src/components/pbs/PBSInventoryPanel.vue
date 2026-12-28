@@ -275,9 +275,10 @@ const filteredHosts = computed(() => {
   return q ? hosts.value.filter(h => h.host_id.toLowerCase().includes(q)) : hosts.value
 })
 
-function inventoryParams(forceRefresh = false): Record<string, string | number | boolean> {
+/** Dopo il caricamento vale il datastore dell'elenco mostrato, non il campo, che può essere cambiato. */
+function inventoryParams(forceRefresh = false, datastore = filters.datastore.trim()): Record<string, string | number | boolean> {
   const params: Record<string, string | number | boolean> = {}
-  if (filters.datastore.trim()) params.datastore = filters.datastore.trim()
+  if (datastore) params.datastore = datastore
   if (filters.pveNodeId) params.pve_node_id = filters.pveNodeId
   if (filters.pbsStorage.trim()) params.pbs_storage = filters.pbsStorage.trim()
   if (filters.vmId) params.vm_id = filters.vmId
@@ -340,11 +341,13 @@ async function toggleVm(group: PBSVmSummary) {
 
 async function loadVmVersions(vmid: number) {
   if (!filters.pbsNodeId) return
+  const nodo = filters.pbsNodeId
   loadingVmids.value = new Set([...loadingVmids.value, vmid])
   delete vmVersionsErrors.value[vmid]
   try {
-    const res = await pbsInventoryService.listVmVersions(filters.pbsNodeId, vmid, inventoryParams())
-    vmVersions.value = { ...vmVersions.value, [vmid]: res.data.versions || [] }
+    const res = await pbsInventoryService.listVmVersions(filters.pbsNodeId, vmid, inventoryParams(false, datastoreLabel.value))
+    if (nodo !== filters.pbsNodeId) return // nel frattempo si è passati a un altro PBS
+    vmVersions.value = { ...vmVersions.value, [vmid]: (res.data.versions || []).map(v => ({ ...v, datastore: res.data.datastore })) }
   } catch (e) {
     vmVersionsErrors.value = { ...vmVersionsErrors.value, [vmid]: errorMessage(e) }
   } finally {
@@ -359,9 +362,11 @@ async function loadVmVersions(vmid: number) {
 async function loadBackups(silenzioso = false) {
   if (!filters.pbsNodeId) return
   if (ritenta) { clearTimeout(ritenta); ritenta = null }
+  const nodo = filters.pbsNodeId
   if (!silenzioso) { loading.value = true; error.value = '' }
   try {
-    const res = await pbsInventoryService.listVmSummaries(filters.pbsNodeId, inventoryParams(!silenzioso))
+    const res = await pbsInventoryService.listVmSummaries(filters.pbsNodeId, silenzioso ? inventoryParams(false, datastoreLabel.value) : inventoryParams(true))
+    if (nodo !== filters.pbsNodeId) return
     vmSummaries.value = res.data.vms || []
     hosts.value = res.data.hosts || []
     totalVersions.value = res.data.total_versions || 0
@@ -429,6 +434,7 @@ async function executeRestore() {
     const richiesta = {
       pbs_node_id: filters.pbsNodeId,
       backup_id: bid,
+      datastore: restoreBackup.value.datastore,
       dest_node_id: restoreForm.destNodeId,
       dest_vmid: restoreForm.destVmid || restoreBackup.value.vmid || undefined,
       dest_storage: restoreForm.destStorage || undefined,

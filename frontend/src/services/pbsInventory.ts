@@ -10,6 +10,8 @@ export interface PBSBackupEntry {
   backup_time?: number
   size?: number
   volid?: string
+  /** datastore da cui è stata letta questa versione */
+  datastore?: string
 }
 
 export interface PBSVmSummary {
@@ -50,6 +52,7 @@ export interface PBSVmVersionsResponse {
 export interface DirectRestoreRequest {
   pbs_node_id: number
   backup_id: string
+  datastore?: string
   dest_node_id: number
   dest_vmid?: number | null
   dest_storage?: string | null

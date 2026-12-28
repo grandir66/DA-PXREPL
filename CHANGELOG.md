@@ -15,6 +15,14 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - **Controllo di salute** (`/api/health`): «repliche_fallite» e «fallimenti_di_fila_max» contano anche le
   repliche via PBS attive. Prima guardavano solo quelle ZFS: a Domarc una replica via PBS falliva ogni sera
   e il conto diceva 0, quindi un controllo esterno non se ne accorgeva.
+- **Ripristino da Backup PBS**: usa il datastore dell'elenco mostrato. Prima prendeva sempre quello predefinito
+  del PBS, anche se in pagina ne era scelto un altro. Cambiare il campo dopo il caricamento non conta finché
+  non si aggiorna l'elenco (`routers/recovery_jobs.py`, `PBSInventoryPanel.vue`).
+- **Storage PBS sul nodo Proxmox**, per ripristini e backup: si riusa solo se punta a quel server e a quel
+  datastore. Prima bastava il nome `pbs-<datastore>`, o un indirizzo che cominciava uguale, e con più storage
+  PBS se ne vedeva solo il primo. Se il nome è già di un altro PBS se ne crea uno col nome del server in coda
+  (`services/pbs_service.py`).
+- **Primo backup verso un PBS nuovo**: creato lo storage, il backup si fermava con «Storage name non valido».
 - **Copie dei NAS, albero di un'origine LINUX che è un Synology**: le cartelle interne di DSM (`@appstore`,
   `@database`, `@docker`, `@iSCSI` e simili) alla radice di un volume sono segnate «escluso», come `@eaDir`, e non si scelgono per
   sbaglio. Cambia solo l'albero: i job esistenti copiano quello che copiavano prima.

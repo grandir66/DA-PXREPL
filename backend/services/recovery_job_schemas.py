@@ -193,6 +193,7 @@ class DirectRestoreRequest(BaseModel):
     """Richiesta di restore diretto da un backup PBS esistente"""
     pbs_node_id: int = Field(..., gt=0, description="ID nodo PBS sorgente")
     backup_id: str = Field(..., min_length=1, description="ID del backup PBS")
+    datastore: Optional[str] = Field(None, description="Datastore del backup (vuoto = predefinito del nodo PBS)")
     dest_node_id: int = Field(..., gt=0, description="ID nodo PVE destinazione")
     dest_vmid: Optional[int] = Field(None, gt=0, le=999999, description="VMID destinazione (opzionale)")
     dest_storage: Optional[str] = Field(None, description="Storage destinazione (opzionale)")

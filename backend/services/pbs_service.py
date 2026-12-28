@@ -164,6 +164,29 @@ def _check_int(value, label: str, lo: int = 100, hi: int = 999_999_999) -> int:
     return n
 
 
+def leggi_storage_cfg(testo: Optional[str]) -> List[Dict[str, str]]:
+    """Gli storage di `/etc/pve/storage.cfg`: `tipo`, `nome` e le loro proprietà."""
+    storages: List[Dict[str, str]] = []
+    for riga in (testo or "").splitlines():
+        if not riga.strip() or riga.lstrip().startswith("#"):
+            continue
+        if not riga[0].isspace():
+            tipo, _, nome = riga.partition(":")
+            storages.append({"tipo": tipo.strip(), "nome": nome.strip()})
+        elif storages:
+            chiave, _, valore = riga.strip().partition(" ")
+            storages[-1][chiave] = valore.strip()
+    return storages
+
+
+def _stesso_host(uno: Optional[str], altro: Optional[str]) -> bool:
+    """Lo stesso server, anche scritto una volta col nome corto e una col nome intero."""
+    a, b = (uno or "").lower().rstrip("."), (altro or "").lower().rstrip(".")
+    if not a or not b:
+        return False
+    return a == b or ("." not in a and b.startswith(f"{a}.")) or ("." not in b and a.startswith(f"{b}."))
+
+
 RIFIUTO_HOST = (
     "Questo è il backup dei file di un PC o server, non di una VM: non si ripristina come macchina. "
     "I file si riprendono dal client del PC o dal «File Restore» del PBS"
@@ -1011,52 +1034,35 @@ class PBSService:
         Returns:
             (success, storage_name_used)
         """
-        # 1. Check if the exact storage name already exists
-        check_cmd = f"pvesm status 2>/dev/null | grep -q '^{storage_name} '"
-        check_result = await ssh_service.execute(
+        # Il nome non basta: `pbs-<datastore>` può puntare a un altro PBS con un
+        # datastore omonimo. Si guarda dove punta ogni storage (28/12/2026).
+        letto = await ssh_service.execute(
             hostname=node_hostname,
-            command=check_cmd,
+            command="cat /etc/pve/storage.cfg",
             port=node_port,
             username=node_user,
             key_path=node_key
         )
-        
-        if check_result.exit_code == 0:
-            logger.info(f"Storage {storage_name} already exists on {node_hostname}")
-            return True, storage_name
-        
-        # 2. Search for ANY existing PBS storage pointing to same server and datastore
-        find_cmd = f"grep -l 'server {pbs_hostname}' /etc/pve/storage.cfg 2>/dev/null && grep -l 'datastore {datastore}' /etc/pve/storage.cfg 2>/dev/null | head -1"
-        # Better: parse storage.cfg directly
-        parse_cmd = f"""python3 -c "
-import re
-with open('/etc/pve/storage.cfg') as f:
-    content = f.read()
-# Find all PBS storages
-for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULTILINE):
-    name = match.group(1)
-    config = match.group(2)
-    server = re.search(r'server\\s+(\\S+)', config)
-    ds = re.search(r'datastore\\s+(\\S+)', config)
-    if server and ds:
-        if '{pbs_hostname}' in server.group(1) and '{datastore}' == ds.group(1):
-            print(name)
-            break
-" 2>/dev/null"""
-        
-        find_result = await ssh_service.execute(
-            hostname=node_hostname,
-            command=parse_cmd,
-            port=node_port,
-            username=node_user,
-            key_path=node_key
-        )
-        
-        if find_result.exit_code == 0 and find_result.stdout and find_result.stdout.strip():
-            existing_storage = find_result.stdout.strip()
-            logger.info(f"Found existing PBS storage '{existing_storage}' pointing to {pbs_hostname}/{datastore}")
-            return True, existing_storage
-        
+        if not letto.success:
+            return False, f"Configurazione degli storage di {node_hostname} non leggibile"
+
+        storages = leggi_storage_cfg(letto.stdout)
+        giusti = [
+            s for s in storages
+            if s["tipo"] == "pbs" and s.get("datastore") == datastore and _stesso_host(s.get("server"), pbs_hostname)
+        ]
+        if giusti:
+            # Uno storage con namespace non mostra i backup che stanno alla radice.
+            scelto = min(giusti, key=lambda s: ("namespace" in s, s["nome"] != storage_name))["nome"]
+            logger.info(f"Found existing PBS storage '{scelto}' pointing to {pbs_hostname}/{datastore}")
+            return True, scelto
+
+        occupati = {s["nome"] for s in storages}
+        if storage_name in occupati:
+            storage_name = f"{storage_name}-{re.sub(r'[^A-Za-z0-9]+', '-', pbs_hostname)}"
+            if storage_name in occupati:
+                return False, f"Lo storage {storage_name} esiste già ma non punta a {pbs_hostname}, datastore {datastore}"
+
         # Crea lo storage PBS
         logger.info(f"Creating PBS storage {storage_name} on {node_hostname}")
         
@@ -1103,7 +1109,7 @@ for match in re.finditer(r'pbs:\\s+(\\S+)\\n((?:^\\s+.*\\n)*)', content, re.MULT
         
         if add_result.success or add_result.exit_code == 0:
             logger.info(f"Storage {storage_name} created successfully on {node_hostname}")
-            return True, f"Storage {storage_name} creato con successo"
+            return True, storage_name
         else:
             error_msg = add_result.stdout or add_result.stderr or "Errore sconosciuto"
             logger.error(f"Failed to create storage {storage_name}: {error_msg}")
