@@ -47,6 +47,8 @@
   "Dataset non trovato": "Dataset not found",
   "Destinatario email non configurato": "Email recipient not configured",
   "Elenco dei membri del cluster non leggibile: pulizia non eseguita": "Could not read the cluster member list: cleanup not performed",
+  "Conservazione non valida: numeri interi da 0 a 1000": "Invalid retention: whole numbers from 0 to 1000",
+  "Giorni non validi: da 1 a 60": "Invalid days: from 1 to 60",
   "Elenco di cartelle o esclusioni non valido": "Invalid list of folders or exclusions",
   "Email non abilitata": "Email not enabled",
   "Endpoint S3 senza un nome di bucket valido": "S3 endpoint without a valid bucket name",
