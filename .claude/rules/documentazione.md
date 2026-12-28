@@ -49,7 +49,7 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 ### Regole di scrittura
 1. Una riga per voce, frase completa.
 2. **Citare sempre** i file/moduli coinvolti tra parentesi quando utile.
-3. **Non citare** credenziali, IP interni sensibili, dettagli non pubblicabili.
+3. **Non citare** credenziali, indirizzi interni, nomi di clienti o di macchine: il repository è pubblico (vedi `AGENTS.md`, «Note di lavoro»).
 4. **Raggruppare** le voci della stessa data sotto un'unica sezione.
 5. **Cronologia**: sezioni più recenti in alto.
 6. Se la modifica è documentata altrove, aggiungere il link relativo.

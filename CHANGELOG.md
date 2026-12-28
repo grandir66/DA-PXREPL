@@ -5,6 +5,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Modificato
+
+- **Note di lavoro fuori dal repository**: `CONTEXT.md` e `TASKS.md` passano in un repository privato, perché
+  questo è pubblico. Nessun effetto sulle installazioni: né il programma né `update.sh` li usano (`AGENTS.md`,
+  `.gitignore`).
+
 ## [3.71.0] - 2026-12-28
 
 Copie dei NAS: la riga del job dice quali cartelle hanno un problema, che effetto ha e cosa fare. Per le copie
