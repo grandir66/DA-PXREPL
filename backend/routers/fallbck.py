@@ -1,7 +1,7 @@
 """FallBCK, backup delle applicazioni (alpha, 3.56.0): rotte /api/fallbck.
 
 Lettura per chi è collegato; «Esegui ora» per operatori; configurazione, gettoni di
-registrazione e creazione/eliminazione dei job solo per gli amministratori. Ogni azione che
+registrazione e creazione/modifica/eliminazione dei job solo per gli amministratori. Ogni azione che
 cambia qualcosa lascia una riga di audit, senza segreti. Logica in services/fallbck.py.
 """
 from datetime import datetime
@@ -94,7 +94,7 @@ async def destinazioni(db: Session = Depends(get_db), user: User = Depends(get_c
 @router.get("/job")
 async def elenco_job(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     _accesa(db)
-    return await _fai(fallbck.jobs(db))
+    return await _fai(fallbck.jobs_con_ritardo(db, datetime.utcnow()))
 
 
 @router.get("/corse")
@@ -154,6 +154,29 @@ async def crea_job(dati: NuovoJob, request: Request, db: Session = Depends(get_d
         raise HTTPException(status_code=400, detail=str(e)) from e
     job = await _fai(fallbck.crea_job(db, dati.model_dump()))
     _audit(db, request, user, "fallbck_job_creato", f"{dati.tipo} «{dati.nome}»")
+    return job
+
+
+class ModificaJob(BaseModel):
+    nome: Optional[str] = None
+    orario: Optional[str] = None
+    acceso: Optional[bool] = None
+    database: Optional[List[str]] = None
+    cartelle: Optional[List[str]] = None
+    escludi: Optional[List[str]] = None
+
+
+@router.put("/job/{job_id}")
+async def modifica_job(job_id: str, dati: ModificaJob, request: Request, db: Session = Depends(get_db),
+                       user: User = Depends(require_admin)):
+    """Cambia solo i campi dati; agente, destinazione e motore restano quelli del job."""
+    _accesa(db)
+    cambi = dati.model_dump(exclude_none=True)
+    try:
+        job = await _fai(fallbck.modifica_job(db, _id_valido(job_id), cambi))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    _audit(db, request, user, "fallbck_job_modificato", f"«{job.get('nome')}»: {', '.join(cambi) or 'nessun cambio'}")
     return job
 
 
