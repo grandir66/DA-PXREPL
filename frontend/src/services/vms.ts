@@ -157,7 +157,7 @@ export default {
         return apiClient.get<ZFSSnapshot[]>(`/vms/node/${node}/vm/${vmid}/zfs-snapshots?vm_type=${vm_type}`);
     },
 
-    restoreZFSSnapshot(node: number | string, vmid: number | string, snapshot_name: string, action: 'rollback' | 'clone', new_vmid?: number, new_name?: string) {
+    restoreZFSSnapshot(node: number | string, vmid: number | string, snapshot_name: string, action: 'rollback' | 'clone', new_vmid?: number, new_name: string | null = null) {
         return apiClient.post(`/vms/node/${node}/vm/${vmid}/zfs-restore`, { snapshot_name, action, new_vmid, new_name });
     },
 
@@ -174,14 +174,15 @@ export default {
         return apiClient.get<Backup[]>(`/vms/node/${node}/vm/${vmid}/backups`);
     },
 
-    restoreBackup(node: number, vmid: number, backup_id: string, pbs_storage: string, dest_storage: string | null = null, start_vm: boolean = false, target_node_id: number | null = null, sovrascrivi = false) {
+    restoreBackup(node: number, vmid: number, backup_id: string, pbs_storage: string, dest_storage: string | null = null, start_vm: boolean = false, target_node_id: number | null = null, sovrascrivi = false, new_name: string | null = null) {
         return apiClient.post(`/vms/node/${node}/vm/${vmid}/restore`, {
             backup_id,
             pbs_storage,
             dest_storage,
             start_vm,
             target_node_id,
-            sovrascrivi
+            sovrascrivi,
+            new_name
         });
     },
 

@@ -146,6 +146,7 @@
   "Nodo sorgente non trovato": "Source node not found",
   "Nodo sorgente non valido (deve essere PVE)": "Invalid source node (must be PVE)",
   "Nodo target non trovato": "Target node not found",
+  "Nome della VM non valido: solo lettere, cifre, trattini e punti, al massimo 63 caratteri": "Invalid VM name: only letters, digits, hyphens and dots, at most 63 characters",
   "Nome dataset non valido": "Invalid dataset name",
   "Nome del PC non valido: lettere, cifre, trattino e trattino basso, al massimo 41": "Invalid PC name: letters, digits, hyphen and underscore, at most 41",
   "Nome del bucket mancante o non valido": "Bucket name missing or not valid",

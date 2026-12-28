@@ -78,7 +78,7 @@ class ZFSRestoreRequest(BaseModel):
     snapshot_name: str
     action: str # "rollback" or "clone"
     new_vmid: Optional[int] = None # For clone action
-    new_name: Optional[str] = None
+    new_name: Optional[str] = None  # nome del clone; vuoto = quello dell'originale
 
 class RestoreRequest(BaseModel):
     backup_id: str
@@ -86,6 +86,7 @@ class RestoreRequest(BaseModel):
     dest_storage: Optional[str] = None
     start_vm: bool = False
     target_node_id: Optional[int] = None # New for cross-node restore
+    new_name: Optional[str] = None  # vuoto = resta il nome che è nel backup
     sovrascrivi: bool = False  # il sì a perdere la macchina che ha già questo id
 
 
@@ -1252,6 +1253,7 @@ async def restore_zfs_snapshot(
 ):
     """Esegue rollback o clone di snapshot ZFS"""
     argomenti_sicuri.nome_snapshot(data.snapshot_name)
+    nuovo_nome = argomenti_sicuri.nome_vm(data.new_name)
     node = db.query(Node).filter(Node.id == node_id).first()
     if not node:
         raise HTTPException(status_code=404, detail="Nodo non trovato")
@@ -1295,7 +1297,7 @@ async def restore_zfs_snapshot(
                 raise HTTPException(status_code=404, detail=f"Lo snapshot {data.snapshot_name} non c'è su nessun disco della VM")
             riuscita, motivo, tolti = await copie_replica.crea_vm_di_prova(
                 ssh_service, node, vmid_replica=vmid, nuovo_vmid=data.new_vmid,
-                nuovo_nome=data.new_name or f"clone-{vmid}-{data.new_vmid}", dischi=dischi,
+                nuovo_nome=nuovo_nome or f"clone-{vmid}-{data.new_vmid}", dischi=dischi,
                 rete_staccata=True, origine=f"clone della VM {vmid} da {data.snapshot_name}",
             )
             if not riuscita:
@@ -1311,6 +1313,7 @@ async def restore_zfs_snapshot(
             snapshot_name=data.snapshot_name,
             datasets=datasets,
             vm_type=vm_type,
+            new_name=nuovo_nome,
             port=node.ssh_port,
             username=node.ssh_user,
             key_path=node.ssh_key_path
@@ -1536,6 +1539,7 @@ async def restore_vm_backup(
     argomenti_sicuri.volume_backup(data.backup_id)
     if data.dest_storage:
         argomenti_sicuri.id_storage(data.dest_storage)
+    nuovo_nome = argomenti_sicuri.nome_vm(data.new_name)
     pezzi = _PERCORSO_BACKUP.match(data.backup_id)
     if not pezzi:
         raise HTTPException(status_code=400, detail="Identificativo del backup non valido")
@@ -1599,6 +1603,7 @@ async def restore_vm_backup(
         pbs_storage_id=storage_pbs,
         backup_id=f"{storage_pbs}:backup/{pezzi.group(2)}",
         dest_vm_id=int(vmid),
+        dest_vm_name=nuovo_nome,
         dest_storage=data.dest_storage,
         vm_type=tipo,
         start_vm=data.start_vm,

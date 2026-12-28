@@ -68,7 +68,11 @@ async def backup_cluster_config(
         f"/var/lib/pve-cluster-backup/cluster-backup-"
         f"{datetime.datetime.now().strftime('%Y%m%d-%H%M%S')}.tar.gz"
     )
-    cmd = f"mkdir -p /var/lib/pve-cluster-backup && tar -czf {backup_path} /etc/pve /etc/corosync 2>/dev/null"
+    # tar esce 1 se un file cambia mentre lo legge (in /etc/pve è normale): la copia c'è.
+    cmd = (
+        f"mkdir -p /var/lib/pve-cluster-backup || exit 2; "
+        f"tar -czf {backup_path} /etc/pve /etc/corosync; [ $? -le 1 ]"
+    )
 
     result = await ssh_service.execute(
         hostname=node.hostname,
