@@ -90,3 +90,5 @@ nata su un ramo 35 commit indietro non arrivò mai su `main`.
 
 **11/12 pomeriggio**: Domarc e DTS alla 3.49.1 (cartelle non lette → resoconto con ATTENZIONE, esito `warning`, avviso). Da leggere la corsa di «Funzione» del 12/12 a DTS.
 
+
+**3.65.0 (28/12)**: correzioni in undici sezioni (CHANGELOG), pubblicata e **non ancora installata**: Domarc e DTS restano alla 3.63.0. Trappole: una copia di VM si sostituisce solo se porta nelle note il segno del job (`services/copia_segno.py`); la conservazione dei backup host aspetta la conferma in pagina; `update.sh` si ferma con corse aperte (`--anche-con-corse-aperte`, codice 3). Aperti in TASKS.md, sezione del 28/12.

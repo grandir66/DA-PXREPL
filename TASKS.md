@@ -1,9 +1,25 @@
 # TASKS — DA-PXREPL
 
+## 2026-12-28 — Correzioni sezione per sezione (3.65.0)
+
+Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza fare domande», poi «Unisci e pubblica». Undici rami uniti; elenco nel CHANGELOG. Niente provato su nodi veri.
+
+- [x] Unione degli undici rami, prove complete (1134), lint, build; schema di un database nato dalla 3.64.0 aggiornato e pagine guardate a 1920 con dati finti.
+- [ ] Riccardo: installare la 3.65.0 a Domarc? Prima guardare a mano che non ci siano repliche o backup in corso: il controllo nuovo di `update.sh` vale dall'aggiornamento dopo. DTS quando lo dice lui.
+- [ ] Dopo l'installazione: confermare la conservazione in Backup host, job per job (prima, se serve, alzare le copie da «Modifica»); avviare a mano e confermare le copie di VM già esistenti in Migrazioni; aprire «Controllo degli snapshot» in Sanoid / Syncoid; leggere il primo giro di ogni Replica via PBS.
+- [ ] Provare su VM di prova: «Sposta», la copia, «Annulla ritorno», il clone da snapshot ZFS col nome scelto.
+- [ ] Riccardo: Backup PBS, «mantieni ultimi» del job non viene mai applicato. Applicarlo cancellerebbe backup: si collega o si toglie il campo?
+- [ ] Backup PBS: il ripristino usa sempre il datastore predefinito del PBS, anche se in pagina ne è scelto un altro.
+- [ ] Riccardo: Migrazioni, se il backup a caldo non riesce la copia ripiega su uno che spegne per un po' l'originale. Va bene o deve fermarsi?
+- [ ] Riccardo: Backup host, gli archivi contengono chiavi private e i permessi di lettura sul nodo non vengono limitati. Limitarli può fermare chi li copia con un altro utente.
+- [ ] Backup host cifrati fatti prima della 3.65.0: possono essere incompleti, aprirne uno per nodo.
+- [ ] Raccolta PBS: se il PBS dà gli spazi ma non i task la lettura risulta riuscita, e un PC può sembrare fermo.
+- [ ] Riccardo: elenco unico di tutti i job, da proporre; icone delle famiglie negli elenchi delle singole pagine.
+
 ## 2026-12-27 — Revisione di fine anno: conservazione, avvisi, comandi lunghi (3.64.0)
 
 - [x] Conservazione ed elenco dei backup host, avvisi mandati solo se arrivati, stato della replica coi nomi interi, comandi lunghi in un gruppo di thread loro, aggiornamento che non ferma l'applicazione. Prove in `backend/tests/test_seconda_mano_2026_12_27.py`, 14 viste fallire sul codice di prima; suite 957 verdi.
-- [ ] Riccardo: installare la 3.64.0 a Domarc? Alla prima corsa notturna la conservazione toglie dai nodi gli archivi vecchi della configurazione (circa 104 per nodo, ne restano 7 come dice il job). Se ne servono di più, prima si alza «Mantieni ultimi».
+- [-] (superata dalla 3.65.0, che chiede conferma prima di togliere archivi) Installare la 3.64.0 a Domarc? Alla prima corsa notturna la conservazione toglie dai nodi gli archivi vecchi della configurazione (circa 104 per nodo, ne restano 7 come dice il job). Se ne servono di più, prima si alza «Mantieni ultimi».
 - [ ] DTS alla 3.63.0 dal 27/12: la 3.64.0 quando lo dice Riccardo, stessa avvertenza.
 
 ## 2026-12-26 — Revisione di fine anno: operazioni sui dischi (3.62.0)
@@ -15,7 +31,7 @@
 - [x] (26/12, 3.63.0) Ripristino dalla pagina VM: id di arrivo letto prima, conferma solo per la macchina del backup e spenta, esito nel registro dei job. Trovato rifacendolo: `qmrestore` non ha `--start`, quindi «avvia dopo il ripristino» non ripristinava niente.
 - [x] (26/12, 3.63.0) Esito di una replica provato con lo snapshot arrivato (guid uguale sui due nodi), tre esiti compreso «non si sa». Prove in `backend/tests/test_replica_provata_2026_12_26.py`, 11 viste fallire sul codice di prima.
 - [x] **3.63.0 rilasciata e installata a Domarc** (26/12 sera, snapshot `pre-pxrepl-3630-20261226` del CT 332 su DA-PX-04): health 3.63.0, i job veri letti senza eseguirne.
-- [ ] Ripristino dalla pagina VM: il campo «Nome della VM» del pannello non viene mai mandato al server. O si collega o si toglie.
+- [x] (28/12, 3.65.0) Ripristino dalla pagina VM: il campo «Nome della VM» del pannello non viene mai mandato al server. O si collega o si toglie.
 
 ## 2026-12-21 — Le repliche di VM UEFI non partono: disco EFI non replicato (Riccardo, 21/12)
 

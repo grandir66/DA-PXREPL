@@ -5,6 +5,54 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.65.0] - 2026-12-28
+
+Quarta parte della revisione di fine anno, sezione per sezione: chi cancella guarda prima che cosa cancella, un esito «riuscito» è dimostrato, e gli avvisi che non partivano ora partono.
+
+**Da sapere prima di aggiornare**
+- Possono arrivare avvisi nuovi: job di backup PBS che fallivano in silenzio, cartelle non lette nelle repliche dati, vecchie corse «partial» delle applicazioni.
+- **Copia di una VM (Migrazioni)**: le copie già esistenti non hanno il segno del job. La prima volta il job va avviato a mano e confermato; a orario si rifiuta.
+- **Backup host**: per i job esistenti la conservazione non toglie niente finché non la si conferma in pagina («Da confermare»). Sostituisce l'avvertenza della 3.64.0.
+- L'aggiornamento verso questa versione usa ancora il controllo vecchio: le corse aperte vanno guardate a mano prima.
+
+### Aggiunte
+- Replica via PBS: «Modifica gruppo» cambia insieme nome, orario, stato, notifiche, modo del backup e copie da tenere delle repliche di un gruppo; i campi con valori diversi restano com'erano se non si toccano. Copie da tenere sul PBS impostabili per job (prima fisse a 3).
+- Repliche VM: «Annulla ritorno» chiude un ritorno all'originale aperto o non riuscito e rimette i job com'erano, senza toccare VM né dischi. Con la replica accesa i job restano spenti, perché una corsa le riporterebbe il disco indietro (`POST /api/vms/node/{id}/vm/{vmid}/ritorno/annulla`).
+- Backup dei PC: per ogni PC l'ultimo backup arrivato sul PBS e se è fermo, distinguendo «mai arrivato» da «PBS non letto»; soglia e conservazione voluta impostabili, confrontate col prune del PBS senza cancellare niente.
+- Backup applicazioni: avviso, una volta per episodio, quando un backup atteso non arriva, un agente è spento o FallBCK non risponde. I job si modificano e si sospendono.
+- Backup host: i job si modificano e si sospendono; pagina, registro e avvisi dicono se la copia sta solo sul nodo; spiegazione di come si recupera un archivio.
+- Migrazioni: job modificabili, MAC nuovi a scelta, avviso se sul nodo manca il bridge.
+- Sanoid / Syncoid → «Controllo degli snapshot»: in sola lettura, elenca per VM le anomalie tra Sanoid e gli snapshot di Proxmox.
+- Impostazioni → Accessi: registro di chi è entrato e di chi ci ha provato (solo amministratori, sola lettura).
+
+### Modifiche
+- Copia di una VM: sostituisce solo la copia fatta dallo stesso job, riconosciuta da un segno nelle note, e solo se è spenta. Prima cancellava qualunque VM con quell'id.
+- `update.sh` e la pagina Aggiornamenti elencano repliche e backup in corso e si fermano, anche quando non riescono a saperlo; per procedere c'è `--anche-con-corse-aperte` o «Aggiorna lo stesso». Prima li troncavano.
+- Snapshot: uno snapshot Proxmox non si elimina più dal solo disco ZFS, e un rollback ZFS che lo cancellerebbe si ferma.
+- Clone da snapshot ZFS: uuid nuovo, rete staccata e nome scelto; il MAC resta quello dell'originale.
+- Job di backup PBS: riuscito solo se `vzdump` dichiara finita quella VM; segue la VM sui nodi censiti e distingue «VM non trovata» da «cluster non letto».
+- Backup PBS: i backup di file di PC e server (`host/…`) hanno un elenco proprio e non si ripristinano come VM. Tolta `DELETE /api/backup-jobs/{id}/backups/{backup_id}`, mai funzionante.
+- Cluster: senza copia della configurazione riuscita, nodi e riferimenti non si toccano.
+- Elenco delle repliche: una replica riuscita che non gira più dice «ferma da N giorni». Schede di rete su reti diverse che nella replica finiscono sulla stessa: avviso.
+- Migrazioni: colore lilla con un segno, distinto da quello degli avvisi.
+
+### Correzioni
+- «database is locked»: la raccolta dai PBS teneva bloccato il database mentre aspettava ssh e posta. Le repliche dati riprovano a scrivere l'esito, il job non resta «in corso» e l'avviso parte comunque; nell'avviso i percorsi delle cartelle non lette.
+- Replica via PBS: dopo un giro interrotto a metà il successivo riscrive tutti i blocchi in sospeso (prima potevano restarne di vecchi in una replica data per buona); rifare il primo giro non cancella più una replica accesa; un solo giro per volta sulla stessa replica.
+- Job di backup PBS: gli avvisi di fallimento non partivano mai.
+- Backup host cifrato: un errore di `tar` risultava un backup riuscito. Ora fallisce, l'archivio incompleto si scarta e i vecchi restano. Un nodo che non risponde non risulta più «nessun backup»; niente più doppi avvisi.
+- «Sposta» (Migrazioni): usa il nome del nodo nel cluster; prima passava `root@indirizzo`.
+- Sanoid: `sanoid.conf` si riscrive solo se è stato letto, con copia di prima; una lettura fallita faceva perdere le regole delle altre VM. Conservazione a zero rifiutata.
+- Job Snapshot VM: con la pulizia fallita o un nodo irraggiungibile risulta «parziale», non riuscito.
+- Registrazione di una replica: ogni disco va sullo storage del suo job; prima un disco EFI su uno storage diverso restava col nome di quello d'origine.
+- Ripristino dalla pagina VM: il nome scelto arriva al nodo; prima veniva ignorato senza dirlo.
+- Cluster: «Togli» da HA funziona; errori di HA e dati non letti si vedono.
+- Job rimasti «in corso» dopo un riavvio del servizio: migrazioni, repliche dati e repliche via PBS risultano fallite e si possono rilanciare.
+- Ripristino da S3: il file temporaneo con le chiavi si toglie sempre.
+- Backup dei PC: «Rifai pacchetto» toglie il gettone anche a un PC in attesa, che altrimenti restava bloccato.
+- Backup applicazioni: comandi per provare il ripristino PostgreSQL in un database nuovo, e avvertimento su quelli che sovrascrivono.
+- Impostazioni dava errore a chi non è amministratore.
+
 ## [3.64.0] - 2026-12-27
 
 Terza parte della revisione di fine anno: la conservazione dei backup host lavora davvero, un avviso non arrivato si ripete, i comandi lunghi non fermano le pagine.
