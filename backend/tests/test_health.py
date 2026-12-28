@@ -22,9 +22,10 @@ class TestHealthEndpoints:
         assert "version" in data
         assert data["auth_enabled"] == True
     
-    def test_health_conta_i_job_falliti(self, client):
+    def test_health_conta_i_job_falliti(self, client, db, monkeypatch):
         """Domarc, 24/11/2026: un job falliva da 50 giorni e /api/health
         diceva solo «healthy». Ora porta il conto, senza cambiare lo stato."""
+        monkeypatch.setattr("main.SessionLocal", sessionmaker(bind=db.get_bind()))
         data = client.get("/api/health").json()
         assert set(data["jobs"]) == {
             "repliche_fallite", "fallimenti_di_fila_max", "ultima_corsa_riuscita"
