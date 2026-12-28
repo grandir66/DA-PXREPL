@@ -207,6 +207,9 @@ class SchedulerService:
                 hj.current_status = "failed"
                 hj.last_status = "failed"
                 hj.last_error = stale_msg
+            for mj in db.query(MigrationJob).filter(MigrationJob.last_status == "running").all():
+                mj.last_status = "failed"
+                mj.last_error = stale_msg
             db.commit()
             logger.info("Stato job stale (running/in-progress) riazzerato")
         except Exception as e:
@@ -1717,6 +1720,16 @@ class SchedulerService:
 
     def remove_vm_snapshot_schedule(self, job_id: int) -> None:
         self._jobs.pop(f"vm_snapshot_{job_id}", None)
+
+    def update_migration_schedule(
+        self,
+        job_id: int,
+        schedule: Optional[str],
+        last_run: Optional[datetime] = None,
+    ) -> None:
+        self._jobs.pop(f"migration_{job_id}", None)
+        if schedule:
+            self._jobs[f"migration_{job_id}"] = compute_initial_next_run(schedule, last_run, datetime.utcnow())
 
     def update_backup_pbs_schedule(
         self,

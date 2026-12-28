@@ -1000,6 +1000,9 @@ class MigrationJob(Base):
     # Riconfigurazione Hardware (JSON per flessibilità)
     # Esempio: {"memory": 4096, "cores": 2, "network": {"net0": "bridge=vmbr1"}, "storage": {"scsi0": "local-lvm:vm-100-disk-0"}}
     hw_config = Column(JSON, nullable=True)  # Configurazione hardware personalizzata
+    # Segno lasciato nelle note della copia: solo quella si può sostituire (services/copia_segno.py)
+    copia_gettone = Column(String(64), nullable=True)
+    nuovi_mac = Column(Boolean, default=False)  # la copia prende indirizzi MAC nuovi
     
     # Scheduling
     schedule = Column(String(100), nullable=True)  # Cron format (null = manuale)

@@ -300,7 +300,7 @@ onMounted(async () => {
 }
 .fam-punto.fam-replica { background: var(--fam-replica); }
 .fam-punto.fam-backup { background: var(--fam-backup); }
-.fam-punto.fam-migrazione { background: var(--fam-migrazione); }
+.fam-punto.fam-migrazione { background: var(--fam-migrazione); transform: rotate(45deg); }
 .fam-punto.fam-snapshot { background: var(--fam-snapshot); }
 .nav-item:disabled {
   opacity: 0.6;

@@ -3,26 +3,34 @@ Router per gestione Migration Jobs (migrazione/copia VM tra nodi Proxmox)
 Usa funzionalità native di Proxmox (qm copy / pct copy)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Request, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, BackgroundTasks
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Literal, Optional
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 import asyncio
 import logging
 import json
+import threading
 
 from database import (
     get_db, Node, MigrationJob, JobLog, User, 
     NodeType
 )
+from services import copia_segno
 from services.migration_service import migration_service
+from services.scheduler import scheduler_service
 from services.proxmox_service import proxmox_service
 from services.notification_service import notification_service
 from routers.auth import get_current_user, require_operator, require_admin, log_audit
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# Corse in piedi: una corsa a orario e una a mano dello stesso job non devono
+# lavorare insieme sulla stessa VM di destinazione.
+_IN_CORSO = set()
+_LOCK_CORSE = threading.Lock()
 
 
 # ============== Schemas ==============
@@ -33,13 +41,14 @@ class MigrationJobCreate(BaseModel):
     vm_id: int
     vm_type: str = "qemu"  # qemu, lxc
     dest_node_id: int
-    dest_vm_id: Optional[int] = None
+    dest_vm_id: Optional[int] = Field(default=None, ge=100, le=999999999)
     dest_vm_name_suffix: Optional[str] = None
     
-    migration_type: str = "copy"  # copy, move
+    migration_type: Literal["copy", "move"] = "copy"
     create_snapshot: bool = True
-    keep_snapshots: int = 1
+    keep_snapshots: int = Field(default=1, ge=0)
     start_after_migration: bool = False
+    nuovi_mac: bool = False
     
     # Riconfigurazione hardware (JSON)
     hw_config: Optional[dict] = None  # {"memory": 4096, "cores": 2, "network": {...}, "storage": {...}}
@@ -55,13 +64,14 @@ class MigrationJobUpdate(BaseModel):
     vm_id: Optional[int] = None
     vm_type: Optional[str] = None
     dest_node_id: Optional[int] = None
-    dest_vm_id: Optional[int] = None
+    dest_vm_id: Optional[int] = Field(default=None, ge=100, le=999999999)
     dest_vm_name_suffix: Optional[str] = None
     
-    migration_type: Optional[str] = None
+    migration_type: Optional[Literal["copy", "move"]] = None
     create_snapshot: Optional[bool] = None
-    keep_snapshots: Optional[int] = None
+    keep_snapshots: Optional[int] = Field(default=None, ge=0)
     start_after_migration: Optional[bool] = None
+    nuovi_mac: Optional[bool] = None
     
     hw_config: Optional[dict] = None
     
@@ -81,6 +91,31 @@ def _controlla_valori_job(dati) -> None:
     argomenti_sicuri.config_hardware(getattr(dati, "hw_config", None))
 
 
+def _controlla_spostamento(tipo: str, vm_id: int, dest_vm_id: Optional[int]) -> None:
+    if tipo == "move" and dest_vm_id and dest_vm_id != vm_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Lo spostamento non può cambiare l'id della VM: togli l'id di destinazione o usa la copia")
+
+
+async def _nome_vm(nodo: Node, vm_id: int) -> Optional[str]:
+    try:
+        for vm in await proxmox_service.get_all_guests(
+            hostname=nodo.hostname, port=nodo.ssh_port, username=nodo.ssh_user, key_path=nodo.ssh_key_path
+        ):
+            if vm.get("vmid") == vm_id:
+                return vm.get("name")
+    except Exception as e:  # noqa: BLE001 - il nome è un di più, il job si salva lo stesso
+        logger.warning(f"Nome della VM {vm_id} non letto da {nodo.name}: {e}")
+    return None
+
+
+def _segno_del_job(job: MigrationJob) -> Optional[str]:
+    if not job.copia_gettone:
+        return None
+    return copia_segno.componi_segno(job.copia_gettone, job.vm_id, job.dest_vm_id or job.vm_id)
+
+
 class MigrationJobResponse(BaseModel):
     id: int
     name: str
@@ -96,6 +131,7 @@ class MigrationJobResponse(BaseModel):
     create_snapshot: bool
     keep_snapshots: int
     start_after_migration: bool
+    nuovi_mac: Optional[bool] = False
     
     hw_config: Optional[dict]
     
@@ -141,14 +177,27 @@ def check_job_access(user: User, job: MigrationJob, db: Session) -> bool:
 
 # ============== Background Task ==============
 
-async def execute_migration_job_task(job_id: int, triggered_by: Optional[int] = None, force_overwrite: bool = True):
-    """Esegue un job di migrazione in background
-    
-    Args:
-        job_id: ID del job
-        triggered_by: ID utente che ha avviato il job (None per schedulati)
-        force_overwrite: Se True, elimina VM esistente senza conferma (default True per schedulati)
+async def execute_migration_job_task(job_id: int, triggered_by: Optional[int] = None,
+                                     conferma: Optional[str] = None):
+    """Esegue un job di migrazione, una corsa alla volta per job.
+
+    `conferma` è l'impronta della VM sulla destinazione che una persona ha
+    accettato di sostituire (services/copia_segno.py). Le corse a orario non ce
+    l'hanno: sostituiscono solo la copia che porta il segno del job.
     """
+    with _LOCK_CORSE:
+        if job_id in _IN_CORSO:
+            logger.warning(f"[MIGRATION JOB] Job {job_id} già in esecuzione: corsa saltata")
+            return {"success": False, "message": "Job già in esecuzione"}
+        _IN_CORSO.add(job_id)
+    try:
+        return await _esegui_job(job_id, triggered_by, conferma)
+    finally:
+        with _LOCK_CORSE:
+            _IN_CORSO.discard(job_id)
+
+
+async def _esegui_job(job_id: int, triggered_by: Optional[int], conferma: Optional[str]):
     from database import SessionLocal
     
     db = SessionLocal()
@@ -169,6 +218,9 @@ async def execute_migration_job_task(job_id: int, triggered_by: Optional[int] = 
                 missing.append(f"dest_node_id={job.dest_node_id}")
             logger.error(f"[MIGRATION JOB] Nodi non trovati per job {job_id}: {', '.join(missing)}")
             logger.error(f"[MIGRATION JOB] Job: {job.name}, VM: {job.vm_id}")
+            job.last_status = "failed"
+            job.last_error = "Nodo di origine o di destinazione non più presente"
+            db.commit()
             return {"success": False, "message": f"Nodi non trovati: {', '.join(missing)}"}
         
         # Log dettagliato inizio job
@@ -180,7 +232,6 @@ async def execute_migration_job_task(job_id: int, triggered_by: Optional[int] = 
         logger.info(f"[MIGRATION JOB] Tipo migrazione: {job.migration_type}")
         logger.info(f"[MIGRATION JOB] VMID destinazione: {job.dest_vm_id or job.vm_id}")
         logger.info(f"[MIGRATION JOB] Avviato da: {'scheduler' if triggered_by is None else f'utente ID {triggered_by}'}")
-        logger.info(f"[MIGRATION JOB] Force overwrite: {force_overwrite}")
         if job.hw_config:
             logger.info(f"[MIGRATION JOB] HW Config: {json.dumps(job.hw_config)}")
         
@@ -200,6 +251,13 @@ async def execute_migration_job_task(job_id: int, triggered_by: Optional[int] = 
         start_time = datetime.utcnow()
         
         try:
+            job.last_status = "running"
+            if job.migration_type == "copy" and not job.copia_gettone:
+                job.copia_gettone = copia_segno.nuovo_gettone()
+            # Salvato prima di creare la copia: il segno sulla VM deve
+            # corrispondere a qualcosa anche se il servizio si ferma a metà.
+            db.commit()
+
             # Esegui migrazione
             result = await migration_service.migrate_vm(
                 source_hostname=source_node.hostname,
@@ -219,16 +277,11 @@ async def execute_migration_job_task(job_id: int, triggered_by: Optional[int] = 
                 dest_port=dest_node.ssh_port,
                 dest_user=dest_node.ssh_user,
                 dest_key=dest_node.ssh_key_path,
-                force_overwrite=force_overwrite
+                vm_name=job.vm_name,
+                segno=_segno_del_job(job),
+                conferma=conferma,
+                nuovi_mac=bool(job.nuovi_mac)
             )
-            
-            # Se richiede conferma, ritorna senza aggiornare il job
-            if result.get("requires_confirmation"):
-                log_entry.status = "pending_confirmation"
-                log_entry.message = result["message"]
-                log_entry.completed_at = datetime.utcnow()
-                db.commit()
-                return result
             
             duration = int((datetime.utcnow() - start_time).total_seconds())
             
@@ -239,7 +292,7 @@ async def execute_migration_job_task(job_id: int, triggered_by: Optional[int] = 
                 job.last_run = datetime.utcnow()
                 job.run_count += 1
                 job.consecutive_failures = 0
-                job.last_error = None
+                job.last_error = "; ".join(result.get("avvisi") or [])[:1000] or None
                 
                 log_entry.status = "success"
                 log_entry.message = result["message"]
@@ -361,6 +414,7 @@ async def execute_migration_job_task(job_id: int, triggered_by: Optional[int] = 
             logger.error(f"[MIGRATION JOB] Stack trace:\n{stack_trace}")
             
             job.last_status = "failed"
+            job.last_run = datetime.utcnow()
             job.last_error = f"Eccezione {type(e).__name__}: {str(e)}"[:1000]
             job.error_count += 1
             job.consecutive_failures += 1
@@ -423,6 +477,8 @@ async def create_migration_job(
     if job.source_node_id == job.dest_node_id:
         raise HTTPException(status_code=400, detail="Sorgente e destinazione devono essere nodi diversi")
     
+    _controlla_spostamento(job.migration_type, job.vm_id, job.dest_vm_id)
+    
     # Verifica accesso
     if user.allowed_nodes is not None:
         if job.source_node_id not in user.allowed_nodes:
@@ -430,21 +486,7 @@ async def create_migration_job(
         if job.dest_node_id not in user.allowed_nodes:
             raise HTTPException(status_code=403, detail="Accesso negato al nodo destinazione")
     
-    # Ottieni nome VM
-    vm_name = None
-    try:
-        guests = await proxmox_service.get_all_guests(
-            hostname=source_node.hostname,
-            port=source_node.ssh_port,
-            username=source_node.ssh_user,
-            key_path=source_node.ssh_key_path
-        )
-        for vm in guests:
-            if vm.get("vmid") == job.vm_id:
-                vm_name = vm.get("name")
-                break
-    except:
-        pass
+    vm_name = await _nome_vm(source_node, job.vm_id)
     
     # Crea job
     db_job = MigrationJob(
@@ -460,6 +502,7 @@ async def create_migration_job(
         create_snapshot=job.create_snapshot,
         keep_snapshots=job.keep_snapshots,
         start_after_migration=job.start_after_migration,
+        nuovi_mac=job.nuovi_mac,
         hw_config=job.hw_config,
         schedule=job.schedule,
         notify_mode=job.notify_mode,
@@ -504,13 +547,37 @@ async def update_migration_job(
     if _nuova_sorgente == _nuova_dest:
         raise HTTPException(status_code=400, detail="Sorgente e destinazione devono essere nodi diversi")
     
-    for key, value in update.model_dump(exclude_unset=True).items():
+    if job.last_status == "running" or job_id in _IN_CORSO:
+        raise HTTPException(status_code=409, detail="Il job è in esecuzione: aspetta che finisca")
+
+    # Si possono svuotare solo questi campi; un null sugli altri non cambia niente.
+    svuotabili = {"dest_vm_id", "dest_vm_name_suffix", "hw_config", "schedule", "notify_subject"}
+    nuovi = {k: v for k, v in update.model_dump(exclude_unset=True).items() if v is not None or k in svuotabili}
+    # Cambiata la VM o un nodo, la copia lasciata prima non è più «di questo
+    # job»: col gettone nuovo non verrà cancellata senza una conferma.
+    altra_vm = any(k in nuovi and nuovi[k] != getattr(job, k) for k in ("source_node_id", "vm_id", "vm_type"))
+    altra_copia = altra_vm or ("dest_node_id" in nuovi and nuovi["dest_node_id"] != job.dest_node_id)
+    orario = job.schedule
+    for key, value in nuovi.items():
         setattr(job, key, value)
+    if altra_copia:
+        job.copia_gettone = None
     # Anche i nodi NUOVI devono essere fra quelli dell'utente (11/12/2026):
     # prima si controllavano solo quelli già salvati.
     if not check_job_access(user, job, db):
         db.rollback()
         raise HTTPException(status_code=403, detail="Accesso negato")
+
+    try:
+        _controlla_spostamento(job.migration_type, job.vm_id, job.dest_vm_id)
+        nodi = {n.id: n for n in db.query(Node).filter(Node.id.in_([_nuova_sorgente, _nuova_dest])).all()}
+        if len(nodi) != 2:
+            raise HTTPException(status_code=400, detail="Nodi non trovati")
+    except HTTPException:
+        db.rollback()
+        raise
+    if altra_vm:
+        job.vm_name = await _nome_vm(nodi[_nuova_sorgente], job.vm_id)
 
     job.updated_at = datetime.utcnow()
     
@@ -523,6 +590,9 @@ async def update_migration_job(
     
     db.commit()
     db.refresh(job)
+    if job.schedule != orario:
+        # Dall'orario nuovo in poi: cambiare il job non deve farlo partire subito.
+        scheduler_service.update_migration_schedule(job.id, job.schedule, datetime.utcnow())
     
     return job
 
@@ -543,6 +613,9 @@ async def delete_migration_job(
     if not check_job_access(user, job, db):
         raise HTTPException(status_code=403, detail="Accesso negato")
     
+    if job.last_status == "running" or job_id in _IN_CORSO:
+        raise HTTPException(status_code=409, detail="Il job è in esecuzione: aspetta che finisca")
+    
     log_audit(
         db, user.id, "migration_job_deleted", "migration_job",
         resource_id=job_id,
@@ -552,6 +625,7 @@ async def delete_migration_job(
     
     db.delete(job)
     db.commit()
+    scheduler_service.update_migration_schedule(job_id, None)
     
     return {"success": True, "message": "Job eliminato"}
 
@@ -561,14 +635,15 @@ async def run_migration_job(
     job_id: int,
     background_tasks: BackgroundTasks,
     request: Request,
-    force: bool = False,  # Se True, sovrascrive VM esistente senza conferma
+    conferma: Optional[str] = Query(default=None, pattern="^[0-9a-f]{64}$"),
     user: User = Depends(require_operator),
     db: Session = Depends(get_db)
 ):
-    """Esegue manualmente un job di migrazione
+    """Esegue a mano un job di migrazione.
     
-    Args:
-        force: Se True, elimina VM esistente senza chiedere conferma
+    Se sulla destinazione c'è già una VM con quell'id, la risposta dice quale
+    (id e nome) e ne dà l'impronta: per sostituirla si richiama con
+    `conferma=<impronta>`. L'esecuzione la ricontrolla prima di cancellare.
     """
     
     job = db.query(MigrationJob).filter(MigrationJob.id == job_id).first()
@@ -578,49 +653,50 @@ async def run_migration_job(
     if not check_job_access(user, job, db):
         raise HTTPException(status_code=403, detail="Accesso negato")
     
-    if job.last_status == "running":
+    if job.last_status == "running" or job_id in _IN_CORSO:
         raise HTTPException(status_code=400, detail="Job già in esecuzione")
     
-    # Per esecuzione manuale senza force, prima verifichiamo se serve conferma
-    if not force:
-        source_node = db.query(Node).filter(Node.id == job.source_node_id).first()
+    # Lo spostamento non cancella mai niente sulla destinazione.
+    if job.migration_type == "copy" and not conferma:
         dest_node = db.query(Node).filter(Node.id == job.dest_node_id).first()
-        
-        if source_node and dest_node:
-            # Verifica se la VM destinazione esiste
-            target_vmid = job.dest_vm_id if job.dest_vm_id else job.vm_id
-            check_cmd = f"{'qm' if job.vm_type == 'qemu' else 'pct'} status {target_vmid} 2>/dev/null"
-            
-            from services.ssh_service import ssh_service
-            check_result = await ssh_service.execute(
-                hostname=dest_node.hostname,
-                command=check_cmd,
-                port=dest_node.ssh_port,
-                username=dest_node.ssh_user,
-                key_path=dest_node.ssh_key_path,
-                timeout=30
-            )
-            
-            if check_result.success and check_result.stdout.strip():
-                # La VM esiste già - chiedi conferma
+        if not dest_node:
+            raise HTTPException(status_code=400, detail="Nodi non trovati")
+        from services.ssh_service import ssh_service
+
+        async def su_dest(comando: str):
+            return await ssh_service.execute(
+                hostname=dest_node.hostname, command=comando, port=dest_node.ssh_port,
+                username=dest_node.ssh_user, key_path=dest_node.ssh_key_path, timeout=30)
+
+        try:
+            vm = await copia_segno.leggi_vm(su_dest, job.dest_vm_id or job.vm_id, job.vm_type)
+            if vm:
+                propria = vm.ha_segno(_segno_del_job(job))
+                # Accesa o non spenta: nessuna conferma la rende sostituibile.
+                copia_segno.controlla_sostituibile(vm, None, vm.impronta)
                 return {
                     "success": False,
                     "requires_confirmation": True,
-                    "message": f"La VM {target_vmid} esiste già su {dest_node.name}. Vuoi eliminarla e procedere con la migrazione?",
-                    "existing_vm_id": target_vmid,
-                    "dest_node": dest_node.name
+                    "message": f"Sulla destinazione {dest_node.name} c'è già la VM {vm.etichetta}: "
+                               "per procedere va cancellata",
+                    "propria": propria,
+                    "existing_vm_id": vm.vm_id,
+                    "existing_vm_name": vm.nome,
+                    "conferma": vm.impronta,
+                    "dest_node": dest_node.name,
                 }
+        except copia_segno.CopiaRifiutata as e:
+            raise HTTPException(status_code=409, detail=str(e))
     
     job.last_status = "running"
     db.commit()
     
-    # Esegui con force_overwrite=True (conferma già data o force=True)
-    background_tasks.add_task(execute_migration_job_task, job_id, user.id, True)
+    background_tasks.add_task(execute_migration_job_task, job_id, user.id, conferma)
     
     log_audit(
         db, user.id, "migration_job_run", "migration_job",
         resource_id=job_id,
-        details=f"Manually triggered migration job: {job.name}" + (" (force overwrite)" if force else ""),
+        details=f"Manually triggered migration job: {job.name}" + (" (sostituzione della VM di destinazione confermata)" if conferma else ""),
         ip_address=request.client.host if request.client else None
     )
     
