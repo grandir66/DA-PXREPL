@@ -3,9 +3,9 @@
 ## 2026-12-28 — Diritti di accesso fra NAS nelle repliche di file: analisi (Riccardo, 28/12)
 
 Riccardo: «gestire tra i nas i diritti di accesso idonei, effettuando eventualmente una procedura di sudo dell'utente o una proposta per i diritti da applicare alle cartelle». Letto il codice della 3.69.0; niente modificato, niente provato su un NAS.
-- [ ] Riccardo: scegliere la strada per leggere le cartelle chiuse (utente dedicato in sola lettura con proposta dei diritti, consigliata; oppure sudo dell'utente)
-- [ ] Riccardo: chi applica i diritti proposti (lui, coi comandi pronti; oppure il programma, con conferma cartella per cartella)
-- [ ] Riccardo: diritti sulla copia (quelli della condivisa di destinazione, consigliato; oppure quelli dell'origine, come oggi)
+- [x] Deciso da Claude su delega di Riccardo, 28/12: per leggere le cartelle chiuse, utente dedicato in sola lettura con proposta dei diritti (era la strada consigliata); niente sudo dell'utente
+- [x] Deciso da Claude su delega di Riccardo, 28/12: i diritti proposti li applica una persona, coi comandi pronti; il programma non scrive sui NAS
+- [x] Deciso da Claude su delega di Riccardo, 28/12: sulla copia valgono i diritti della condivisa di destinazione (era la strada consigliata)
 - [ ] Proposta dei diritti: per ogni cartella chiusa la voce da aggiungere, letta una volta con un amministratore la cui password non si salva; prima di applicare si salvano le regole di prima, con «Annulla»; mai riscrivere le regole esistenti
 - [ ] Destinazione: provare la scrittura prima della corsa, e provare su un NAS vero come arrivano proprietario e permessi con `rsync -a`
 - [ ] Stesso controllo dei diritti anche per i job «QNAP WORM» (`services/file_replication`)
@@ -80,17 +80,17 @@ Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza
 - [x] DTS aggiornata il 28/12, direttamente alla 3.68.0.
 - [ ] Dopo l'installazione: confermare la conservazione in Backup host, job per job (prima, se serve, alzare le copie da «Modifica»); avviare a mano e confermare le copie di VM già esistenti in Migrazioni; aprire «Controllo degli snapshot» in Sanoid / Syncoid; leggere il primo giro di ogni Replica via PBS.
 - [ ] Provare su VM di prova: «Sposta», la copia, «Annulla ritorno», il clone da snapshot ZFS col nome scelto.
-- [ ] Riccardo: Backup PBS, «mantieni ultimi» del job non viene mai applicato. Applicarlo cancellerebbe backup: si collega o si toglie il campo?
+- [ ] Deciso da Claude su delega di Riccardo, 28/12: Backup PBS, si toglie dal job il campo «mantieni ultimi», che non è mai stato applicato: applicarlo cancellerebbe backup
 - [x] Backup PBS: il ripristino usa sempre il datastore predefinito del PBS, anche se in pagina ne è scelto un altro. Corretto il 28/12: vale il datastore dell'elenco mostrato, e lo storage sul nodo si sceglie guardando server e datastore, non il nome (`tests/test_ripristino_datastore_2026_12_28.py`). Uscito con la 3.70.0.
 - [ ] Il ripristino da un datastore non predefinito non è provato su un PBS vero, né la pagina guardata a schermo: farlo su una VM di prova, con due datastore.
 - [ ] Backup PBS, elenco: senza «Storage PBS» indicato si aggiungono i backup del primo storage PBS attivo del nodo, che può essere di un altro datastore; il ripristino di quelle righe risponde che il backup non c'è. Va scelto lo storage che punta al datastore dell'elenco.
 - [ ] Macchine virtuali, scheda dei backup di una VM: si leggono solo i datastore predefiniti, e a ogni backup letto dall'API si attribuisce il primo storage PBS del nodo, anche se punta altrove.
 - [ ] Job di recovery: lo storage PBS indicato nel job si usa senza controllare che punti al datastore del job.
-- [ ] Riccardo: Migrazioni, se il backup a caldo non riesce la copia ripiega su uno che spegne per un po' l'originale. Va bene o deve fermarsi?
+- [ ] Deciso da Claude su delega di Riccardo, 28/12: Migrazioni, se il backup a caldo non riesce la copia si ferma e lo dice; non spegne l'originale da sola
 - [ ] Riccardo: Backup host, gli archivi contengono chiavi private e i permessi di lettura sul nodo non vengono limitati. Limitarli può fermare chi li copia con un altro utente.
 - [ ] Backup host cifrati fatti prima della 3.65.0: possono essere incompleti, aprirne uno per nodo.
 - [x] Raccolta PBS: se il PBS dà gli spazi ma non i task la lettura risulta riuscita, e un PC può sembrare fermo. Corretto nella 3.70.0.
-- [ ] Riccardo: elenco unico di tutti i job, da proporre; icone delle famiglie negli elenchi delle singole pagine.
+- [ ] Elenco unico di tutti i job: preparare la proposta e poi farla vedere a Riccardo; icone delle famiglie negli elenchi delle singole pagine.
 
 ## 2026-12-27 — Revisione di fine anno: conservazione, avvisi, comandi lunghi (3.64.0)
 
@@ -808,7 +808,7 @@ Aggiunta di Riccardo, 09/12: «anche pensare eventualmente come installare da-re
 - [ ] T5 — prodotto installato sul PBS per i sistemi di solo backup forniti da noi: serve un PBS di prova (non PBS-DA, non quelli di DTS). Da chiedere a Riccardo dove crearlo
 - [x] DTS alla 3.30.0 il 09/12 (Riccardo: «Sì, DTS»): nessuna corsa in piedi prima, snapshot `pre-pxrepl-3300-20261209` dell'LXC 124 su DTS-PX-04, da 3.29.1 a 3.30.0. Verifica: health healthy, scheduler running, nessun errore nel journal, le quattro tabelle `pbs_*` create, database a 600. **La lettura dai PBS a DTS è spenta** (nessuna riga `pbs_raccolta_enabled`): si accende dalla scheda «Stato PBS» quando Riccardo lo decide (DTS1-PBS e DTS2-PBS sono del cliente). Non lette le corse successive. Lo snapshot si toglie quando è confermato.
 - [x] Sessioni «reader» su PBS-DA, guardato il 09/12 in sola lettura (elenco dei task e `/var/log/proxmox-backup/api/access.log`): arrivano da `192.168.16.2` con `proxmox-backup-client` e l'utente `backup@pbs`, una cinquantina ogni notte a mezzanotte (23:00 UTC), ognuna su uno snapshot diverso, e quasi tutte chiudono con «connection reset». Non è DA-PXREPL (l'LXC 332 non ha quell'indirizzo): è qualcosa sul nodo Proxmox che ha `192.168.16.2` e che ogni notte apre gli snapshot. Non è un guasto dei backup.
-- [ ] Da decidere con Riccardo: cercare sul nodo `192.168.16.2` cosa gira a mezzanotte e apre gli snapshot del PBS (non è di questo progetto)
+- [ ] Cercare sul nodo `192.168.16.2` cosa gira a mezzanotte e apre gli snapshot del PBS (non è di questo progetto; non serve una risposta di Riccardo)
 
 ## 2026-12-10 — Repliche di file a DTS: arriva tutto a destinazione?
 
@@ -881,7 +881,7 @@ Stato verificato oggi: Synology, QNAP, Windows (SMB, motore rclone) e Linux (rsy
 - [ ] SMB generico (Samba, NAS di altre marche): tipo endpoint «SMB generico», stesso motore rclone_smb del Windows; da provare su una share vera (domini, SMB3, firma).
 - [ ] Indice file: tabella per job (percorso, dimensione, mtime, hash opzionale, versione S3, prima/ultima vista) scritta dall'output JSON di rclone; serve per cercare un file, il «cosa è cambiato», i report. Non sostituisce le versioni del bucket (restano la fonte vera). Da decidere: tetto di righe e conservazione.
 - [x] Tappa 1 (10/12, Riccardo: «solo tappa 1»): attesa «in attesa di S3» con ripresa automatica e ripetizioni rclone; rilasciata 3.40.0, Domarc aggiornata (snapshot `pre-pxrepl-3400-20261210`, LXC 332). Provato: errore vero di rclone con S3 irraggiungibile (porta chiusa, host spento, nome inesistente) riconosciuto. Provato fino in fondo il 10/12 col job «test» (id 2) e RustFS fermato: con la 3.40.0 rclone ritentava per oltre 9 minuti (corretto nella 3.40.1 con un controllo di connessione prima di ogni passo); con la 3.40.1 attesa in pochi secondi, ripresa automatica dello scheduler alle 16:55 UTC (tentativo 2, prossimo +15 min), RustFS riacceso, ripresa riuscita e corsa finita «success» con l'attesa tolta. Job «test» rimesso spento, RustFS acceso. Domarc alla 3.40.1 (snapshot di oggi tolti il 10/12). Non provati: l'avviso dopo 6 ore e quello di ritorno in pari.
-- [ ] Riccardo: la ripresa automatica considera solo i job accesi; un job spento lanciato a mano che va in attesa non riparte da solo (scelta voluta, da confermare).
+- [x] Deciso da Claude su delega di Riccardo, 28/12: resta com'è, la ripresa automatica considera solo i job accesi; un job spento lanciato a mano che va in attesa non riparte da solo
 - [ ] Tappa 2, copia locale sull'appliance per job (da decidere il disco). Cache/coda locale verso S3: copia NAS→disco appliance sempre, poi invio a S3 con ripresa; se S3 è giù il job resta «in attesa invio» e riparte, con avviso dopo N ore. Da decidere: spazio disco dedicato, e se basta il solo retry di rclone (`--retries`, `--low-level-retries`) per i blocchi brevi.
 
 ## 2026-12-10 — Template Windows 11 per gli utenti (DA-PX-04, fuori dal prodotto)
