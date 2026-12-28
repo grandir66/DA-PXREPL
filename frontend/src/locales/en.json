@@ -1006,7 +1006,8 @@
     "erroreRiepilogo": "Could not send the summary",
     "recuperoAcceso": "Catch-up at startup turned on",
     "recuperoSpento": "Catch-up at startup turned off",
-    "provaInviata": "{canale} test sent"
+    "provaInviata": "{canale} test sent",
+    "sAccessi": "Access log"
   },
   "aggiornamenti": {
     "titolo": "Updates",
@@ -1034,7 +1035,25 @@
     "terminale": "Update from the terminal",
     "terminaleNota": "Alternatively, run the update from the terminal:",
     "erroreStorico": "Could not load CHANGELOG.md",
-    "ultimoControllo": "Last check: {quando}"
+    "ultimoControllo": "Last check: {quando}",
+    "corseAperte": "Replications or backups are running",
+    "corseNota": "The restart would cut them off halfway. Wait for them to finish, or proceed anyway.",
+    "corseIgnote": "Cannot tell whether replications or backups are running",
+    "corseIgnoteNota": "If any are running, the restart cuts them off halfway.",
+    "corseRicontrolla": "Check again and start",
+    "corseProcedi": "Update anyway",
+    "erroreAvvio": "Update not started",
+    "vmSenzaNome": "unnamed",
+    "cSync": "VM replication",
+    "cRecovery": "Restore via PBS",
+    "cBackup": "PBS backup",
+    "cHost": "Host backup",
+    "cFile": "File replication",
+    "cMigrazione": "Migration",
+    "cNas": "NAS copy",
+    "cSnapshot": "VM snapshot",
+    "cReplicaPbs": "Replication via PBS",
+    "cRestore": "Restore"
   },
   "chiaviSsh": {
     "titolo": "SSH keys",
@@ -2574,5 +2593,31 @@
     "erroreCrea": "Key not created",
     "erroreSpegni": "Panel not turned off",
     "erroreCopia": "Copy failed"
+  },
+  "accessi": {
+    "titolo": "Access log",
+    "aiuto": "Who signed in and who tried to. Entries are kept for one year. The MAC address is available only for machines on the same network as DA-PXREPL.",
+    "esito": "Result",
+    "riusciti": "Successful",
+    "falliti": "Failed",
+    "riuscito": "Successful",
+    "fallito": "Failed",
+    "ip": "IP address",
+    "mac": "MAC",
+    "quanti": "Rows",
+    "filtra": "Filter",
+    "valoreIntero": "full value",
+    "quando": "Date and time",
+    "motivo": "Detail",
+    "programma": "Browser or client",
+    "vuoto": "No sign-ins match these filters",
+    "conto": "{n} sign-ins, newest first",
+    "contoTetto": "Latest {n} sign-ins: there may be older ones",
+    "erroreCarico": "Could not load the log",
+    "mMetodo": "Method: {metodo}",
+    "mPassword": "Wrong password",
+    "mUtente": "Unknown user",
+    "mProxmox": "Rejected by Proxmox",
+    "mCodice": "Wrong verification code"
   }
 }

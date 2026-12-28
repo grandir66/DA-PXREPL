@@ -30,6 +30,7 @@ REPO_URL="https://github.com/grandir66/DA-PXREPL.git"
 BRANCH="main"
 ASSUME_YES=0
 UPGRADE_NODE=0
+ANCHE_CON_CORSE=0
 for arg in "$@"; do
     case "$arg" in
         -y|--yes|--non-interactive)
@@ -38,10 +39,16 @@ for arg in "$@"; do
         --upgrade-node)
             UPGRADE_NODE=1
             ;;
+        --anche-con-corse-aperte)
+            ANCHE_CON_CORSE=1
+            ;;
         -h|--help)
-            echo "Uso: $0 [-y|--yes] [--upgrade-node] [branch]"
+            echo "Uso: $0 [-y|--yes] [--upgrade-node] [--anche-con-corse-aperte] [branch]"
             echo "  -y, --yes        Non interattivo (assume Y a tutti i prompt)"
             echo "  --upgrade-node   Installa/aggiorna Node a 20 LTS prima del rebuild"
+            echo "  --anche-con-corse-aperte"
+            echo "                   Aggiorna anche se ci sono repliche o backup in corso (li interrompe)"
+            echo "                   o se non si riesce a sapere se ce ne sono"
             echo "  branch           Branch git da cui aggiornare (default: main)"
             exit 0
             ;;
@@ -266,6 +273,42 @@ else
         fi
     fi
 fi
+
+# ============== CORSE APERTE ==============
+
+# Le repliche e i backup girano dentro il servizio: fermarlo li tronca a metà.
+# Con una corsa aperta, o se non si riesce a saperlo, ci si ferma qui, prima di
+# toccare qualcosa; -y non basta per passare, serve l'opzione esplicita.
+controlla_corse_aperte() {
+    local script="$INSTALL_DIR/backend/scripts/corse_aperte.py"
+    local python="$INSTALL_DIR/venv/bin/python3"
+    local uscita="" esito=0
+    [ -x "$python" ] || python="python3"
+    if [ -f "$script" ]; then
+        uscita=$("$python" "$script" --db "$DATA_DIR/dapx.db" 2>&1) || esito=$?
+    else
+        uscita="Motivo: manca $script"
+        esito=20
+    fi
+    [ -z "$uscita" ] || echo "$uscita"
+    [ "$esito" -ne 0 ] || return 0
+
+    if [ "$esito" -eq 10 ]; then
+        log_warn "Il riavvio interromperebbe le corse elencate qui sopra"
+    else
+        log_warn "Non riesco a sapere se ci sono repliche o backup in corso"
+    fi
+    if [ "$ANCHE_CON_CORSE" -eq 1 ]; then
+        log_warn "Proseguo lo stesso (--anche-con-corse-aperte)"
+        return 0
+    fi
+    log_error "Aggiornamento non eseguito: il servizio non è stato toccato"
+    echo "Riprova a corse finite, oppure aggiungi --anche-con-corse-aperte per procedere lo stesso."
+    return 3
+}
+
+echo -e "\n${BOLD}Corse aperte${NC}\n"
+controlla_corse_aperte || exit $?
 
 # ============== BACKUP ==============
 

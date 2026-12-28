@@ -11,6 +11,17 @@ export interface User {
     totp_imposta?: boolean;
 }
 
+export interface Accesso {
+    id: number;
+    quando: string | null;
+    esito: 'riuscito' | 'fallito';
+    username: string | null;
+    ip: string | null;
+    mac: string | null;
+    motivo: string | null;
+    user_agent: string | null;
+}
+
 export interface LoginResponse {
     access_token: string;
     refresh_token: string;
@@ -133,5 +144,10 @@ export default {
     },
     scriviObbligoDueFattori(valore: ObbligoDueFattori) {
         return apiClient.put<{ valore: ObbligoDueFattori }>('/auth/2fa/obbligo', { valore });
+    },
+
+    // Registro degli accessi (solo admin, sola lettura)
+    registroAccessi(params: { esito?: string; username?: string; ip?: string; limite?: number }) {
+        return apiClient.get<Accesso[]>('/auth/accessi', { params });
     }
 }
