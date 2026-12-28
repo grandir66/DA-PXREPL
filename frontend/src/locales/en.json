@@ -2477,7 +2477,7 @@
     "storageDestinazione": "Destination storage (default)",
     "storageAiuto": "Used for disks without their own storage in the mapping. ZFS, LVM, LVM-thin, directory, NFS and CIFS work; Ceph does not. On ZFS a failed run rolls itself back.",
     "pbsBackup": "PBS for the backup",
-    "pbsBackupAiuto": "The VM backup goes to this PBS, in the dapx-replica namespace; the last 3 copies are kept.",
+    "pbsBackupAiuto": "The VM backup goes to this PBS, in the dapx-replica namespace; the latest copies are kept (3, change it in the last step).",
     "datastore": "Datastore",
     "leggiDaDest": "Read from the destination PBS (copied with pull)",
     "leggiDaDestAiuto": "If there is a PBS near the destination, each run updates it with a pull from the source PBS and the replica reads from there: only new blocks cross the network.",
@@ -2552,7 +2552,7 @@
     "rifai": "Redo the first run",
     "avviato": "Run started: {nome}",
     "rifaiTitolo": "Redo the first run?",
-    "rifaiTesto": "On the next run VM {id} on {nodo} is removed and restored from the backup.",
+    "rifaiTesto": "On the next run VM {id} on {nodo} is removed and restored from the backup. It must be off: if it is running, the run stops without touching it.",
     "eliminaTitolo": "Delete the replica?",
     "eliminaTesto": "Only the job is removed. VM {id} on {nodo} stays: remove it from Proxmox if not needed.",
     "provaTitolo": "Dry run · {nome}",
@@ -2565,7 +2565,24 @@
     "nodoDelCluster": "A node of the cluster",
     "nodoNonRegistrato": "This VM's node is not registered in DA-PXREPL: register it to replicate the VM",
     "nonRegistrato": "node not registered",
-    "clusterDi": "cluster of {nodo}"
+    "clusterDi": "cluster of {nodo}",
+    "senzaVlan": "Remove the source VLAN",
+    "tieni": "Backups to keep on the PBS",
+    "tieniAiuto": "How many backups of this VM stay in the dapx-replica namespace. If you lower the number, the extra ones are removed from the PBS at the end of the next successful run. If two replicas copy the same VM, the higher number applies.",
+    "ripristinoCompleto": "full restore",
+    "notaMappatura": "The replica already exists: name, storage and network changed here only apply when the first run is redone.",
+    "gruppo": {
+      "voce": "Edit group ({n} replicas)",
+      "titolo": "Edit group · {nome}",
+      "vm": "{n} VMs: {elenco}",
+      "nota": "Only the fields you touch change. Where it says “different values” each replica keeps its own. Source, destination, storage and network are changed on each replica.",
+      "nome": "Group name",
+      "diversi": "different values",
+      "attivo": "Active",
+      "spento": "Off",
+      "cambiaOrario": "Change for all",
+      "salvato": "{n} replicas updated"
+    }
   },
   "fallbck": {
     "titolo": "Application backups (FallBCK)",

@@ -22,6 +22,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from sqlalchemy import or_
+
 from database import JobLog, Node, ReplicaPBSJob, SessionLocal
 from services.argomenti_sicuri import id_storage
 from services.ssh_service import ssh_service
@@ -43,6 +45,17 @@ class ErroreGiro(Exception):
 
 
 # ------------------------------------------------------------------ funzioni pure (provate)
+
+def con_nome(vmid: int, nome: Optional[str]) -> str:
+    """«334 DA-SMTP»: mai il solo id di una VM nei messaggi."""
+    return f"{vmid} {nome}" if nome else str(vmid)
+
+
+def copie_da_tenere(valori) -> int:
+    """Quanti backup restano sul PBS. Due job sulla stessa VM hanno lo stesso gruppo di backup:
+    vale il numero più alto, così nessuno dei due toglie le copie dell'altro."""
+    return max([int(v or TIENI) for v in valori] or [TIENI])
+
 
 def nome_storage(pbs_node_id: int) -> str:
     return f"dapx-rpbs-{int(pbs_node_id)}"
@@ -67,7 +80,7 @@ def snapshot_del_backup(testo: str, vmid: int) -> Optional[str]:
 
 
 def nodo_della_vm(vm_del_cluster: Optional[dict], vmid: int, registrato: str,
-                  censiti: dict) -> tuple[Optional[str], Optional[str]]:
+                  censiti: dict, nome: Optional[str] = None) -> tuple[Optional[str], Optional[str]]:
     """(nome del nodo da cui fare il backup, errore). Funzione pura.
 
     `vm_del_cluster`: vmid → nodo PVE, None se il cluster non ha risposto (si resta sul registrato:
@@ -76,13 +89,14 @@ def nodo_della_vm(vm_del_cluster: Optional[dict], vmid: int, registrato: str,
     if vm_del_cluster is None:
         return registrato, None
     nodo = vm_del_cluster.get(int(vmid))
+    vm = con_nome(vmid, nome)
     if nodo is None:
-        return None, (f"la VM {vmid} non è più nel cluster di {registrato} (spostata fuori o cancellata): "
+        return None, (f"la VM {vm} non è più nel cluster di {registrato} (spostata fuori o cancellata): "
                       f"rivedere o spegnere il job")
     if nodo == registrato:
         return registrato, None
     if nodo not in censiti:
-        return None, (f"la VM {vmid} ora è su {nodo}, che non è censito in DA-PXREPL: "
+        return None, (f"la VM {vm} ora è su {nodo}, che non è censito in DA-PXREPL: "
                       f"censire il nodo col suo nome Proxmox o riportare la VM")
     return nodo, None
 
@@ -184,10 +198,13 @@ async def ultimo_snapshot(pve: Node, storage: str, vmid: int) -> Optional[str]:
     return snapshot_da_output(out, vmid)
 
 
-async def pota(pbs: Node, datastore: str, vmid: int) -> None:
+async def pota(pbs: Node, datastore: str, vmid: int, tieni: int = TIENI) -> None:
     ds = id_storage(datastore)
-    await _ssh(pbs, f"proxmox-backup-debug api create /admin/datastore/{ds}/prune --backup-type vm "
-                    f"--backup-id {int(vmid)} --ns {NAMESPACE} --keep-last {TIENI} --output-format json >/dev/null 2>&1", 300)
+    r = await _ssh(pbs, f"proxmox-backup-debug api create /admin/datastore/{ds}/prune --backup-type vm "
+                    f"--backup-id {int(vmid)} --ns {NAMESPACE} --keep-last {max(1, int(tieni))} --output-format json 2>&1", 300)
+    if not r.success:  # la replica è riuscita: le copie in più non la rendono fallita, ma si deve sapere
+        logger.warning(f"[replica PBS] potatura dei backup della VM {vmid} su {pbs.name} non riuscita: "
+                       f"{(r.stdout or r.stderr or '').strip()[-300:]}")
 
 
 # ------------------------------------------------------------------ fasi
@@ -195,11 +212,11 @@ async def pota(pbs: Node, datastore: str, vmid: int) -> None:
 async def fase_backup(job: ReplicaPBSJob, src: Node, storage: str) -> str:
     modo = job.backup_mode if job.backup_mode in ("snapshot", "suspend", "stop") else "snapshot"
     out = await _ssh_ok(src, f"vzdump {int(job.vm_id)} --storage {storage} --mode {modo} 2>&1",
-                        f"backup della VM {job.vm_id}", 6 * 3600)
+                        f"backup della VM {con_nome(job.vm_id, job.vm_name)}", 6 * 3600)
     snap = snapshot_del_backup(out, job.vm_id)
     if not snap:
         coda = " | ".join(r for r in (out or "").strip().splitlines()[-4:]) or "nessun output"
-        raise ErroreGiro(f"vzdump su {src.name} non ha fatto il backup della VM {job.vm_id} ({coda[:300]})")
+        raise ErroreGiro(f"vzdump su {src.name} non ha fatto il backup della VM {con_nome(job.vm_id, job.vm_name)} ({coda[:300]})")
     return snap
 
 
@@ -211,14 +228,15 @@ async def segui_la_vm(db, job: ReplicaPBSJob, src: Node) -> tuple[Node, Optional
     mappa = await _mappa_del_cluster_di(ssh_service, db, src)
     censiti = {n.name: n for n in db.query(Node).filter(Node.is_active == True,  # noqa: E712
                                                         Node.node_type == "pve").all()}
-    nome, errore = nodo_della_vm(mappa.vm if mappa is not None else None, job.vm_id, src.name, censiti)
+    nome, errore = nodo_della_vm(mappa.vm if mappa is not None else None, job.vm_id, src.name, censiti,
+                                job.vm_name)
     if errore:
         raise ErroreGiro(errore)
     if nome == src.name:
         return src, None
     nuovo = censiti[nome]
     job.source_node_id = nuovo.id
-    return nuovo, f"la VM {job.vm_id} è passata da {src.name} a {nuovo.name}: il job ora parte da lì"
+    return nuovo, f"la VM {con_nome(job.vm_id, job.vm_name)} è passata da {src.name} a {nuovo.name}: il job ora parte da lì"
 
 
 async def fase_pull(job: ReplicaPBSJob, pbs_l: Node, snap: str) -> None:
@@ -233,13 +251,31 @@ async def fase_pull(job: ReplicaPBSJob, pbs_l: Node, snap: str) -> None:
                          f"--remove-vanished false 2>&1", "copia verso il PBS di destinazione", 6 * 3600)
 
 
+async def _esigi_replica_ferma(job: ReplicaPBSJob, dest: Node) -> None:
+    """Prima di togliere la replica: dev'essere spenta, e nessun giro deve starci scrivendo.
+
+    Una replica accesa può essere la macchina che lavora al posto dell'originale: prima il primo giro
+    la spegneva e la cancellava. Uno stato non letto vale come accesa.
+    """
+    vm = con_nome(job.dest_vm_id, job.dest_vm_name)
+    stato = await _ssh(dest, f"qm status {int(job.dest_vm_id)} 2>&1", 60)
+    letto = (stato.stdout or "").strip()
+    if not stato.success or letto != "status: stopped":
+        raise ErroreGiro(f"la replica {vm} su {dest.name} non risulta spenta ({letto[:80] or 'stato non letto'}): "
+                         f"per rifare il primo giro va spenta a mano, il suo disco verrà sostituito")
+    blocco = f"{CARTELLA_NODO}/job-{int(job.id)}/blocco"
+    if not (await _ssh(dest, f"[ ! -e {blocco} ] || flock -n {blocco} true", 30)).success:
+        raise ErroreGiro(f"un giro precedente sta ancora scrivendo sulla replica {vm}: riprovare quando finisce")
+
+
 async def fase_primo_giro(job: ReplicaPBSJob, dest: Node, storage: str, snap: str) -> dict:
     vmid = int(job.dest_vm_id)
     segno = f"{CARTELLA_NODO}/job-{int(job.id)}/ripristino"
     stato = await _ssh(dest, f"qm config {vmid} 2>/dev/null", 60)
     if stato.success and stato.stdout.strip():
         if replica_del_job(stato.stdout, job):
-            await _ssh_ok(dest, f"qm stop {vmid} >/dev/null 2>&1; qm unlock {vmid} >/dev/null 2>&1; "
+            await _esigi_replica_ferma(job, dest)
+            await _ssh_ok(dest, f"qm unlock {vmid} >/dev/null 2>&1; "
                                 f"qm destroy {vmid} --purge 2>&1", "rimozione della replica da rifare", 900)
         elif ripristino_interrotto(stato.stdout, (await _ssh(dest, f"cat {segno} 2>/dev/null", 30)).stdout, vmid):
             # un nostro qmrestore morto a metà (es. servizio riavviato): resta solo `lock: create`
@@ -247,11 +283,14 @@ async def fase_primo_giro(job: ReplicaPBSJob, dest: Node, storage: str, snap: st
             await _ssh_ok(dest, f"qm unlock {vmid} 2>&1; qm destroy {vmid} --purge 2>&1",
                           "rimozione del ripristino interrotto", 900)
         else:
-            raise ErroreGiro(f"sul cluster di destinazione la VM {vmid} esiste già e non è di questo job")
+            raise ErroreGiro(f"su {dest.name} la VM {con_nome(vmid, _config(stato.stdout).get('name'))} esiste già e non è di questo job")
     await _ssh_ok(dest, f"mkdir -p {CARTELLA_NODO}/job-{int(job.id)} && echo {vmid} > {segno}",
                   "segno del ripristino", 30)
     await _ssh_ok(dest, f"qmrestore {storage}:backup/{snap} {vmid} --storage {id_storage(job.dest_storage)} "
                         f"--unique 1 2>&1", "ripristino completo", 24 * 3600)
+    # il segno subito: se un passo dopo fallisce, il prossimo giro riconosce la VM come sua e la rifà
+    await _ssh_ok(dest, f"qm set {vmid} --onboot 0 --tags {TAG} --description {shlex.quote(descrizione(job))} 2>&1",
+                  "segno della replica", 120)
     cfg = _config(await _ssh_ok(dest, f"qm config {vmid}", "lettura della replica", 60))
 
     # storage per disco e formato raw
@@ -325,12 +364,23 @@ def chiudi_giri_appesi() -> int:
             log.error = "giro interrotto da un riavvio del servizio"
             n += 1
         for job in db.query(ReplicaPBSJob).filter(ReplicaPBSJob.current_status == "running").all():
-            job.current_status = "idle"
+            job.current_status, job.fase = "idle", None
+            job.last_status, job.last_error = "failed", "giro interrotto da un riavvio del servizio"
         db.commit()
         return n
     finally:
         db.close()
 
+
+def prenota_giro(db, job_id: int) -> bool:
+    """Segna il job «in corso» in un colpo solo. False se lo era già: due avvii ravvicinati
+    (doppio clic, o a mano mentre scatta l'orario) facevano partire due giri sulla stessa replica."""
+    n = db.query(ReplicaPBSJob).filter(
+        ReplicaPBSJob.id == job_id,
+        or_(ReplicaPBSJob.current_status.is_(None), ReplicaPBSJob.current_status != "running"),
+    ).update({"current_status": "running"}, synchronize_session=False)
+    db.commit()
+    return bool(n)
 
 
 async def esegui_giro(job_id: int, triggered_by: Optional[int] = None, manuale: bool = False) -> None:
@@ -339,6 +389,15 @@ async def esegui_giro(job_id: int, triggered_by: Optional[int] = None, manuale: 
     db = SessionLocal()
     log = None
     inizio = datetime.utcnow()
+    try:
+        prenotato = prenota_giro(db, job_id)
+    except Exception:
+        db.close()
+        raise
+    if not prenotato:
+        logger.info(f"[replica PBS {job_id}] giro già in corso (o job tolto): non ne parte un altro")
+        db.close()
+        return
     try:
         job = db.query(ReplicaPBSJob).filter(ReplicaPBSJob.id == job_id).first()
         if not job:
@@ -352,7 +411,8 @@ async def esegui_giro(job_id: int, triggered_by: Optional[int] = None, manuale: 
         log = JobLog(job_type="replica_pbs", job_id=job.id, node_name=f"{src.name} -> {dest.name}",
                      dataset=f"vm/{job.vm_id}", status="started", triggered_by=triggered_by,
                      trigger_source="manual" if manuale else "scheduled",
-                     message=f"Replica via PBS della VM {job.vm_id} verso {dest.name} (VM {job.dest_vm_id})")
+                     message=f"Replica via PBS della VM {con_nome(job.vm_id, job.vm_name)} verso {dest.name} "
+                             f"(VM {con_nome(job.dest_vm_id, job.dest_vm_name)})")
         db.add(log)
         job.current_status, job.last_run, job.fase = "running", inizio, "backup"
         db.commit()
@@ -401,9 +461,11 @@ async def esegui_giro(job_id: int, triggered_by: Optional[int] = None, manuale: 
 
         job.fase = "potatura"
         db.commit()
-        await pota(pbs, ds, job.vm_id)
+        tieni = copie_da_tenere(r.tieni for r in db.query(ReplicaPBSJob).filter(
+            ReplicaPBSJob.vm_id == job.vm_id).all())
+        await pota(pbs, ds, job.vm_id, tieni)
         if pbs_l:
-            await pota(pbs_l, ds_l, job.vm_id)
+            await pota(pbs_l, ds_l, job.vm_id, tieni)
 
         durata = int((datetime.utcnow() - inizio).total_seconds())
         job.ultimo_snapshot = snap.rsplit("/", 1)[1]
@@ -468,6 +530,8 @@ async def prova(job: ReplicaPBSJob, db) -> list[dict]:
     def voce(c, ok, d=""):
         out.append({"controllo": c, "ok": bool(ok), "dettaglio": d})
 
+    vm, vm_dest = con_nome(job.vm_id, job.vm_name), con_nome(job.dest_vm_id, job.dest_vm_name)
+
     src, pbs, dest = db.get(Node, job.source_node_id), db.get(Node, job.pbs_node_id), db.get(Node, job.dest_node_id)
     for nome, n in (("nodo sorgente", src), ("PBS", pbs), ("nodo di destinazione", dest)):
         if not n:
@@ -478,12 +542,12 @@ async def prova(job: ReplicaPBSJob, db) -> list[dict]:
     try:
         dove, nota = await segui_la_vm(db, job, src)
         db.rollback()  # la prova non scrive: il job si aggiorna al giro vero
-        voce(f"VM {job.vm_id} nel cluster", True, nota or f"su {dove.name}")
+        voce(f"VM {vm} nel cluster", True, nota or f"su {dove.name}")
         src = dove
     except ErroreGiro as e:
-        voce(f"VM {job.vm_id} nel cluster", False, str(e))
+        voce(f"VM {vm} nel cluster", False, str(e))
     r = await _ssh(src, f"qm config {int(job.vm_id)} >/dev/null 2>&1", 60)
-    voce(f"VM {job.vm_id} sul nodo {src.name}", r.success)
+    voce(f"VM {vm} sul nodo {src.name}", r.success)
     r = await _ssh(dest, f"pvesm status --storage {id_storage(job.dest_storage)} 2>&1 | tail -1", 60)
     voce(f"storage {job.dest_storage} sulla destinazione", r.success and "active" in r.stdout, r.stdout.strip()[:200])
     for chiave, st in (job.dischi_storage or {}).items():
@@ -495,11 +559,15 @@ async def prova(job: ReplicaPBSJob, db) -> list[dict]:
         rotta = not nostra and ripristino_interrotto(
             r.stdout, (await _ssh(dest, f"cat {CARTELLA_NODO}/job-{int(job.id)}/ripristino 2>/dev/null", 30)).stdout,
             int(job.dest_vm_id))
-        voce(f"VM {job.dest_vm_id} sulla destinazione", nostra or rotta,
+        voce(f"VM {vm_dest} sulla destinazione", nostra or rotta,
              "è la replica di questo job" if nostra else
              "ripristino interrotto di questo job: il prossimo giro lo rifà" if rotta else "esiste già e NON è di questo job")
+        if nostra:
+            r = await _ssh(dest, f"qm status {int(job.dest_vm_id)} 2>&1", 60)
+            voce(f"replica {vm_dest} spenta", r.success and r.stdout.strip() == "status: stopped",
+                 "" if r.stdout.strip() == "status: stopped" else "finché non è spenta nessun giro ci scrive")
     else:
-        voce(f"id {job.dest_vm_id} libero sulla destinazione", not job.primo_giro_fatto,
+        voce(f"id {vm_dest} libero sulla destinazione", not job.primo_giro_fatto,
              "" if not job.primo_giro_fatto else "la replica non c'è più: rifare il primo giro")
     r = await _ssh(dest, "command -v proxmox-backup-client python3 >/dev/null && echo ok", 30)
     voce("proxmox-backup-client e python3 sulla destinazione", r.success)

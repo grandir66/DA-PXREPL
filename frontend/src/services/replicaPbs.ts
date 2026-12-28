@@ -34,6 +34,7 @@ export interface ReplicaPbs {
   schedule_config: ScheduleConfig | null
   notify_mode: string
   is_active: boolean
+  tieni: number
   current_status: string
   fase: string | null
   primo_giro_fatto: boolean
@@ -81,7 +82,18 @@ export interface CreaReplicaPbs {
   schedule: string | null
   schedule_config: ScheduleConfig | null
   notify_mode: string
+  tieni: number
   vms: VmScelta[]
+}
+
+/** Campi uguali per tutto il gruppo: si mandano solo quelli toccati. */
+export interface CampiGruppo {
+  gruppo?: string
+  schedule_config?: ScheduleConfig
+  notify_mode?: string
+  backup_mode?: string
+  is_active?: boolean
+  tieni?: number
 }
 
 export interface Controllo { controllo: string; ok: boolean; dettaglio: string }
@@ -103,6 +115,7 @@ export default {
   elenco: () => apiClient.get<ReplicaPbs[]>('/replica-pbs'),
   crea: (b: CreaReplicaPbs) => apiClient.post<ReplicaPbs[]>('/replica-pbs', b),
   modifica: (id: number, b: Partial<ReplicaPbs>) => apiClient.put<ReplicaPbs>(`/replica-pbs/${id}`, b),
+  modificaGruppo: (ids: number[], campi: CampiGruppo) => apiClient.put<ReplicaPbs[]>('/replica-pbs/gruppo', { ids, campi }),
   elimina: (id: number) => apiClient.delete(`/replica-pbs/${id}`),
   avvia: (id: number) => apiClient.post(`/replica-pbs/${id}/run`),
   prova: (id: number) => apiClient.post<{ controlli: Controllo[] }>(`/replica-pbs/${id}/prova`, {}, { timeout: 300000 }),

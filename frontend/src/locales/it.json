@@ -2477,7 +2477,7 @@
     "storageDestinazione": "Storage di destinazione (predefinito)",
     "storageAiuto": "Vale per i dischi che nella mappatura non hanno uno storage proprio. Vanno bene ZFS, LVM, LVM-thin, directory, NFS, CIFS; Ceph no. Su ZFS ogni giro si annulla da solo se fallisce.",
     "pbsBackup": "PBS su cui fare il backup",
-    "pbsBackupAiuto": "Il backup della VM va in questo PBS, nel namespace dapx-replica, e se ne tengono le ultime 3 copie.",
+    "pbsBackupAiuto": "Il backup della VM va in questo PBS, nel namespace dapx-replica, e se ne tengono le ultime copie (3, si cambia nell'ultimo passo).",
     "datastore": "Datastore",
     "leggiDaDest": "Leggi dal PBS di destinazione (copiato con pull)",
     "leggiDaDestAiuto": "Se c'è un PBS vicino alla destinazione, ogni giro lo aggiorna con un pull dal PBS di origine e la replica legge da lì: in rete passano solo i blocchi nuovi.",
@@ -2552,7 +2552,7 @@
     "rifai": "Rifai il primo giro",
     "avviato": "Giro avviato: {nome}",
     "rifaiTitolo": "Rifare il primo giro?",
-    "rifaiTesto": "Al prossimo giro la VM {id} su {nodo} viene tolta e ripristinata da capo dal backup.",
+    "rifaiTesto": "Al prossimo giro la VM {id} su {nodo} viene tolta e ripristinata da capo dal backup. Dev'essere spenta: se è accesa il giro si ferma senza toccarla.",
     "eliminaTitolo": "Eliminare la replica?",
     "eliminaTesto": "Si toglie solo il job. La VM {id} su {nodo} resta: se non serve la si toglie da Proxmox.",
     "provaTitolo": "Prova a vuoto · {nome}",
@@ -2565,7 +2565,24 @@
     "nodoDelCluster": "Un nodo del cluster",
     "nodoNonRegistrato": "Il nodo di questa VM non è registrato in DA-PXREPL: registralo per poterla replicare",
     "nonRegistrato": "nodo non registrato",
-    "clusterDi": "cluster di {nodo}"
+    "clusterDi": "cluster di {nodo}",
+    "senzaVlan": "Togli la VLAN dell'origine",
+    "tieni": "Backup da tenere sul PBS",
+    "tieniAiuto": "Quanti backup di questa VM restano nel namespace dapx-replica. Abbassando il numero, quelli in più si tolgono dal PBS alla fine del prossimo giro riuscito. Se due repliche copiano la stessa VM vale il numero più alto.",
+    "ripristinoCompleto": "ripristino completo",
+    "notaMappatura": "La replica esiste già: nome, storage e rete cambiati qui valgono solo quando si rifà il primo giro.",
+    "gruppo": {
+      "voce": "Modifica gruppo ({n} repliche)",
+      "titolo": "Modifica gruppo · {nome}",
+      "vm": "{n} VM: {elenco}",
+      "nota": "Cambiano solo i campi che tocchi. Dove c'è scritto «valori diversi» ogni replica tiene il suo. Origine, destinazione, storage e rete si cambiano da ogni replica.",
+      "nome": "Nome del gruppo",
+      "diversi": "valori diversi",
+      "attivo": "Attive",
+      "spento": "Spente",
+      "cambiaOrario": "Cambia per tutte",
+      "salvato": "{n} repliche aggiornate"
+    }
   },
   "fallbck": {
     "titolo": "Backup delle applicazioni (FallBCK)",

@@ -8,6 +8,7 @@ import RowMenu from '../components/ui/RowMenu.vue'
 import StatusPill, { type StatusTone } from '../components/ui/StatusPill.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import ReplicaPbsWizard from '../components/replica-pbs/ReplicaPbsWizard.vue'
+import ReplicaPbsGruppoModal from '../components/replica-pbs/ReplicaPbsGruppoModal.vue'
 import replicaPbs, { type Controllo, type ReplicaPbs, type RigaRegistro } from '../services/replicaPbs'
 import { useReplicationStore } from '../stores/replication'
 import { useToast, errorMessage } from '../stores/toast'
@@ -23,6 +24,7 @@ const jobs = ref<ReplicaPbs[]>([])
 const loading = ref(false)
 const wizard = ref(false)
 const inModifica = ref<ReplicaPbs | null>(null)
+const gruppoInModifica = ref<ReplicaPbs[]>([])
 const registroDi = ref<ReplicaPbs | null>(null)
 const registro = ref<RigaRegistro[]>([])
 const provaDi = ref<ReplicaPbs | null>(null)
@@ -74,9 +76,16 @@ function byte(b: number | null) {
   return `${v >= 100 ? Math.round(v) : v.toFixed(1)} ${u[i]}`
 }
 
+function replica(j: ReplicaPbs) {
+  return [j.dest_vm_id, j.dest_vm_name].filter(Boolean).join(' ')
+}
+
 function nuova() {
   inModifica.value = null
   wizard.value = true
+}
+function delGruppo(j: ReplicaPbs) {
+  return j.gruppo ? jobs.value.filter(x => x.gruppo === j.gruppo) : [j]
 }
 function modifica(j: ReplicaPbs) {
   inModifica.value = j
@@ -117,7 +126,7 @@ async function apriRegistro(j: ReplicaPbs) {
 }
 
 async function rifai(j: ReplicaPbs) {
-  if (!await confirmDangerous(t('replicaPbs.rifaiTitolo'), t('replicaPbs.rifaiTesto', { id: j.dest_vm_id, nodo: j.dest_node }))) return
+  if (!await confirmDangerous(t('replicaPbs.rifaiTitolo'), t('replicaPbs.rifaiTesto', { id: replica(j), nodo: j.dest_node }))) return
   try {
     await replicaPbs.rifai(j.id)
     await refresh(true)
@@ -136,7 +145,7 @@ async function attiva(j: ReplicaPbs) {
 }
 
 async function elimina(j: ReplicaPbs) {
-  if (!await confirmDangerous(t('replicaPbs.eliminaTitolo'), t('replicaPbs.eliminaTesto', { id: j.dest_vm_id, nodo: j.dest_node }), t('comune.elimina'))) return
+  if (!await confirmDangerous(t('replicaPbs.eliminaTitolo'), t('replicaPbs.eliminaTesto', { id: replica(j), nodo: j.dest_node }), t('comune.elimina'))) return
   try {
     await replicaPbs.elimina(j.id)
     await refresh(true)
@@ -200,7 +209,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
             <td>
               {{ dataOra(j.last_run) }}
               <small v-if="j.last_status === 'success'" class="rpv-sotto">
-                {{ t('replicaPbs.blocchi', { n: j.last_blocchi ?? 0, dim: byte(j.last_byte) }) }}<template v-if="j.last_duration"> · {{ Math.round(j.last_duration) }}s</template>
+                {{ j.last_blocchi === null ? t('replicaPbs.ripristinoCompleto') : t('replicaPbs.blocchi', { n: j.last_blocchi, dim: byte(j.last_byte) }) }}<template v-if="j.last_duration"> · {{ Math.round(j.last_duration) }}s</template>
               </small>
               <small v-else-if="j.last_error" class="rpv-sotto text-danger rpv-errore" :title="j.last_error">{{ j.last_error }}</small>
             </td>
@@ -213,6 +222,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
                 <RowMenu :items="[
                   { label: t('comune.registro'), icon: 'scroll-text', action: () => apriRegistro(j) },
                   { label: j.is_active ? t('comune.disattiva') : t('comune.attiva'), icon: j.is_active ? 'pause' : 'power', action: () => attiva(j) },
+                  ...(delGruppo(j).length > 1 ? [{ label: t('replicaPbs.gruppo.voce', { n: delGruppo(j).length }), icon: 'pencil', action: () => { gruppoInModifica = delGruppo(j) } }] : []),
                   { label: t('replicaPbs.rifai'), icon: 'refresh', action: () => rifai(j) },
                   { separator: true },
                   { label: t('comune.elimina'), icon: 'trash', danger: true, action: () => elimina(j) },
@@ -229,6 +239,7 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
     </div>
 
     <ReplicaPbsWizard v-model:visible="wizard" :job="inModifica" @salvato="refresh(true)" />
+    <ReplicaPbsGruppoModal :jobs="gruppoInModifica" @chiudi="gruppoInModifica = []" @salvato="refresh(true)" />
 
     <ModalDialog :visible="!!provaDi" :title="t('replicaPbs.provaTitolo', { nome: provaDi?.name || '' })" width="760px" @update:visible="v => { if (!v) provaDi = null }">
       <p v-if="provaInCorso" class="muted">{{ t('replicaPbs.provaInCorso') }}</p>

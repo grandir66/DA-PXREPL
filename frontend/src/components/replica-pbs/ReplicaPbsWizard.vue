@@ -107,6 +107,7 @@
 
     <!-- 3 · Mappatura -->
     <section v-if="passo === 2" class="rp-blocco">
+      <p v-if="job?.primo_giro_fatto" class="rp-nota">▲ {{ t('replicaPbs.notaMappatura') }}</p>
       <div class="rp-griglia">
         <div v-if="!job" class="field">
           <label>{{ t('replicaPbs.sommaId') }} <InfoTip :text="t('replicaPbs.sommaIdAiuto')" /></label>
@@ -143,7 +144,12 @@
             <tr v-for="r in m.schede" :key="r.chiave">
               <td class="rp-mono">{{ r.chiave }}</td>
               <td class="rp-mono">{{ r.origine }}</td>
-              <td><BridgeVlanPicker v-model="m.reti[r.chiave]" :node-id="destId" /></td>
+              <td>
+                <BridgeVlanPicker v-model="m.reti[r.chiave]" :node-id="destId" />
+                <label v-if="/\btag=/.test(r.origine) && !m.reti[r.chiave]?.vlan" class="rp-senza-vlan">
+                  <input v-model="m.senzaVlan[r.chiave]" type="checkbox" /> {{ t('replicaPbs.senzaVlan') }}
+                </label>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -171,6 +177,10 @@
             <option value="never">{{ t('replicaPbs.notifica.never') }}</option>
           </select>
         </div>
+        <div class="field">
+          <label>{{ t('replicaPbs.tieni') }} <InfoTip :text="t('replicaPbs.tieniAiuto')" /></label>
+          <input v-model.number="f.tieni" type="number" min="1" max="60" class="form-input" />
+        </div>
       </div>
       <p class="rp-nota">{{ t('replicaPbs.notaEsiti') }}</p>
       <p v-if="!job" class="rp-riepilogo">{{ t('replicaPbs.riepilogo', { n: mappe.length, origine: modo === 'cluster' ? t('replicaPbs.clusterDi', { nodo: nomeNodo(f.source_node_id) }) : nomeNodo(f.source_node_id), dest: nomeNodo(f.dest_node_id), pbs: nomeNodo(f.pbs_node_id) }) }}</p>
@@ -180,7 +190,7 @@
       <button class="btn btn-secondary" @click="emit('update:visible', false)">{{ t('comune.annulla') }}</button>
       <button v-if="passo > (job ? 2 : 0)" class="btn btn-secondary" @click="vaiA(passo - 1)">{{ t('comune.indietro') }}</button>
       <button v-if="passo < 3" class="btn btn-primary" :disabled="!passoValido(passo)" @click="vaiA(passo + 1)">{{ t('comune.avanti') }}</button>
-      <button v-else class="btn btn-primary" :disabled="lavora || !passoValido(2)" @click="salva">
+      <button v-else class="btn btn-primary" :disabled="lavora || !passoValido(2) || !(f.tieni >= 1 && f.tieni <= 60)" @click="salva">
         {{ job ? t('comune.salvaModifiche') : t('replicaPbs.crea', { n: mappe.length }) }}
       </button>
     </template>
@@ -219,6 +229,7 @@ interface Mappa {
   schede: { chiave: string; origine: string }[]
   dischi_storage: Record<string, string>
   reti: Record<string, BridgeVlanValue>
+  senzaVlan: Record<string, boolean>
   avvisi: string[]
 }
 
@@ -241,6 +252,7 @@ function vuoto() {
     schedule: null as string | null,
     schedule_config: null as ScheduleConfig | null,
     notify_mode: 'daily',
+    tieni: 3,
   }
 }
 
@@ -348,6 +360,7 @@ function daConfig(vmId: number, nome: string, cfg: Record<string, string>, nodo:
     dischi, schede, avvisi,
     dischi_storage: Object.fromEntries(dischi.map(d => [d.chiave, ''])),
     reti: Object.fromEntries(schede.map(s => [s.chiave, { bridge: null, vlan: null }])),
+    senzaVlan: {},
   }
 }
 
@@ -361,7 +374,7 @@ async function preparaMappe() {
       const r = await vmsService.getVMDetails(nodo, v.vmid)
       nuove.push(daConfig(Number(v.vmid), v.name, (r.data?.config || {}) as Record<string, string>, nodo))
     } catch (e) {
-      toast.error(t('replicaPbs.erroreConfig', { vm: v.vmid }), errorMessage(e))
+      toast.error(t('replicaPbs.erroreConfig', { vm: `${v.vmid} ${v.name || ''}`.trim() }), errorMessage(e))
     }
   }))
   mappe.value = nuove.sort((a, b) => a.vm_id - b.vm_id)
@@ -374,8 +387,9 @@ function proponiId() {
 
 function pulite(m: Mappa) {
   const dischi = Object.fromEntries(Object.entries(m.dischi_storage).filter(([, s]) => s && s !== f.value.dest_storage))
-  const reti = Object.fromEntries(Object.entries(m.reti).filter(([, r]) => r && (r.bridge || r.vlan))
-    .map(([k, r]) => [k, { bridge: r.bridge || null, vlan: r.vlan ?? null }]))
+  // vlan 0 = togli quella dell'origine; null = tienila
+  const reti = Object.fromEntries(Object.entries(m.reti).filter(([k, r]) => r && (r.bridge || r.vlan || m.senzaVlan[k]))
+    .map(([k, r]) => [k, { bridge: r.bridge || null, vlan: r.vlan || (m.senzaVlan[k] ? 0 : null) }]))
   return { dischi, reti }
 }
 
@@ -391,6 +405,7 @@ async function salva() {
         rete_staccata: f.value.rete_staccata, togli_cicustom: f.value.togli_cicustom,
         togli_hookscript: f.value.togli_hookscript, backup_mode: f.value.backup_mode,
         schedule: f.value.schedule, schedule_config: f.value.schedule_config, notify_mode: f.value.notify_mode,
+        tieni: f.value.tieni,
       } as Partial<ReplicaPbs>)
       toast.success(t('replicaPbs.salvata'))
     } else {
@@ -404,7 +419,7 @@ async function salva() {
         pbs_lettura_remote_store: leggiDaDest.value ? v.pbs_lettura_remote_store || null : null,
         dest_node_id: v.dest_node_id as number, dest_storage: v.dest_storage,
         rete_staccata: v.rete_staccata, togli_cicustom: v.togli_cicustom, togli_hookscript: v.togli_hookscript,
-        backup_mode: v.backup_mode, schedule: v.schedule, schedule_config: v.schedule_config, notify_mode: v.notify_mode,
+        backup_mode: v.backup_mode, schedule: v.schedule, schedule_config: v.schedule_config, notify_mode: v.notify_mode, tieni: v.tieni,
         vms: mappe.value.map(m => {
           const { dischi, reti } = pulite(m)
           return { vm_id: m.vm_id, source_node_id: m.source_node_id, vm_name: m.vm_name, dest_vm_id: m.dest_vm_id, dest_vm_name: m.dest_vm_name,
@@ -426,6 +441,7 @@ async function apriModifica(j: ReplicaPbs) {
   Object.assign(f.value, {
     rete_staccata: j.rete_staccata, togli_cicustom: j.togli_cicustom, togli_hookscript: j.togli_hookscript,
     backup_mode: j.backup_mode, schedule: j.schedule, schedule_config: j.schedule_config, notify_mode: j.notify_mode,
+    tieni: j.tieni,
   })
   passo.value = 2
   caricaConfig.value = true
@@ -435,10 +451,13 @@ async function apriModifica(j: ReplicaPbs) {
     m.dest_vm_id = j.dest_vm_id
     m.dest_vm_name = j.dest_vm_name || m.dest_vm_name
     for (const [k, s] of Object.entries(j.dischi_storage || {})) m.dischi_storage[k] = s
-    for (const [k, r2] of Object.entries(j.reti || {})) m.reti[k] = { bridge: r2.bridge || null, vlan: r2.vlan ?? null }
+    for (const [k, r2] of Object.entries(j.reti || {})) {
+      m.reti[k] = { bridge: r2.bridge || null, vlan: r2.vlan || null }
+      m.senzaVlan[k] = r2.vlan === 0
+    }
     mappe.value = [m]
   } catch (e) {
-    toast.error(t('replicaPbs.erroreConfig', { vm: j.vm_id }), errorMessage(e))
+    toast.error(t('replicaPbs.erroreConfig', { vm: `${j.vm_id} ${j.vm_name || ''}`.trim() }), errorMessage(e))
   } finally {
     caricaConfig.value = false
   }
@@ -459,6 +478,7 @@ watch(() => props.visible, v => {
 </script>
 
 <style scoped>
+.rp-senza-vlan { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-weight: 400; }
 .rp-modo { display: flex; gap: 14px; align-items: center; min-height: 32px; }
 .rp-modo label { display: flex; gap: 5px; align-items: center; font-weight: 400; }
 .rp-passi { display: flex; gap: 0.25rem; margin-bottom: var(--space-3); border-bottom: 1px solid var(--color-border); }

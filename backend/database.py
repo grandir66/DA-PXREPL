@@ -1196,6 +1196,7 @@ class ReplicaPBSJob(Base):
     primo_giro_fatto = Column(Boolean, default=False)
     replica_coerente = Column(Boolean, default=True)
     ultimo_snapshot = Column(String(40), nullable=True)   # backup-time dell'ultimo applicato
+    tieni = Column(Integer, nullable=True)  # backup da tenere sul PBS; vuoto = 3
     ultimo_backup_at = Column(DateTime, nullable=True)
     last_run = Column(DateTime, nullable=True)
     last_status = Column(String(20), nullable=True)
