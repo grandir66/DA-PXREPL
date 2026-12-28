@@ -62,6 +62,8 @@ SYNOLOGY_INTERNAL_DIRS: frozenset[str] = frozenset({
     "@clamav",
     "@cloudsync",
     "@database",
+    "@docker",
+    "@iSCSI",
     "@S2S",
     "@SynoFinder-etc-volume",
     "@SynoFinder-LocalShadow",

@@ -28,8 +28,8 @@ def _voci(monkeypatch, nomi, *, base_path, path="/"):
 
 @pytest.mark.parametrize("base_path,path", [("/volume2", "/"), (None, "/volume1")])
 def test_cartelle_interne_escluse_alla_radice_del_volume(monkeypatch, base_path, path):
-    voci = _voci(monkeypatch, ["@appstore", "@database", "@eaDir", "Comune"], base_path=base_path, path=path)
-    for nome in ("@appstore", "@database", "@eaDir"):
+    voci = _voci(monkeypatch, ["@appstore", "@database", "@docker", "@iSCSI", "@eaDir", "Comune"], base_path=base_path, path=path)
+    for nome in ("@appstore", "@database", "@docker", "@iSCSI", "@eaDir"):
         assert voci[nome].is_excluded and not voci[nome].selectable, nome
     assert voci["Comune"].selectable
 
@@ -48,5 +48,5 @@ def test_le_corse_dei_job_non_cambiano():
     """Quello che un job copia e controlla resta com'era: i nomi nuovi non arrivano ai motori."""
     testo = "\n".join([*build_exclude_lines([], []), *build_rclone_filter_lines([], []), script_diritti(["/volume1/x"])])
     assert "@eaDir" in testo
-    for nome in ("@appstore", "@database"):
+    for nome in ("@appstore", "@database", "@docker", "@iSCSI"):
         assert nome not in testo

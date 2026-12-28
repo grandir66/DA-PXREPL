@@ -25,7 +25,7 @@ Riccardo: «io devo sapere come usare i job e vedere cosa esiste e poterlo copia
 - [ ] Utente senza SSH: non provato su un Synology o un QNAP veri, né la velocità; il primo giro si guarda
 - [ ] Copie S3 da un utente che non vede tutte le cartelle: il confronto con la destinazione (cartelle nascoste) c'è solo verso un NAS, non verso S3
 - [x] Con un'origine LINUX l'albero mostra anche le cartelle interne del Synology (`@appstore`, `@database`, …): segnate escluse come `@eaDir`, per nome esatto e solo alla radice di `/volumeN` (`exclude_presets.SYNOLOGY_INTERNAL_DIRS`). Solo nell'albero, non nei preset: quelli si ricalcolano a ogni corsa e avrebbero cambiato le copie attive. Prove: `test_albero_cartelle_synology.py`; non provato su un NAS vero, non pubblicato
-- [ ] Riccardo: `@docker` e `@iSCSI` nell'albero restano sceglibili (possono contenere dati veri: volumi dei container, dischi iSCSI). Segnarle escluse anche loro?
+- [x] `@docker` e `@iSCSI` nell'albero: Riccardo, 28/12: «Escluderle». Segnate escluse con le stesse regole; i job esistenti non cambiano
 
 ## 2026-12-28 — Difetti d'interfaccia visti a DTS (3.63.0), elenco delle repliche dati (Riccardo, 28/12)
 
