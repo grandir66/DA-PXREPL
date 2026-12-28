@@ -23,6 +23,7 @@ _PEZZO = r"[A-Za-z0-9_][A-Za-z0-9_.:\-]*"
 _SNAPSHOT = re.compile(rf"^{_PEZZO}$")
 _DATASET = re.compile(rf"^{_PEZZO}(/{_PEZZO})*$")
 _STORAGE = re.compile(r"^[A-Za-z][A-Za-z0-9_.\-]*$")
+_DATASTORE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]*$")
 _VOLUME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_./:\-]*$")
 _JOB_PVESR = re.compile(r"^[0-9]{1,9}-[0-9]{1,4}$")
 _NODO = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9\-]{0,61}[A-Za-z0-9])?$")
@@ -60,6 +61,19 @@ def snapshot_completo(valore) -> str:
 
 def id_storage(valore) -> str:
     return _controlla(valore, _STORAGE, "Storage non valido")
+
+
+def nome_datastore(valore) -> str:
+    """Datastore di un PBS: a differenza di uno storage può cominciare con una cifra."""
+    return _controlla(valore, _DATASTORE, "Nome del datastore non valido")
+
+
+def campi_job_recovery(campi: dict) -> None:
+    """Storage e datastore PBS di un job di recovery. 400 se uno non va; vuoto = automatico."""
+    if campi.get("pbs_storage_id"):
+        id_storage(campi["pbs_storage_id"])
+    if campi.get("pbs_datastore"):
+        nome_datastore(campi["pbs_datastore"])
 
 
 def volume_backup(valore) -> str:

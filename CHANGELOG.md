@@ -5,11 +5,38 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.70.0] - 2026-12-28
+
+Backup PBS: ripristino dal datastore scelto, letture incomplete dette per quello che sono, controlli di
+sicurezza. **Conviene aggiornare.** Niente è stato provato su nodi, PBS o NAS veri.
+
+### Sicurezza
+
+- **Argomenti di Backup PBS e dei job di recovery**: storage e datastore PBS ricevuti dall'elenco dei backup e
+  dai job di recovery ora sono controllati. Un job già salvato con un valore non valido si ferma prima di
+  contattare i nodi e dice di correggerlo da «Modifica».
+
 ### Corretto
 
+- **Lettura dai PBS: «nessun task» e «task non letti» sono due cose diverse**
+  (`backend/services/pbs_raccolta.py`). Se il PBS non dava l'elenco dei task il giro risultava riuscito con
+  zero task, e un PC che salvava poteva risultare «Fermo». Ora il giro salva gli spazi e risulta incompleto
+  col motivo; «Stato e ripristino» e la panoramica scrivono «Task non letti», Backup dei PC «Non so: PBS non
+  letto». Se i task mancano al primo giro, quello dopo non rovescia più l'archivio sul collettore.
 - **Controllo di salute** (`/api/health`): «repliche_fallite» e «fallimenti_di_fila_max» contano anche le
   repliche via PBS attive. Prima guardavano solo quelle ZFS: a Domarc una replica via PBS falliva ogni sera
   e il conto diceva 0, quindi un controllo esterno non se ne accorgeva.
+- **Ripristino da Backup PBS**: usa il datastore dell'elenco mostrato. Prima prendeva sempre quello predefinito
+  del PBS, anche se in pagina ne era scelto un altro. Cambiare il campo dopo il caricamento non conta finché
+  non si aggiorna l'elenco (`routers/recovery_jobs.py`, `PBSInventoryPanel.vue`).
+- **Storage PBS sul nodo Proxmox**, per ripristini e backup: si riusa solo se punta a quel server e a quel
+  datastore. Prima bastava il nome `pbs-<datastore>`, o un indirizzo che cominciava uguale, e con più storage
+  PBS se ne vedeva solo il primo. Se il nome è già di un altro PBS se ne crea uno col nome del server in coda
+  (`services/pbs_service.py`).
+- **Primo backup verso un PBS nuovo**: creato lo storage, il backup si fermava con «Storage name non valido».
+- **Copie dei NAS, albero di un'origine LINUX che è un Synology**: le cartelle interne di DSM (`@appstore`,
+  `@database`, `@docker`, `@iSCSI` e simili) alla radice di un volume sono segnate «escluso», come `@eaDir`, e non si scelgono per
+  sbaglio. Cambia solo l'albero: i job esistenti copiano quello che copiavano prima.
 
 ## [3.69.0] - 2026-12-28
 

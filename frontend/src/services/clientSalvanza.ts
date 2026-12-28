@@ -65,7 +65,7 @@ export interface ClienteSalvanza {
   giorni_fermo: number
   conservazione: Conservazione
   prune_pbs: PrunePBS[]
-  lettura: { motivo: 'nodo_assente' | 'spenta' | 'mai_letto' | 'vecchia' | null; quando: string | null }
+  lettura: { motivo: 'nodo_assente' | 'spenta' | 'mai_letto' | 'vecchia' | 'task_non_letti' | null; quando: string | null }
   creato: string | null
   creato_da: string | null
   pc: PCSalvanza[]

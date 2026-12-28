@@ -36,7 +36,7 @@ from services.recovery_job_helpers import (
     build_vm_name_map,
     require_recovery_node as _require_recovery_node,
 )
-from services import stato_ospite
+from services import argomenti_sicuri, stato_ospite
 from services.recovery_job_execution import execute_recovery_job_task, puo_sovrascrivere
 from services.scheduler import scheduler_service
 from services.recovery_pbs_inventory import resolve_pbs_inventory_context
@@ -168,6 +168,7 @@ async def create_recovery_job(
     
     # Crea il job: allinea schedule (cron) e schedule_config (JSON struct)
     payload = job_data.model_dump()
+    argomenti_sicuri.campi_job_recovery(payload)
     cron, cfg = _resolve_schedule_pair(payload.get("schedule"), payload.get("schedule_config"))
     payload["schedule"] = cron
     payload["schedule_config"] = cfg
@@ -450,6 +451,12 @@ async def direct_restore(
     if e_backup_host(request.backup_id):
         raise HTTPException(status_code=400, detail=RIFIUTO_HOST)
 
+    # Il datastore è quello dell'elenco da cui si è scelto il backup.
+    if request.datastore:
+        datastore = argomenti_sicuri.nome_datastore(request.datastore)
+    else:
+        datastore = pbs_node.pbs_datastore or "datastore1"
+
     # Estrai VMID dal backup_id se non specificato
     vmid = request.dest_vmid
     if not vmid:
@@ -481,7 +488,7 @@ async def direct_restore(
 
     # Log dell'operazione
     log_audit(db, user.id, "restore_started", "restore", 
-              resource_id=vmid, details=f"Restore da PBS {pbs_node.name} verso {dest_node.name}")
+              resource_id=vmid, details=f"Restore da PBS {pbs_node.name} (datastore {datastore}) verso {dest_node.name}")
     
     # Crea entry nel job_logs
     from database import JobLog
@@ -499,7 +506,6 @@ async def direct_restore(
     db.refresh(restore_log)
     
     # Esegui il restore
-    datastore = pbs_node.pbs_datastore or "datastore1"
     storage = request.dest_storage
     
     start_time = datetime.utcnow()
@@ -934,6 +940,7 @@ async def update_recovery_job(
     assert_recovery_job_access(user, job, db)
     
     update_data = job_data.model_dump(exclude_unset=True)
+    argomenti_sicuri.campi_job_recovery(update_data)
     if "schedule" in update_data or "schedule_config" in update_data:
         new_cron, new_cfg = _resolve_schedule_pair(
             update_data.get("schedule", job.schedule),

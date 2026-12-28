@@ -30,7 +30,8 @@ export interface PBSJobPianificato {
 
 export interface PBSStato {
   enabled: boolean
-  nodes: { id: number; name: string; is_online: boolean }[]
+  /** `tasks_error`: l'ultimo giro ha letto gli spazi ma non i task. «Non letti» non è «nessuno». */
+  nodes: { id: number; name: string; is_online: boolean; tasks_error: string | null; tasks_read_at: string | null }[]
   last_run: { quando: string | null; nodi: Record<string, { errore?: string }> }
   datastores: PBSDatastore[]
   jobs: PBSJobPianificato[]

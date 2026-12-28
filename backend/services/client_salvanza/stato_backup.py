@@ -4,7 +4,8 @@ I task arrivano da `pbs_raccolta` (tabella `pbs_tasks`). Il PC si riconosce dal 
 (`pc@pbs!NOME`), non dal nome del gruppo `host/…`, che è scelto dal computer.
 
 Due cose diverse da non confondere mai: «non è arrivato nessun backup» e «non riesco a leggere
-il PBS». Se la lettura è spenta, vecchia o mai fatta lo stato è `non_letto`, non «fermo».
+il PBS». Se la lettura è spenta, vecchia, mai fatta o senza l'elenco dei task lo stato è
+`non_letto`, non «fermo».
 Qui non si cancella niente: la conservazione è un valore scritto, la applica il prune del PBS.
 """
 from __future__ import annotations
@@ -31,18 +32,23 @@ def lettura(db, cliente, nodo, adesso: datetime) -> Dict[str, Any]:
     from services import pbs_raccolta  # noqa: PLC0415
 
     riga = db.query(PBSDatastoreStato).filter_by(node_id=cliente.node_id, datastore=cliente.datastore).first()
-    quando = riga.aggiornato if riga else None
+    quando = _iso(riga.aggiornato) if riga else None
+    segno = pbs_raccolta.lettura_task(db, cliente.node_id)
     if nodo is None or not nodo.is_active:
         motivo = "nodo_assente"
     elif not pbs_raccolta.accesa(db):
         motivo = "spenta"
     elif quando is None:
         motivo = "mai_letto"
-    elif (adesso - quando).total_seconds() > LETTURA_VECCHIA_S:
+    elif (adesso - riga.aggiornato).total_seconds() > LETTURA_VECCHIA_S:
         motivo = "vecchia"
+    elif segno.get("errore"):
+        # Gli spazi sono freschi ma i task no: la data che conta qui è quella dei task.
+        motivo = "task_non_letti"
+        quando = segno["ok"] + "Z" if segno.get("ok") else None
     else:
         motivo = None
-    return {"motivo": motivo, "quando": _iso(quando)}
+    return {"motivo": motivo, "quando": quando}
 
 
 def valuta(pc, tasks: List[Any], letto: bool, copertura: Optional[datetime], giorni_fermo: int,
