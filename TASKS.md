@@ -4,12 +4,15 @@
 
 ## 2026-12-28 — Copie dei NAS: vedere cosa esiste, cosa si copia e quali diritti bloccano (Riccardo, 28/12)
 
-Riccardo: «io devo sapere come usare i job e vedere cosa esiste e poterlo copiare, vedere che diritti bloccano la copia file»; «ho creato utenti specifici per i backup che devono essere usati»; «non posso appoggiarmi su cosa fai tu»: tutto si deve fare e vedere dal programma, niente modifiche al database. Da approvare prima di cominciare.
-- [ ] «Verifica prerequisiti» (`services/nas_sync/preflight.py`) prova SSH, rsync e porta, non la lettura: aggiungere il controllo dei diritti con l'utente dell'origine, con l'elenco delle cartelle chiuse e chi ci può entrare (ACL). Se ce ne sono, dirlo prima di salvare
-- [ ] Mappa dell'origine: tutte le cartelle condivise del NAS, quali sono in un job, quali no, quali l'utente non legge; da lì si crea il job
-- [ ] Cambiare l'origine di un job dall'interfaccia: `NasSyncJobUpdate` non ha `source_endpoint_id`, oggi si può solo dal database
-- [ ] Nell'elenco dei job e nel dettaglio: con che utente entra sull'origine, in evidenza se è root
+Riccardo: «io devo sapere come usare i job e vedere cosa esiste e poterlo copiare, vedere che diritti bloccano la copia file»; «ho creato utenti specifici per i backup che devono essere usati»; «non posso appoggiarmi su cosa fai tu»: tutto si deve fare e vedere dal programma, niente modifiche al database. Approvato il 28/12 («Sì, falle»). Fatto nel codice, non pubblicato e non installato a DTS.
+- [x] «Verifica prerequisiti» (`services/nas_sync/preflight.py`) prova SSH, rsync e porta, non la lettura: aggiungere il controllo dei diritti con l'utente dell'origine, con l'elenco delle cartelle chiuse e chi ci può entrare (ACL). Se ce ne sono, dirlo prima di salvare
+- [x] Mappa dell'origine: tutte le cartelle condivise del NAS, quali sono in un job, quali no, quali l'utente non legge; da lì si crea il job
+- [x] Cambiare l'origine di un job dall'interfaccia: `NasSyncJobUpdate` non ha `source_endpoint_id`, oggi si può solo dal database
+- [x] Nell'elenco dei job e nel dettaglio: con che utente entra sull'origine, in evidenza se è root
 - [ ] Da decidere con Riccardo: opzione «leggi con sudo» sull'origine, per usare l'utente di backup anche dove i permessi sono solo dei gruppi
+- [x] Trovato provandolo sul Synology vero: se `find` non parte, l'esito era «nessuna cartella chiusa»; ora ogni percorso deve risultare controllato (`VISTA`), altrimenti è «non verificato»
+- [ ] Non provati dal vivo: lettura delle ACL con sudo dell'utente (il formato di `synoacltool` sì, letto da root) e la mappa di un QNAP (`find` di busybox)
+- [ ] Rilascio e installazione a DTS: solo dopo l'ok di Riccardo
 
 ## 2026-12-28 — Difetti d'interfaccia visti a DTS (3.63.0), elenco delle repliche dati (Riccardo, 28/12)
 

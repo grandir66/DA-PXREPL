@@ -5,6 +5,18 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunto
+
+- **Copie dei NAS: diritti di lettura prima di salvare.** Al passo 2 del job «Controlla i diritti»
+  elenca le cartelle che l'utente dell'origine non legge (tre livelli) e, a richiesta, chi può
+  entrarci (sudo dell'utente, sola lettura). Il controllo parte anche al salvataggio e nella verifica
+  preliminare; se non riesce lo dice, non vale come «tutto leggibile».
+- **«Cosa c'è» su ogni endpoint:** tutte le cartelle del NAS, quali sono copiate, da quale job e con
+  che utente, quali restano fuori e quali sono chiuse; da lì si crea il job.
+- **L'origine di un job si cambia dall'interfaccia.** Rifiutato a job in corso, e verso un altro NAS
+  se la copia speculare è accesa (cancellerebbe i dati già copiati).
+- **L'utente con cui si legge è visibile** su ogni job e su ogni endpoint, in evidenza se è root.
+
 ### Corretto
 - Repliche dati (difetti visti a DTS il 28/12): un job con origine LINUX e `base_path` aperto mostra di nuovo le cartelle che copia (lo sfoglia partiva dalla radice del NAS) e il selettore le elenca per nome; la pianificazione mostrata e modificata viene dal cron quando `schedule_config` manca o dice altro (prima il modale rimetteva nel cron l'orario vecchio); il catalogo `du` segna le cartelle illeggibili per l'utente dell'origine o crollate rispetto al catalogo prima, lo dice in elenco, e il giro con cartelle illeggibili finisce «avviso». Prove in `backend/tests/test_difetti_dts_2026_12_28.py`.
 

@@ -30,6 +30,9 @@ export interface NasSyncJob {
   notify_subject?: string | null
   source_endpoint_name?: string | null
   dest_endpoint_name?: string | null
+  source_username?: string | null
+  source_host?: string | null
+  source_e_root?: boolean
   last_run_error?: string | null
   catalog_bytes_est?: number | null
   catalog_files_est?: number | null
@@ -44,6 +47,49 @@ export interface PreflightCheck {
   ok: boolean
   message: string
   hint?: string | null
+}
+
+export interface CartellaChiusa {
+  percorso: string
+  percorso_nas: string
+  proprietario: string
+  gruppo: string
+  modo: string
+  /** Chi può entrarci; null = non letto (serve un amministratore). */
+  ammessi: string[] | null
+}
+
+export interface EsitoDiritti {
+  utente: string
+  host: string
+  e_root: boolean
+  disponibile: boolean
+  errore: string | null
+  completo: boolean
+  profondita: number
+  regole_lette: boolean
+  percorsi: { percorso: string; esiste: boolean; totale_chiuse: number; chiuse: CartellaChiusa[] }[]
+}
+
+export interface CartellaMappa {
+  nome: string
+  /** Percorso da mettere nel job; null = da questo endpoint non si raggiunge. */
+  percorso: string | null
+  percorso_nas: string
+  leggibile: boolean
+  sottocartelle_chiuse: string[]
+  stato: 'copiata' | 'parziale' | 'ferma' | 'no'
+  job: { id: number; nome: string; tipo: 'nas' | 'worm'; attivo: boolean; utente: string; destinazione: string | null }[]
+}
+
+export interface MappaOrigine {
+  utente: string
+  host: string
+  e_root: boolean
+  disponibile: boolean
+  errore: string | null
+  completo: boolean
+  cartelle: CartellaMappa[]
 }
 
 export interface EndpointCapabilities {
@@ -109,6 +155,10 @@ export const nasSyncApi = {
   stats: () => apiClient.get<NasSyncStats>('/nas-sync/stats/summary'),
   refreshCatalog: (id: number) => apiClient.post(`/nas-sync/${id}/refresh-catalog`),
   preflight: (id: number) => apiClient.post<PreflightCheck[]>(`/nas-sync/${id}/preflight`),
+  diritti: (data: Record<string, unknown>) =>
+    apiClient.post<EsitoDiritti>('/nas-sync/diritti', data, { timeout: 240000 }),
+  mappa: (endpointId: number) =>
+    apiClient.get<MappaOrigine>(`/nas-sync/endpoints/${endpointId}/mappa`, { timeout: 180000 }),
   statoRipristino: (id: number) => apiClient.get<StatoRipristino>(`/nas-sync/${id}/ripristino`),
   avviaRipristino: (id: number, data: Record<string, unknown>) =>
     apiClient.post(`/nas-sync/${id}/ripristino`, data),

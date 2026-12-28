@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import NasSyncEndpointForm from '../components/nas-sync/NasSyncEndpointForm.vue'
 import NasSyncJobModal from '../components/nas-sync/NasSyncJobModal.vue'
+import MappaOrigineModal from '../components/nas-sync/MappaOrigineModal.vue'
 import NasSyncLogModal from '../components/nas-sync/NasSyncLogModal.vue'
 import NasSyncRestoreModal from '../components/nas-sync/NasSyncRestoreModal.vue'
 import FileReplJobModal from '../components/file-replication/FileReplJobModal.vue'
@@ -288,7 +289,16 @@ async function nasRefreshCatalog(job: NasSyncJob) {
 async function nasToggle(id: number) { await nasSyncApi.toggle(id); await refresh() }
 async function nasDelete(id: number) { if (!confirm(t('comune.elimJob'))) return; await nasSyncApi.delete(id); await refresh() }
 const nasVersoS3 = ref(false)
-function openNasNew(versoS3 = false) { nasVersoS3.value = versoS3; editingNasJob.value = null; showNasJobModal.value = true; showNewMenu.value = false }
+const mappaEndpoint = ref<FileEndpoint | null>(null)
+const nasIniziale = ref<{ endpointId: number; percorsi: string[] } | null>(null)
+function creaDaMappa(percorsi: string[]) {
+  const ep = mappaEndpoint.value
+  if (!ep) return
+  mappaEndpoint.value = null
+  openNasNew()
+  nasIniziale.value = { endpointId: ep.id, percorsi }
+}
+function openNasNew(versoS3 = false) { nasIniziale.value = null; nasVersoS3.value = versoS3; editingNasJob.value = null; showNasJobModal.value = true; showNewMenu.value = false }
 function openNasEdit(job: NasSyncJob) { nasVersoS3.value = false; editingNasJob.value = job; showNasJobModal.value = true }
 function closeNasJobModal() { showNasJobModal.value = false; editingNasJob.value = null }
 function onNasSaved() { closeNasJobModal(); refresh() }
@@ -432,7 +442,7 @@ const vClickOutside = {
         <table class="data-table" v-if="endpoints.length">
           <thead>
             <tr>
-              <th>{{ t('comune.nome') }}</th><th>{{ t('comune.tipo') }}</th><th>{{ t('comune.ruolo') }}</th><th>{{ t('fileDati.capacita') }}</th><th>{{ t('comune.host') }}</th><th>{{ t('fileDati.ultimaProva') }}</th><th>{{ t('comune.azioni') }}</th>
+              <th>{{ t('comune.nome') }}</th><th>{{ t('comune.tipo') }}</th><th>{{ t('comune.ruolo') }}</th><th>{{ t('fileDati.capacita') }}</th><th>{{ t('comune.host') }}</th><th>{{ t('mappaNas.colUtente') }}</th><th>{{ t('fileDati.ultimaProva') }}</th><th>{{ t('comune.azioni') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -451,6 +461,10 @@ const vClickOutside = {
               </td>
               <td><code>{{ ep.host }}:{{ ep.port }}</code></td>
               <td>
+                <template v-if="ep.username !== 'root'">{{ ep.endpoint_type === 's3' ? '—' : ep.username }}</template>
+                <span v-else class="badge badge-root" :title="t('diritti.root', { host: ep.host })">root</span>
+              </td>
+              <td>
                 <StatusPill
                   v-if="ep.last_test_status"
                   :label="ep.last_test_status === 'success' ? t('comune.ok') : t('comune.fallito')"
@@ -461,6 +475,7 @@ const vClickOutside = {
               </td>
               <td class="actions">
                 <div class="row-actions">
+                  <button v-if="endpointCaps[ep.id]?.rsync_source" class="btn btn-sm" @click="mappaEndpoint = ep" :title="t('mappaNas.aiuto')"><Icon name="folder" :size="14" /> {{ t('mappaNas.apri') }}</button>
                   <button class="btn btn-sm btn-icon" @click="testEndpoint(ep.id)" :title="t('comune.prova')" :aria-label="t('comune.prova')"><Icon name="plug" :size="14" /></button>
                   <button class="btn btn-sm btn-icon" @click="openEditEndpoint(ep)" :title="t('comune.modifica')" :aria-label="t('comune.modifica')"><Icon name="pencil" :size="14" /></button>
                   <RowMenu :items="[{ label: t('comune.elimina'), icon: 'trash', danger: true, action: () => deleteEndpoint(ep) }]" />
@@ -513,6 +528,10 @@ const vClickOutside = {
                     :source-label="job.source_endpoint_name"
                     :dest-label="job.dest_endpoint_name"
                   />
+                  <small v-if="job.source_username" class="muted d-block">
+                    {{ t('mappaNas.legge_come', { utente: job.source_username, host: job.source_host }) }}
+                    <span v-if="job.source_e_root" class="badge badge-root" :title="t('diritti.root', { host: job.source_host })">root</span>
+                  </small>
                 </td>
                 <td class="sched-cell">
                   <div class="sched-human">{{ cronToHuman(job.schedule) }}</div>
@@ -622,14 +641,17 @@ const vClickOutside = {
       :job-id="logWormJob.id" :job-name="logWormJob.name" :job="logWormJob" @close="closeLogModal"
     />
 
+    <MappaOrigineModal v-if="mappaEndpoint" :endpoint="mappaEndpoint" @close="mappaEndpoint = null" @crea="creaDaMappa" />
+
     <!-- Job modali (per tipo) -->
-    <NasSyncJobModal v-if="showNasJobModal" :job="editingNasJob" :solo-s3="nasVersoS3" @close="closeNasJobModal" @saved="onNasSaved" />
+    <NasSyncJobModal v-if="showNasJobModal" :job="editingNasJob" :solo-s3="nasVersoS3" :iniziale="nasIniziale" @close="closeNasJobModal" @saved="onNasSaved" />
     <FileReplJobModal v-if="showWormJobModal" :job="editingWormJob" @close="closeWormJobModal" @saved="onWormSaved" />
   </div>
 </template>
 
 <style scoped>
 .repl-view { padding: 0; }
+.badge-root { color: var(--color-warning-fg); border: 1px solid currentColor; }
 .ep-msg { max-width: 360px; margin-left: 6px; }
 .repl-sub { opacity: 0.75; margin-top: 4px; max-width: 680px; }
 .repl-head-actions { display: flex; align-items: flex-start; }

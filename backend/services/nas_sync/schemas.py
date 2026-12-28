@@ -30,6 +30,7 @@ class NasSyncJobCreate(BaseModel):
 class NasSyncJobUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
+    source_endpoint_id: Optional[int] = None
     source_paths: Optional[list[str]] = None
     dest_base_path: Optional[str] = None
     sync_method: Optional[str] = None
@@ -44,6 +45,15 @@ class NasSyncJobUpdate(BaseModel):
     is_active: Optional[bool] = None
     notify_mode: Optional[str] = None
     notify_subject: Optional[str] = None
+
+
+class DirittiRichiesta(BaseModel):
+    source_endpoint_id: int
+    source_paths: list[str] = Field(min_length=1)
+    exclude_presets: list[str] = Field(default_factory=list)
+    exclude_patterns: list[str] = Field(default_factory=list)
+    profondita: int = Field(default=3, ge=1, le=8)
+    con_sudo: bool = False
 
 
 class NasSyncJobOut(BaseModel):
@@ -77,6 +87,10 @@ class NasSyncJobOut(BaseModel):
     notify_subject: Optional[str] = None
     source_endpoint_name: Optional[str] = None
     dest_endpoint_name: Optional[str] = None
+    # Con che utente la copia entra sull'origine.
+    source_username: Optional[str] = None
+    source_host: Optional[str] = None
+    source_e_root: bool = False
     last_run_error: Optional[str] = None
     catalog_bytes_est: Optional[int] = None
     catalog_files_est: Optional[int] = None

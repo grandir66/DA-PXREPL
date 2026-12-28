@@ -15,6 +15,7 @@ from routers.auth import User, get_current_user, require_operator
 from services.file_replication.path_utils import compact_source_paths
 from services.nas_sync.capabilities import ENGINE_RCLONE_S3, resolve_capabilities, resolve_engine
 from services.nas_sync.destinazione_s3 import cartella_dal_nome, controlla_destinazione
+from services.nas_sync.diritti import controlla_diritti, mappa_origine
 from services.nas_sync.du_catalog import (
     get_catalog_progress,
     refresh_job_du_catalog,
@@ -29,8 +30,8 @@ from services.nas_sync.execution import (
 from services.nas_sync import attesa_s3
 from services.nas_sync.models import NasSyncJob
 from services.nas_sync.preflight import run_preflight
-from services.nas_sync.schemas import NasSyncJobCreate, NasSyncJobOut, NasSyncJobUpdate
-from services.nas_sync.state import catalog_summary
+from services.nas_sync.schemas import DirittiRichiesta, NasSyncJobCreate, NasSyncJobOut, NasSyncJobUpdate
+from services.nas_sync.state import assign_run_state, catalog_summary
 from services.scheduler import scheduler_service
 from services.schedule_helpers import schedule_config_coerente
 
@@ -105,6 +106,9 @@ def _job_out(db: Session, job: NasSyncJob, last_run_error: Optional[str] = None)
         notify_subject=job.notify_subject,
         source_endpoint_name=src.name if src else None,
         dest_endpoint_name=dst.name if dst else None,
+        source_username=src.username if src else None,
+        source_host=src.host if src else None,
+        source_e_root=bool(src and src.username == "root"),
         last_run_error=last_run_error,
         **catalog_summary(job.run_state or {}),
     )
@@ -146,6 +150,31 @@ def endpoint_capabilities(
     if not ep:
         raise HTTPException(status_code=404, detail="Endpoint non trovato")
     return resolve_capabilities(ep)
+
+
+@router.get("/endpoints/{endpoint_id}/mappa")
+async def mappa_endpoint(
+    endpoint_id: int, db: Session = Depends(get_db), _user: User = Depends(require_operator),
+):
+    """Le cartelle del NAS: quali sono in un job, quali no, quali l'utente non legge."""
+    ep = db.query(FileEndpoint).filter(FileEndpoint.id == endpoint_id).first()
+    if not ep:
+        raise HTTPException(status_code=404, detail="Endpoint non trovato")
+    return await mappa_origine(db, ep)
+
+
+@router.post("/diritti")
+async def diritti(
+    body: DirittiRichiesta, db: Session = Depends(get_db), _user: User = Depends(require_operator),
+):
+    """Le cartelle che l'utente dell'origine non legge. Vale anche per un job non ancora salvato."""
+    ep = db.query(FileEndpoint).filter(FileEndpoint.id == body.source_endpoint_id).first()
+    if not ep:
+        raise HTTPException(status_code=404, detail="Endpoint non trovato")
+    return await controlla_diritti(
+        ep, compact_source_paths(body.source_paths), profondita=body.profondita,
+        presets=body.exclude_presets, patterns=body.exclude_patterns, con_sudo=body.con_sudo,
+    )
 
 
 @router.put("/endpoints/{endpoint_id}/rsync-config")
@@ -261,8 +290,35 @@ def get_job(job_id: int, db: Session = Depends(get_db), _user: User = Depends(ge
     return _job_out(db, job)
 
 
+def _cambia_origine(db: Session, job: NasSyncJob, nuovo_id: int, data: dict) -> None:
+    """Sposta il job su un'altra origine (di norma: lo stesso NAS con un altro utente)."""
+    if is_job_busy(job.id):
+        raise HTTPException(status_code=409, detail="Il job è in corso: fermalo prima di cambiare l'origine")
+    vecchia = db.query(FileEndpoint).filter(FileEndpoint.id == job.source_endpoint_id).first()
+    source, dest = _validate_endpoints(db, nuovo_id, job.dest_endpoint_id)
+    try:
+        engine, _ = resolve_engine(data.get("sync_method") or job.sync_method or "auto", source, dest)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    speculare = data.get("delete_on_dest")
+    if speculare is None:
+        speculare = job.delete_on_dest
+    if speculare and (not vecchia or vecchia.host != source.host):
+        # Con la copia speculare un altro NAS cancellerebbe sulla destinazione i dati del primo.
+        raise HTTPException(
+            status_code=409,
+            detail="La nuova origine è un altro NAS e la copia speculare cancellerebbe i dati già copiati: spegnila o crea un job nuovo",
+        )
+    job.source_endpoint_id = source.id
+    job.resolved_engine = engine
+    # Catalogo e punto di ripresa erano visti dall'utente di prima.
+    assign_run_state(job, {})
+    if job.current_status == "paused":
+        job.current_status = "idle"
+
+
 @router.put("/{job_id}", response_model=NasSyncJobOut)
-def update_job(
+async def update_job(
     job_id: int,
     body: NasSyncJobUpdate,
     db: Session = Depends(get_db),
@@ -274,6 +330,10 @@ def update_job(
     data = body.model_dump(exclude_unset=True)
     if data.get("source_paths") is not None:
         data["source_paths"] = compact_source_paths(data["source_paths"])
+    nuova_origine = data.pop("source_endpoint_id", None)
+    origine_cambiata = nuova_origine is not None and nuova_origine != job.source_endpoint_id
+    if origine_cambiata:
+        _cambia_origine(db, job, nuova_origine, data)
     if job.resolved_engine == ENGINE_RCLONE_S3:
         # La cartella nel bucket non si sposta: le copie già fatte resterebbero sotto il nome di prima.
         data.pop("dest_base_path", None)
@@ -286,6 +346,8 @@ def update_job(
         scheduler_service.update_nas_sync_schedule(job.id, job.schedule)
     else:
         scheduler_service.remove_nas_sync_schedule(job.id)
+    if origine_cambiata and job.resolved_engine == "direct_rsync":
+        asyncio.create_task(refresh_job_du_catalog(job.id))
     return _job_out(db, job)
 
 

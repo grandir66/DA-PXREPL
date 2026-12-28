@@ -264,5 +264,7 @@
   "Nessun campo da cambiare": "Nothing to change",
   "Esito dell'ultima corsa non registrato: controllare il registro e rilanciare il job.": "The result of the last run was not recorded: check the log and run the job again.",
   "Per cifrare serve una password": "A password is required to encrypt",
-  "Gli archivi da togliere sono cambiati: rileggi il numero e conferma di nuovo": "The archives to remove have changed: check the number and confirm again"
+  "Gli archivi da togliere sono cambiati: rileggi il numero e conferma di nuovo": "The archives to remove have changed: check the number and confirm again",
+  "Il job è in corso: fermalo prima di cambiare l'origine": "The job is running: stop it before changing the source",
+  "La nuova origine è un altro NAS e la copia speculare cancellerebbe i dati già copiati: spegnila o crea un job nuovo": "The new source is a different NAS and the mirror copy would delete the data already copied: turn it off or create a new job"
 }

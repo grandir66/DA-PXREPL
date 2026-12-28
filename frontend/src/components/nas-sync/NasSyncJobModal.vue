@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import FolderBrowser from '../file-replication/FolderBrowser.vue'
 import FileReplPathMapping from '../file-replication/FileReplPathMapping.vue'
 import QnapImmutabilityHint from '../file-replication/QnapImmutabilityHint.vue'
+import DirittiOrigine from './DirittiOrigine.vue'
 import ScheduleEditor from '../jobs/ScheduleEditor.vue'
 import type { ScheduleConfig } from '../../services/schedule'
 import { fileEndpointsApi, type FileEndpoint } from '../../services/fileEndpoints'
@@ -25,6 +26,8 @@ const props = defineProps<{
   job?: NasSyncJob | null
   // Aperto dalla voce «NAS→S3» del menu: la destinazione è solo un bucket.
   soloS3?: boolean
+  // Dalla mappa del NAS: origine e cartelle già scelte.
+  iniziale?: { endpointId: number; percorsi: string[] } | null
 }>()
 
 const emit = defineEmits<{ saved: []; close: [] }>()
@@ -39,6 +42,8 @@ const errorMsg = ref('')
 
 const preflightChecks = ref<PreflightCheck[]>([])
 const preflightRunning = ref(false)
+const diritti = ref<InstanceType<typeof DirittiOrigine> | null>(null)
+const inCorso = computed(() => props.job?.current_status === 'running')
 
 const form = reactive({
   name: '',
@@ -78,6 +83,9 @@ const destEndpoints = computed(() =>
     return caps.rsync_dest || caps.smb || !!caps.s3
   }),
 )
+
+const sourceEndpoint = computed(() => endpoints.value.find((e) => e.id === form.source_endpoint_id) || null)
+const patterns = computed(() => form.exclude_patterns.split('\n').map((s) => s.trim()).filter(Boolean))
 
 const destShare = computed(() => normalizeQnapDestShare(form.dest_base_path))
 
@@ -198,10 +206,7 @@ function buildPayload(): Record<string, unknown> {
     delete_on_dest: form.delete_on_dest,
     rclone_size_only: form.rclone_size_only,
     exclude_presets: form.exclude_presets,
-    exclude_patterns: form.exclude_patterns
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean),
+    exclude_patterns: patterns.value,
     bandwidth_limit_kb: form.bandwidth_limit_kb,
     schedule: form.schedule || null,
     schedule_config: form.schedule_config,
@@ -249,8 +254,17 @@ async function submit() {
   saving.value = true
   errorMsg.value = ''
   try {
+    // Prima di salvare si guarda se l'utente legge davvero quello che si vuole copiare.
+    const cambiata = !isEdit.value || form.source_endpoint_id !== props.job?.source_endpoint_id ||
+      form.source_paths.join('\n') !== compactSourcePaths([...(props.job?.source_paths || [])]).join('\n')
+    if (cambiata && diritti.value) {
+      const fuori = await diritti.value.riepilogo()
+      const domanda = fuori === null ? t('diritti.confIgnoto') : fuori > 0 ? t('diritti.confChiuse', { n: fuori }) : ''
+      if (domanda && !confirm(domanda)) { step.value = 2; return }
+    }
     const payload = buildPayload()
     if (isEdit.value && props.job) {
+      if (form.source_endpoint_id !== props.job.source_endpoint_id) payload.source_endpoint_id = form.source_endpoint_id
       await nasSyncApi.update(props.job.id, payload)
     } else {
       await nasSyncApi.create({
@@ -277,7 +291,13 @@ watch(
   () => props.job,
   (job) => {
     if (job) loadFromJob(job)
-    else resetForm()
+    else {
+      resetForm()
+      if (props.iniziale) {
+        form.source_endpoint_id = props.iniziale.endpointId
+        form.source_paths = compactSourcePaths([...props.iniziale.percorsi])
+      }
+    }
   },
   { immediate: true },
 )
@@ -308,13 +328,15 @@ onMounted(loadEndpoints)
         </div>
         <div class="form-group">
           <label>{{ t('fileJob.epOrigine') }}</label>
-          <select v-model="form.source_endpoint_id" class="form-input" :disabled="isEdit">
+          <select v-model="form.source_endpoint_id" class="form-input" :disabled="inCorso">
             <option :value="null" disabled>{{ t('comune.seleziona') }}</option>
             <option v-for="ep in sourceEndpoints" :key="ep.id" :value="ep.id">
-              {{ ep.name || ep.host }} ({{ ep.endpoint_type }})
+              {{ ep.name || ep.host }} — {{ ep.username }}@{{ ep.host }}
             </option>
           </select>
-          <small v-if="isEdit" class="wiz-hint">{{ t('fileJob.epOrigineFisso') }}</small>
+          <small v-if="inCorso" class="wiz-hint">{{ t('nasJob.origineInCorso') }}</small>
+          <small v-else-if="isEdit" class="wiz-hint">{{ t('nasJob.origineCambia') }}</small>
+          <p v-if="sourceEndpoint?.username === 'root'" class="text-warning">⚠ {{ t('diritti.root', { host: sourceEndpoint.host }) }}</p>
         </div>
         </div>
       </div>
@@ -324,6 +346,13 @@ onMounted(loadEndpoints)
           v-model="form.source_paths"
           :endpoint-id="form.source_endpoint_id"
           :exclude-presets="form.exclude_presets"
+        />
+        <DirittiOrigine
+          ref="diritti"
+          :endpoint-id="form.source_endpoint_id"
+          :percorsi="form.source_paths"
+          :exclude-presets="form.exclude_presets"
+          :exclude-patterns="patterns"
         />
         <p class="wiz-hint mt-2">
           <i18n-t keypath="nasJob.cartelleNota" tag="span"><template #a><strong>#snapshot</strong></template><template #b><strong>@Snapshot</strong></template><template #c><strong>#recycle</strong></template></i18n-t>
@@ -506,4 +535,5 @@ onMounted(loadEndpoints)
 .preflight-list { list-style: none; padding: 6px 0 0; margin: 0; font-size: var(--t-small); }
 .text-success { color: var(--color-success-fg); }
 .text-danger { color: var(--color-danger-fg); }
+.text-warning { color: var(--color-warning-fg); margin: 6px 0 0; }
 </style>

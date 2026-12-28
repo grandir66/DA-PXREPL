@@ -10,6 +10,7 @@ from database import FileEndpoint
 from services.file_replication.endpoint_crypto import decrypt_password
 from services.file_replication.browser_factory import get_browser
 from services.nas_sync.capabilities import ENGINE_DIRECT, ENGINE_RCLONE_S3, resolve_engine
+from services.nas_sync.diritti import controlla_diritti
 from services.nas_sync.engine_direct_rsync import build_ssh_argv
 
 
@@ -37,6 +38,34 @@ async def _default_ssh_runner(
         proc.kill()
         return 124, "timeout"
     return proc.returncode or 0, out_b.decode(errors="replace")
+
+
+async def _controllo_diritti(job, source: FileEndpoint, ssh_runner) -> dict:
+    esito = await controlla_diritti(
+        source, job.source_paths or [], presets=job.exclude_presets,
+        patterns=job.exclude_patterns, ssh_runner=ssh_runner,
+    )
+    chiuse = [c["percorso"] for v in esito["percorsi"] for c in v["chiuse"]]
+    totale = sum(v["totale_chiuse"] for v in esito["percorsi"])
+    assenti = [v["percorso"] for v in esito["percorsi"] if not v["esiste"]]
+    if esito["errore"]:
+        messaggio, ok = f"Diritti di lettura non verificati: {esito['errore']}", False
+    elif assenti or totale:
+        parti = []
+        if assenti:
+            parti.append(f"non trovate: {', '.join(assenti)}")
+        if totale:
+            altre = f" e altre {totale - 5}" if totale > 5 else ""
+            parti.append(f"{totale} cartelle chiuse per «{source.username}»: {', '.join(chiuse[:5])}{altre}")
+        messaggio, ok = "Diritti di lettura: " + "; ".join(parti), False
+    else:
+        messaggio, ok = (
+            f"«{source.username}» legge tutte le cartelle (primi {esito['profondita']} livelli)", True)
+    return {
+        "check": "source_rights", "ok": ok, "message": messaggio,
+        "hint": None if ok else "Queste cartelle non verrebbero copiate: dai la lettura all'utente sul NAS, "
+                                "o scegli un'altra origine. L'elenco completo è al passo 2.",
+    }
 
 
 async def run_preflight(
@@ -128,6 +157,8 @@ async def run_preflight(
     })
     if not ok:
         return checks
+
+    checks.append(await _controllo_diritti(job, source, ssh_runner))
 
     extra = dest.extra_config or {}
     port = int(extra.get("rsync_port") or 873)
