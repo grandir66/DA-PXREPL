@@ -17,7 +17,8 @@ from database import (
     get_db, Node, BackupJob, BackupJobStatus, JobLog, NodeType
 )
 from routers.auth import get_current_user, require_operator, User, log_audit
-from services import ssh_service
+from services import posizione_backup, ssh_service
+from services.pbs_raccolta import nomi_vm
 from services.schedule_translator import to_cron as _sched_to_cron, from_cron as _sched_from_cron
 from services.scheduler import scheduler_service
 
@@ -153,7 +154,7 @@ class BackupJobResponse(BaseModel):
 
 # ============== HELPER FUNCTIONS ==============
 
-def job_to_response(job: BackupJob, db: Session, nodes_by_id: dict = None) -> BackupJobResponse:
+def job_to_response(job: BackupJob, db: Session, nodes_by_id: dict = None, nomi: dict = None) -> BackupJobResponse:
     """Converte BackupJob in response con nomi nodi.
 
     P-04: se `nodes_by_id` è fornito (dalla lista, precaricato una volta) evita le
@@ -172,7 +173,7 @@ def job_to_response(job: BackupJob, db: Session, nodes_by_id: dict = None) -> Ba
         source_node_name=source_node.name if source_node else None,
         vm_id=job.vm_id,
         vm_type=job.vm_type,
-        vm_name=job.vm_name,
+        vm_name=job.vm_name or (nomi or {}).get(job.vm_id),
         pbs_node_id=job.pbs_node_id,
         pbs_node_name=pbs_node.name if pbs_node else None,
         pbs_datastore=job.pbs_datastore,
@@ -227,7 +228,8 @@ async def list_backup_jobs(
     """Lista i backup jobs visibili all'utente (filtrati per allowed_nodes)."""
     jobs = db.query(BackupJob).order_by(desc(BackupJob.created_at)).all()
     nodes_by_id = {n.id: n for n in db.query(Node).all()}
-    return [job_to_response(job, db, nodes_by_id) for job in jobs if _job_visible_to(user, job)]
+    nomi = nomi_vm(db)
+    return [job_to_response(job, db, nodes_by_id, nomi) for job in jobs if _job_visible_to(user, job)]
 
 
 @router.get("/stats")
@@ -252,6 +254,16 @@ async def backup_job_stats(
         "failed": failed,
         "scheduled": scheduled,
     }
+
+
+@router.get("/posizioni")
+async def posizioni_backup_jobs(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Dove sta adesso la VM di ogni job: «non c'è» e «cluster non letto» sono esiti diversi."""
+    jobs = [j for j in db.query(BackupJob).all() if _job_visible_to(user, j)]
+    return await posizione_backup.posizioni(db, ssh_service, jobs)
 
 
 @router.get("/{job_id}", response_model=BackupJobResponse)
@@ -406,161 +418,175 @@ async def execute_backup_task(job_id: int, db_path: str):
     """Task asincrono per eseguire il backup"""
     from database import SessionLocal
     db = SessionLocal()
-    
+    job = None
+    log = None
+    start_time = datetime.utcnow()
+
     try:
         job = db.query(BackupJob).filter(BackupJob.id == job_id).first()
         if not job:
             logger.error(f"Backup job {job_id} non trovato")
             return
-        
-        start_time = datetime.utcnow()
+
         job.current_status = BackupJobStatus.RUNNING.value
         job.last_run = start_time
         db.commit()
-        
-        # Ottieni nodi
+
         source_node = db.query(Node).filter(Node.id == job.source_node_id).first()
         pbs_node = db.query(Node).filter(Node.id == job.pbs_node_id).first()
-        
-        if not source_node or not pbs_node:
-            raise Exception("Nodi non trovati")
-        
-        # Log inizio
+        chi = posizione_backup.nome_vm(job.vm_id, job.vm_name)
+
         log = JobLog(
             job_type="backup",
             job_id=job.id,
-            node_name=source_node.name,
+            node_name=source_node.name if source_node else None,
             status="running",
-            message=f"Avvio backup VM {job.vm_id} ({job.name}) verso PBS {pbs_node.name}",
+            message=f"Avvio backup {chi} ({job.name}) verso PBS {pbs_node.name if pbs_node else '?'}",
             started_at=start_time
         )
         db.add(log)
         db.commit()
-        
-        # Costruisci comando backup
-        vm_cmd = "qm" if job.vm_type == "qemu" else "pct"
-        storage_id = await _resolve_backup_storage(source_node, job.pbs_storage_id)
-        
-        backup_cmd = (
-            f"vzdump {int(job.vm_id)} --storage {shlex.quote(str(storage_id))} "
-            f"--mode {shlex.quote(str(job.backup_mode))} --compress {shlex.quote(str(job.backup_compress))}"
-        )
-        
-        if job.bandwidth_limit:
-            backup_cmd += f" --bwlimit {int(job.bandwidth_limit)}"
-        
-        if not job.include_all_disks:
-            backup_cmd += " --exclude-path /tmp"
-        
-        logger.info(f"Esecuzione backup: {backup_cmd}")
-        
-        # Esegui backup via SSH
-        result = await ssh_service.execute(
-            hostname=source_node.hostname,
-            command=backup_cmd,
-            port=source_node.ssh_port,
-            username=source_node.ssh_user,
-            key_path=source_node.ssh_key_path or "/root/.ssh/id_rsa",
-            timeout=7200  # 2 ore timeout per backup grandi
-        )
-        
-        end_time = datetime.utcnow()
-        duration = int((end_time - start_time).total_seconds())
-        
-        success = result.success
-        output = result.stdout
-        error = result.stderr
-        
-        if success:
-            # Estrai info backup dall'output
-            backup_id = None
-            backup_size = None
-            
-            # Cerca ID backup nell'output
-            import re
-            id_match = re.search(r'creating vzdump archive.*?(\S+\.vma)', output or "")
-            if id_match:
-                backup_id = id_match.group(1)
-            
-            size_match = re.search(r'transferred (\d+(?:\.\d+)?)\s*([KMGT]?B)', output or "")
-            if size_match:
-                size_val = float(size_match.group(1))
-                size_unit = size_match.group(2)
-                multipliers = {'B': 1, 'KB': 1024, 'MB': 1024**2, 'GB': 1024**3, 'TB': 1024**4}
-                backup_size = int(size_val * multipliers.get(size_unit, 1))
-            
-            job.current_status = BackupJobStatus.COMPLETED.value
-            job.last_status = "success"
-            job.last_backup_time = end_time
-            job.last_backup_id = backup_id
-            job.last_backup_size = backup_size
-            job.run_count += 1
-            job.consecutive_failures = 0
-            job.last_error = None
-            
-            log.status = "success"
-            log.message = f"Backup completato in {duration}s"
-            log.output = output[:5000] if output else None
-            
-            logger.info(f"Backup job {job.id} completato con successo")
-        else:
-            job.current_status = BackupJobStatus.FAILED.value
-            job.last_status = "failed"
-            job.error_count += 1
-            job.consecutive_failures += 1
-            job.last_error = error[:1000] if error else "Errore sconosciuto"
-            
-            log.status = "failed"
-            log.message = f"Backup fallito: {error[:500] if error else 'Errore'}"
-            log.error = error[:5000] if error else None
-            
-            logger.error(f"Backup job {job.id} fallito: {error}")
-        
-        job.last_duration = duration
-        log.completed_at = end_time
-        log.duration = duration
-        
-        db.commit()
-        
-        # Notifica se richiesto
-        if job.notify_on_each_run or (job.notify_on_failure and job.last_status == "failed"):
-            try:
-                from services.notification_service import notification_service
-                await notification_service.send_job_notification(
-                    job_type="backup",
-                    job_name=job.name,
-                    status=job.last_status,
-                    source=f"{source_node.name}:vm/{job.vm_id}",
-                    destination=f"{pbs_node.name}:{job.pbs_storage_id}",
-                    duration=duration,
-                    error=error if job.last_status == "failed" else None,
-                    details=(
-                        f"VM: {job.vm_name or '—'} (ID {job.vm_id})\n"
-                        f"Storage PBS: {job.pbs_storage_id}\n"
-                        f"Nodo sorgente: {source_node.name}"
-                    ),
-                    job_id=job_id,
-                    is_scheduled=bool(job.schedule),
-                    notify_mode=job.notify_mode or "daily",
-                    source_node_name=source_node.name,
-                    dest_node_name=pbs_node.name,
-                    vm_name=job.vm_name,
-                    vm_id=job.vm_id
-                )
-            except Exception as e:
-                logger.warning(f"Errore invio notifica: {e}")
-        
+
+        if not source_node or not pbs_node:
+            raise RuntimeError("Nodi non trovati")
+
+        output, error = await _lancia_backup(db, job, source_node)
+        _registra_esito(db, job, log, start_time, output, error)
+        await _notifica_esito(job, db, log.duration, error)
     except Exception as e:
         logger.exception(f"Errore esecuzione backup job {job_id}")
+        db.rollback()
         if job:
-            job.current_status = BackupJobStatus.FAILED.value
-            job.last_status = "failed"
-            job.last_error = str(e)[:1000]
-            job.error_count += 1
-            job.consecutive_failures += 1
-            db.commit()
+            _registra_esito(db, job, log, start_time, "", str(e) or type(e).__name__)
+            await _notifica_esito(job, db, job.last_duration, job.last_error)
     finally:
         db.close()
+
+
+async def _lancia_backup(db: Session, job: BackupJob, registrato: Node):
+    """(output, errore). `errore` None solo se vzdump dice di aver finito QUESTA VM."""
+    esito, nodo, frase = await posizione_backup.nodo_del_backup(db, ssh_service, job, registrato)
+    if nodo is None:
+        return "", frase
+    if frase:
+        logger.warning("Backup job %s: %s", job.id, frase)
+
+    storage_id = await _resolve_backup_storage(nodo, job.pbs_storage_id)
+    backup_cmd = (
+        f"vzdump {int(job.vm_id)} --storage {shlex.quote(str(storage_id))} "
+        f"--mode {shlex.quote(str(job.backup_mode))} --compress {shlex.quote(str(job.backup_compress))}"
+    )
+    if job.bandwidth_limit:
+        backup_cmd += f" --bwlimit {int(job.bandwidth_limit)}"
+    if not job.include_all_disks:
+        backup_cmd += " --exclude-path /tmp"
+
+    logger.info(f"Esecuzione backup: {backup_cmd}")
+    result = await ssh_service.execute(
+        hostname=nodo.hostname,
+        command=f"{backup_cmd} 2>&1",
+        port=nodo.ssh_port,
+        username=nodo.ssh_user,
+        key_path=nodo.ssh_key_path or "/root/.ssh/id_rsa",
+        timeout=7200  # 2 ore timeout per backup grandi
+    )
+    output = result.stdout or ""
+    if result.success and posizione_backup.snapshot_fatto(output, job.vm_id)[0]:
+        if esito == "spostata":
+            job.source_node_id = nodo.id
+        return f"{frase}\n{output}" if frase else output, None
+
+    chi = posizione_backup.nome_vm(job.vm_id, job.vm_name)
+    coda = " | ".join(output.strip().splitlines()[-4:])
+    dettaglio = (result.stderr or "").strip() or coda or "nessun output"
+    if result.success:
+        errore = f"vzdump su {nodo.name} è uscito senza errori ma non ha fatto il backup della {chi}: {dettaglio}"
+    else:
+        errore = f"Backup della {chi} non riuscito su {nodo.name}: {dettaglio}"
+    return output, f"{errore}. {frase}" if esito == "non_letto" else errore
+
+
+def _registra_esito(db: Session, job: BackupJob, log: Optional[JobLog], inizio: datetime,
+                    output: str, errore: Optional[str]) -> None:
+    """Scrive l'esito sul job e chiude la riga del registro, anche quando la corsa si interrompe."""
+    fine = datetime.utcnow()
+    durata = int((fine - inizio).total_seconds())
+    if errore is None:
+        job.current_status = BackupJobStatus.COMPLETED.value
+        job.last_status = "success"
+        job.last_backup_time = fine
+        job.last_backup_id = posizione_backup.snapshot_fatto(output, job.vm_id)[1]
+        job.last_backup_size = _byte_trasferiti(output)
+        job.run_count = (job.run_count or 0) + 1
+        job.consecutive_failures = 0
+        job.last_error = None
+        logger.info(f"Backup job {job.id} completato con successo")
+    else:
+        job.current_status = BackupJobStatus.FAILED.value
+        job.last_status = "failed"
+        job.error_count = (job.error_count or 0) + 1
+        job.consecutive_failures = (job.consecutive_failures or 0) + 1
+        job.last_error = errore[:1000]
+        logger.error(f"Backup job {job.id} fallito: {errore}")
+    job.last_duration = durata
+    if log is not None:
+        log.status = job.last_status
+        log.message = f"Backup completato in {durata}s" if errore is None else f"Backup fallito: {errore[:500]}"
+        log.output = output[-5000:] or None
+        log.error = errore[:5000] if errore else None
+        log.completed_at = fine
+        log.duration = durata
+    db.commit()
+
+
+def _byte_trasferiti(output: str) -> Optional[int]:
+    m = re.search(r"transferred (\d+(?:\.\d+)?)\s*([KMGT]?)i?B", output or "")
+    if not m:
+        return None
+    return int(float(m.group(1)) * 1024 ** " KMGT".index(m.group(2) or " "))
+
+
+async def _notifica_esito(job: BackupJob, db: Session, durata: Optional[int], errore: Optional[str]) -> None:
+    """L'esito va sempre a chi lo distribuisce; se parte anche un avviso lo dicono le due caselle del job.
+
+    Fino alla 3.64.0 qui si leggeva `job.notify_mode`, che questa tabella non ha:
+    l'eccezione finiva nel log e nessun backup fallito ha mai mandato un avviso.
+    """
+    fallito = job.last_status == "failed"
+    if job.notify_on_each_run:
+        modo = "always"
+    else:
+        modo = "failure" if job.notify_on_failure else "never"
+    try:
+        from services.notification_service import notification_service
+
+        sorgente = db.query(Node).filter(Node.id == job.source_node_id).first()
+        pbs = db.query(Node).filter(Node.id == job.pbs_node_id).first()
+        nome_sorgente = sorgente.name if sorgente else "?"
+        nome_pbs = pbs.name if pbs else "?"
+        await notification_service.send_job_notification(
+            job_type="backup",
+            job_name=job.name,
+            status=job.last_status,
+            source=f"{nome_sorgente}:vm/{job.vm_id}",
+            destination=f"{nome_pbs}:{job.pbs_storage_id or job.pbs_datastore or ''}",
+            duration=durata,
+            error=errore if fallito else None,
+            details=(
+                f"VM: {job.vm_name or '—'} (ID {job.vm_id})\n"
+                f"Storage PBS: {job.pbs_storage_id}\n"
+                f"Nodo sorgente: {nome_sorgente}"
+            ),
+            job_id=job.id,
+            is_scheduled=bool(job.schedule),
+            notify_mode=modo,
+            source_node_name=nome_sorgente,
+            dest_node_name=nome_pbs,
+            vm_name=job.vm_name,
+            vm_id=job.vm_id
+        )
+    except Exception as e:
+        logger.warning(f"Errore invio notifica: {e}")
 
 
 @router.post("/{job_id}/run")
@@ -623,43 +649,6 @@ async def list_job_backups(
         return {"backups": backups}
     except Exception as e:
         logger.error(f"Errore listing backups: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.delete("/{job_id}/backups/{backup_id}")
-async def delete_backup(
-    job_id: int,
-    backup_id: str,
-    user: User = Depends(require_operator),
-    db: Session = Depends(get_db)
-):
-    """Elimina un backup specifico da PBS"""
-    job = db.query(BackupJob).filter(BackupJob.id == job_id).first()
-    if not job:
-        raise HTTPException(status_code=404, detail="Backup job non trovato")
-    if not _job_visible_to(user, job):
-        raise HTTPException(status_code=403, detail="Accesso negato")
-    
-    pbs_node = db.query(Node).filter(Node.id == job.pbs_node_id).first()
-    if not pbs_node:
-        raise HTTPException(status_code=404, detail="Nodo PBS non trovato")
-    
-    try:
-        from services.pbs_service import pbs_service
-        success = await pbs_service.delete_backup(
-            pbs_node=pbs_node,
-            backup_id=backup_id,
-            datastore=job.pbs_datastore
-        )
-        
-        if success:
-            log_audit(db, user.id, "backup_deleted", "backup_job",
-                      resource_id=job.id, details=f"Deleted backup: {backup_id}")
-            return {"status": "success", "message": "Backup eliminato"}
-        else:
-            raise HTTPException(status_code=500, detail="Errore eliminazione backup")
-    except Exception as e:
-        logger.error(f"Errore delete backup: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

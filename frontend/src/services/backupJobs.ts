@@ -23,13 +23,28 @@ export interface BackupJob {
   last_run?: string
   last_status?: string
   last_duration?: number
+  last_error?: string | null
   run_count?: number
   error_count?: number
+}
+
+/** «assente» = il cluster ha risposto e la VM non c'è; «non_letto» = il cluster non ha risposto. */
+export interface PosizioneBackup {
+  job_id: number
+  vm_id: number
+  vm_name?: string | null
+  esito: 'a_posto' | 'spostata' | 'non_censito' | 'assente' | 'non_letto'
+  nodo: string | null
+  nodo_registrato: string
 }
 
 export default {
   getJobs() {
     return apiClient.get<BackupJob[]>('/backup-jobs')
+  },
+
+  getPosizioni() {
+    return apiClient.get<PosizioneBackup[]>('/backup-jobs/posizioni')
   },
 
   getStats() {

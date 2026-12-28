@@ -41,12 +41,14 @@
             <i18n-t keypath="pbsBackup.vsNota" tag="p"><template #link><router-link :to="{ name: 'replication', query: { tab: 'recovery_pbs' } }">{{ t('pbs.linkRepliche') }}</router-link></template></i18n-t>
           </div>
         </details>
+        <PBSPosizioneJob :posizioni="posizioni" :jobs="backupJobsRaw" />
         <div v-if="failedJobs.length" class="alert alert-danger mt-4">
           <strong>{{ t('pbsBackup.nFalliti', { n: failedJobs.length }) }}</strong>
           <ul class="mt-2 mb-0">
             <li v-for="j in failedJobs.slice(0, 5)" :key="j.id">
-              {{ j.name }} (VM {{ j.vm_id }})
+              {{ j.name }} · {{ j.vm_name || t('pbsBackup.nomeIgnoto') }} (VM {{ j.vm_id }})
               <button class="btn btn-xs btn-secondary ml-2" @click="onEdit(j)">{{ t('pbsBackup.apri') }}</button>
+              <div v-if="j.raw?.last_error" class="muted">{{ j.raw.last_error }}</div>
             </li>
           </ul>
         </div>
@@ -59,6 +61,7 @@
           <p class="muted mb-0">{{ t('pbsBackup.jobNota') }}</p>
           <button class="btn btn-primary" @click="openCreateJob"><Icon name="plus" :size="14" />{{ t('pbsBackup.nuovoJob') }}</button>
         </div>
+        <PBSPosizioneJob :posizioni="posizioni" :jobs="backupJobsRaw" />
         <JobsList
           :jobs="backupJobs"
           :loading="loadingJobs"
@@ -117,12 +120,13 @@ import Icon from '../components/ui/Icon.vue'
 import SummaryStrip from '../components/ui/SummaryStrip.vue'
 import JobsList from '../components/jobs/JobsList.vue'
 import JobModal from '../components/jobs/JobModal.vue'
+import PBSPosizioneJob from '../components/pbs/PBSPosizioneJob.vue'
 import PBSJobHost from '../components/pbs/PBSJobHost.vue'
 import PBSPanoramica from '../components/pbs/PBSPanoramica.vue'
 import PBSStatoPanel from '../components/pbs/PBSStatoPanel.vue'
 import pbsStato, { type PBSJobHostRisposta, type PBSStato } from '../services/pbsStato'
 import { numero, dataOra } from '../utils/formato'
-import backupJobsService, { type BackupJob } from '../services/backupJobs'
+import backupJobsService, { type BackupJob, type PosizioneBackup } from '../services/backupJobs'
 import logsService, { type JobLog } from '../services/logs'
 import { useReplicationStore, type UnifiedJob } from '../stores/replication'
 import { confirmDangerous } from '../stores/confirm'
@@ -140,6 +144,7 @@ type TabId = 'overview' | 'jobs' | 'pbs' | 'logs'
 const activeTab = ref<TabId>('overview')
 const stats = ref({ total: 0, active: 0, running: 0, failed: 0, scheduled: 0 })
 const backupJobsRaw = ref<BackupJob[]>([])
+const posizioni = ref<PosizioneBackup[]>([])
 // Caselle in testa: numeri dei PBS, non dei soli job di DA-PXREPL (Riccardo, 09/12: «KPI completamente insensate»).
 const statoPbs = ref<PBSStato | null>(null)
 const jobHost = ref<PBSJobHostRisposta | null>(null)
@@ -266,6 +271,8 @@ async function reloadJobs() {
   try {
     const { data } = await backupJobsService.getJobs()
     backupJobsRaw.value = data
+    // In fondo: legge i cluster via ssh, la pagina non lo aspetta.
+    backupJobsService.getPosizioni().then(r => { posizioni.value = r.data }).catch(() => { posizioni.value = [] })
     await reloadStats()
   } finally {
     loadingJobs.value = false

@@ -1461,6 +1461,14 @@
     "staRileggendo": "reading again from the PBS, it may take a few minutes"
   },
   "pbsBackup": {
+    "nomeIgnoto": "unknown name",
+    "posAssente": "is no longer in the cluster of {registrato} (moved out or deleted): the backup cannot run. Review or disable the job.",
+    "posNonCensito": "is now on {nodo}, which is not registered in DA-PXREPL: the backup cannot run.",
+    "posNonLetto": "the cluster of {registrato} could not be read: it is unknown whether the VM still exists.",
+    "posSpostata": "is now on {nodo} (was on {registrato}): the next backup will run from there.",
+    "posVmAssente": "VM not found",
+    "posNonSo": "Unknown",
+    "posOraAltrove": "Moved",
     "sottotitolo": "VM protection on Proxmox Backup Server: scheduled jobs, inventory and restore",
     "jobBackup": "Backup jobs",
     "pianificati": "Scheduled",
@@ -1485,6 +1493,11 @@
     "tFallbck": "Applications (alpha)"
   },
   "pbsInv": {
+    "hostTitolo": "PCs and servers (file backups)",
+    "hostNota": "These are not VMs and cannot be restored from here. Recover files from the PC client or from the PBS “File Restore”.",
+    "hostEtichetta": "PC / server",
+    "hostDimensione": "Size",
+    "hostVersioni": "Versions",
     "titolo": "PBS inventory",
     "sottotitolo": "VM and container backups already on Proxmox Backup Server (made by Proxmox, by dapx or manually)",
     "esplora": "Browse the backups on PBS",

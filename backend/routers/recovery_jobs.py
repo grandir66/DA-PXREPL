@@ -16,7 +16,8 @@ from database import (
     get_db, Node, RecoveryJob, JobLog, User,
     NodeType, RecoveryJobStatus, VirtualMachine
 )
-from services.pbs_service import pbs_service
+from services.pbs_service import RIFIUTO_HOST, e_backup_host, pbs_service
+from services.pbs_raccolta import nomi_vm
 from services.schedule_helpers import resolve_schedule_pair
 from services.proxmox_service import proxmox_service
 from services.ssh_service import ssh_service
@@ -351,14 +352,22 @@ async def list_pbs_backup_vms(
             pbs_storage=storage_name,
             force_refresh=force_refresh,
         )
+        hosts = await pbs_service.list_inventory_hosts(
+            pbs_node=node, datastore=ds, pve_node=pve_node, pbs_storage=storage_name,
+        )
     except Exception as e:
         logger.error(f"Errore summary PBS: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+    nomi = nomi_vm(db)
+    for v in vms:   # senza note sul PBS il nome sarebbe «VM #9801»
+        if (v.get("vm_name") or "").startswith(("VM #", "CT #")):
+            v["vm_name"] = nomi.get(v["vmid"]) or v["vm_name"]
     total_versions = sum(v.get("backup_count", 0) for v in vms)
     return {
         "datastore": ds,
         "vms": vms,
+        "hosts": hosts,
         "vm_count": len(vms),
         "total_versions": total_versions,
         **pbs_service.inventory_info(node, ds, pve_node, storage_name),
@@ -438,6 +447,9 @@ async def direct_restore(
     assert_node_access(user, pbs_node)
     assert_node_access(user, dest_node)
     
+    if e_backup_host(request.backup_id):
+        raise HTTPException(status_code=400, detail=RIFIUTO_HOST)
+
     # Estrai VMID dal backup_id se non specificato
     vmid = request.dest_vmid
     if not vmid:
@@ -525,7 +537,8 @@ async def direct_restore(
         
         log_audit(db, user.id, "restore_failed", "restore",
                   resource_id=vmid, details=result.get("error", "Errore sconosciuto"))
-        raise HTTPException(status_code=500, detail=result.get("error", "Errore durante il restore"))
+        raise HTTPException(status_code=400 if result.get("non_valido") else 500,
+                            detail=result.get("error", "Errore durante il restore"))
     
     # Aggiorna log con successo
     restore_log.status = "success"

@@ -1461,6 +1461,14 @@
     "staRileggendo": "sto rileggendo dal PBS, può volerci qualche minuto"
   },
   "pbsBackup": {
+    "nomeIgnoto": "nome non noto",
+    "posAssente": "non è più nel cluster di {registrato} (spostata fuori o cancellata): il backup non si può fare. Rivedere o spegnere il job.",
+    "posNonCensito": "ora è su {nodo}, che non è censito in DA-PXREPL: il backup non si può fare.",
+    "posNonLetto": "non sono riuscito a leggere il cluster di {registrato}: non so se la VM c'è ancora.",
+    "posSpostata": "ora è su {nodo} (era su {registrato}): il prossimo backup parte da lì.",
+    "posVmAssente": "VM non trovata",
+    "posNonSo": "Non so",
+    "posOraAltrove": "Spostata",
     "sottotitolo": "Protezione delle VM su Proxmox Backup Server: job pianificati, inventario e ripristino",
     "jobBackup": "Job di backup",
     "pianificati": "Pianificati",
@@ -1485,6 +1493,11 @@
     "tFallbck": "Applicazioni (alpha)"
   },
   "pbsInv": {
+    "hostTitolo": "PC e server (backup di file)",
+    "hostNota": "Non sono VM: da qui non si ripristinano. I file si riprendono dal client del PC o dal «File Restore» del PBS.",
+    "hostEtichetta": "PC / server",
+    "hostDimensione": "Dimensione",
+    "hostVersioni": "Versioni",
     "titolo": "Inventario PBS",
     "sottotitolo": "Backup di VM e container già presenti su Proxmox Backup Server (fatti da Proxmox, da dapx o a mano)",
     "esplora": "Esplora i backup sul PBS",
