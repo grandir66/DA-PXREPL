@@ -1,5 +1,14 @@
 # TASKS — DA-PXREPL
 
+
+## 2026-12-28 — Difetti d'interfaccia visti a DTS (3.63.0), elenco delle repliche dati (Riccardo, 28/12)
+
+Riccardo: «il job indicato se lo apro non mostra cosa viene backuppato; ci sono errori di UI nella visione dei backup». Schermata della scheda «Tutti» delle repliche NAS.
+- [ ] Il lavoro 5 «FQ-DTS3» aperto non mostra cosa copia. Particolarità: creato dall'interfaccia sull'origine 3 (SYNOLOGY, api) e poi portato a mano sull'origine 5 (LINUX, ssh, `base_path /volume2`) come il lavoro 2; da capire se la scheda legge le cartelle solo dalle origini Synology
+- [ ] «Pianificazione» di Rsync1 dice «Ogni giorno alle 23:00», mentre `schedule` è `0 2 * * *` (e «Prossima» dice giusto 02:00): `schedule_config` è `null`, l'etichetta va ricavata dal cron
+- [ ] Un'origine che l'utente non può leggere passa per vuota: il catalogo di FQ dava `Laboratorio` di 66 byte (2,5 TB veri, `d---------+` per l'utente `backup`) e il giro sarebbe finito «riuscito». Avvisare quando una cartella risulta illeggibile o molto più piccola di `du`
+- [ ] Una riga della tabella nella schermata è illeggibile/sfocata: da chiedere a Riccardo se è un difetto o una sua copertura
+
 ## 2026-12-28 — Correzioni sezione per sezione (3.65.0)
 
 Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza fare domande», poi «Unisci e pubblica». Undici rami uniti; elenco nel CHANGELOG. Niente provato su nodi veri.
