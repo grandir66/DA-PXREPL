@@ -286,9 +286,10 @@ const filteredVmSummaries = computed(() => {
   })
 })
 
-function inventoryParams(forceRefresh = false): Record<string, string | number | boolean> {
+/** Dopo il caricamento vale il datastore dell'elenco mostrato, non il campo, che può essere cambiato. */
+function inventoryParams(forceRefresh = false, datastore = filters.datastore.trim()): Record<string, string | number | boolean> {
   const params: Record<string, string | number | boolean> = {}
-  if (filters.datastore.trim()) params.datastore = filters.datastore.trim()
+  if (datastore) params.datastore = datastore
   if (filters.pveNodeId) params.pve_node_id = filters.pveNodeId
   if (filters.pbsStorage.trim()) params.pbs_storage = filters.pbsStorage.trim()
   if (filters.vmId) params.vm_id = filters.vmId
@@ -374,9 +375,9 @@ async function loadVmVersions(vmid: number) {
     const res = await pbsInventoryService.listVmVersions(
       filters.pbsNodeId,
       vmid,
-      inventoryParams(),
+      inventoryParams(false, datastoreLabel.value),
     )
-    vmVersions.value = { ...vmVersions.value, [vmid]: res.data.versions || [] }
+    vmVersions.value = { ...vmVersions.value, [vmid]: (res.data.versions || []).map(v => ({ ...v, datastore: res.data.datastore })) }
   } catch (e) {
     vmVersionsErrors.value = {
       ...vmVersionsErrors.value,
@@ -474,6 +475,7 @@ async function executeRestore() {
     await pbsInventoryService.directRestore({
       pbs_node_id: filters.pbsNodeId,
       backup_id: bid,
+      datastore: restoreBackup.value.datastore,
       dest_node_id: restoreForm.destNodeId,
       dest_vmid: restoreForm.destVmid || restoreBackup.value.vmid || undefined,
       dest_storage: restoreForm.destStorage || undefined,
