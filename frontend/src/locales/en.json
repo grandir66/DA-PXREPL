@@ -2925,7 +2925,7 @@
       "storage_ok": "Storage active",
       "pbs_lettura_spenta": "PBS reading is off: space and tasks are unknown",
       "pbs_mai_letto": "The PBS has not been read yet",
-      "datastore_vecchio": "Datastore data is old",
+      "datastore_vecchio": "Datastore status not read recently",
       "datastore_si_riempie": "Expected to be full on {giorno}",
       "gc_ferma": "Garbage collection has not finished for days",
       "gc_senza_orario": "Garbage collection has no schedule",

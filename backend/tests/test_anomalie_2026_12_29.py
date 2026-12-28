@@ -263,3 +263,99 @@ def test_il_comando_e_shell_valida():
     import subprocess
     for tipo in ("pve", "pbs"):
         assert subprocess.run(["sh", "-n", "-c", lettura_host.comando(tipo)]).returncode == 0
+
+
+# --- PBS spento: pagina e avviso
+
+def test_pbs_spento_da_poco_non_mostra_dati_vecchi_come_buoni(db, host):
+    n = _pbs(db, host)
+    n.is_online, n.last_check = False, ORA - timedelta(minutes=20)
+    db.commit()
+    r, v = _voci(db, n)
+    assert v["host_muto", "pbs-a"]["esito"] == "critico"
+    assert v["datastore_vecchio", "archivio"]["esito"] == "non_letto"
+    assert v["task_non_letti", "PBS"]["esito"] == "non_letto"
+    assert r["conteggi"]["ok"] == 0
+
+
+def test_nodo_pve_che_non_risponde_adesso_ha_gli_storage_non_letti(db, host):
+    _, v = _voci(db, _nodo(db))
+    assert v["storage_non_letti", "pve-a"]["esito"] == "non_letto" and ("spazio", "local") not in v
+
+
+@pytest.fixture
+def avvisi(monkeypatch):
+    from services import notification_service as ns
+    mandati, esito = [], {"sent": True}
+
+    async def manda(**k):
+        mandati.append(k["job_name"])
+        return esito
+    monkeypatch.setattr(ns.notification_service, "send_job_notification", manda)
+    monkeypatch.setattr(ns, "avviso_partito", lambda r, _cosa: r["sent"])
+    return mandati, esito
+
+
+def _risposta_pbs(monkeypatch, viva):
+    async def esegui(_node, comando, timeout=90):
+        if not viva["si"]:
+            return False, "", "tempo scaduto"
+        if "/status --verbose" in comando:
+            return True, "{}", ""
+        return True, ('{"usage":[{"store":"archivio","total":100,"used":10,"avail":90}],"gc":[],"sync":[],'
+                      '"verify":[],"prune":[],"tasks":[]}'), ""
+    monkeypatch.setattr(pbs_raccolta, "_esegui", esegui)
+
+
+def _giro(db):
+    asyncio.run(pbs_raccolta.raccogli_tutti(db))
+
+
+def test_pbs_spento_un_avviso_solo_poi_torna_e_riavvisa(db, host, avvisi, monkeypatch):
+    mandati, _ = avvisi
+    viva = {"si": False}
+    n = _pbs(db, host)
+    _risposta_pbs(monkeypatch, viva)
+    n.is_online = False
+    db.commit()
+    _giro(db)
+    _giro(db)
+    assert mandati == ["PBS pbs-a non raggiungibile"]        # il secondo giro tace
+    n.is_online, viva["si"] = True, True
+    db.commit()
+    _giro(db)
+    assert len(mandati) == 1                                  # tornato: nessun avviso
+    n.is_online = False
+    db.commit()
+    _giro(db)
+    assert len(mandati) == 2                                  # nuovo guasto: avvisa subito
+
+
+def test_il_giorno_dopo_l_avviso_si_ripete(db, host, avvisi):
+    mandati, _ = avvisi
+    n = _pbs(db, host, aggiornato=ORA - timedelta(days=3))
+    for ore in (0, 23, 25):
+        asyncio.run(pbs_raccolta.avvisa_muto(db, n, "prova", ORA + timedelta(hours=ore)))
+    assert len(mandati) == 2
+
+
+def test_una_lettura_saltata_non_avvisa_un_ora_senza_dati_si(db, host, avvisi, monkeypatch):
+    mandati, _ = avvisi
+    _pbs(db, host, aggiornato=datetime.utcnow() - timedelta(minutes=15))
+    _risposta_pbs(monkeypatch, {"si": False})
+    _giro(db)
+    assert mandati == []
+    db.query(PBSDatastoreStato).update({"aggiornato": datetime.utcnow() - timedelta(minutes=70)})
+    db.commit()
+    _giro(db)
+    assert len(mandati) == 1
+
+
+def test_avviso_non_partito_si_riprova(db, host, avvisi):
+    mandati, esito = avvisi
+    n = _pbs(db, host, aggiornato=ORA - timedelta(days=3))
+    esito["sent"] = False
+    asyncio.run(pbs_raccolta.avvisa_muto(db, n, "prova", ORA))
+    esito["sent"] = True
+    asyncio.run(pbs_raccolta.avvisa_muto(db, n, "prova", ORA))
+    assert len(mandati) == 2

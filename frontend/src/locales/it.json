@@ -2925,7 +2925,7 @@
       "storage_ok": "Storage attivo",
       "pbs_lettura_spenta": "Lettura dai PBS spenta: spazi e task non si conoscono",
       "pbs_mai_letto": "Il PBS non è ancora stato letto",
-      "datastore_vecchio": "Dati del datastore vecchi",
+      "datastore_vecchio": "Stato del datastore non letto di recente",
       "datastore_si_riempie": "Pieno previsto per il {giorno}",
       "gc_ferma": "La garbage collection non finisce da giorni",
       "gc_senza_orario": "Garbage collection senza orario",

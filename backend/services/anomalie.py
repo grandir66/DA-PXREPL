@@ -116,11 +116,11 @@ def _orologio(node, scarto: Optional[int], ntp: Optional[bool], letto: datetime)
     return v("orologio_ok", "ok")
 
 
-def _storage(node, pool_letti: bool, datastore_gb: List[float], adesso: datetime) -> List[Dict[str, Any]]:
+def _storage(node, risponde: bool, pool_letti: bool, datastore_gb: List[float], adesso: datetime) -> List[Dict[str, Any]]:
     """Gli storage di un nodo PVE dalla cache. Spento a mano non è un'anomalia: si salta."""
     elenco = (node.host_info or {}).get("storage") or []
     letto = node.host_info_updated_at
-    if not elenco or letto is None or adesso - letto > DATI_VECCHI:
+    if not risponde or not elenco or letto is None or adesso - letto > DATI_VECCHI:
         return [_voce("storage_non_letti", "non_letto", "storage", node.name, node.name, letto=letto)]
     voci = []
     for s in elenco:
@@ -166,7 +166,7 @@ def _unisci_condivisi(voci: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 # --- PBS, dalla raccolta
 
-def _datastore(db: Session, node, righe: List[PBSDatastoreStato], adesso: datetime) -> List[Dict[str, Any]]:
+def _datastore(db: Session, node, risponde: bool, righe: List[PBSDatastoreStato], adesso: datetime) -> List[Dict[str, Any]]:
     # Le regole su spazio, riempimento e garbage collection sono quelle degli avvisi per posta:
     # la pagina e la posta non devono dire cose diverse.
     trovati = {(ds, tipo) for _c, tipo, ds, _f in pbs_raccolta.avvisi_di_stato(db, node, adesso)}
@@ -174,7 +174,7 @@ def _datastore(db: Session, node, righe: List[PBSDatastoreStato], adesso: dateti
     for d in righe:
         def v(codice: str, esito: str, da: Optional[datetime] = None, **dati) -> Dict[str, Any]:
             return _voce(codice, esito, "datastore", d.datastore, node.name, dati=dati, da=da, letto=d.aggiornato)  # noqa: B023
-        if d.aggiornato is None or adesso - d.aggiornato > DATI_VECCHI:
+        if not risponde or d.aggiornato is None or adesso - d.aggiornato > DATI_VECCHI:
             voci.append(v("datastore_vecchio", "non_letto"))
             continue
         if not d.total or d.used is None:
@@ -191,14 +191,14 @@ def _datastore(db: Session, node, righe: List[PBSDatastoreStato], adesso: dateti
     return voci
 
 
-def _task(db: Session, node, adesso: datetime) -> List[Dict[str, Any]]:
+def _task(db: Session, node, risponde: bool, adesso: datetime) -> List[Dict[str, Any]]:
     """Ultimo esito di ogni verifica, sincronizzazione, pulizia e garbage collection."""
     lettura = pbs_raccolta.lettura_task(db, node.id)
     try:
         letto = datetime.fromisoformat(lettura["ok"]) if lettura.get("ok") else None
     except ValueError:
         letto = None
-    if letto is None or adesso - letto > DATI_VECCHI:
+    if not risponde or letto is None or adesso - letto > DATI_VECCHI:
         return [_voce("task_non_letti", "non_letto", "task", "PBS", node.name, letto=letto)]
     definiti: Dict[str, List[str]] = {}
     for tipo, job_id in db.query(PBSJobPianificato.tipo, PBSJobPianificato.job_id).filter_by(node_id=node.id).all():
@@ -231,12 +231,13 @@ def _task(db: Session, node, adesso: datetime) -> List[Dict[str, Any]]:
     return voci
 
 
-def _pbs(db: Session, node, adesso: datetime, accesa: bool, righe: List[PBSDatastoreStato]) -> List[Dict[str, Any]]:
+def _pbs(db: Session, node, risponde: bool, adesso: datetime, accesa: bool,
+         righe: List[PBSDatastoreStato]) -> List[Dict[str, Any]]:
     if not accesa:
         return [_voce("pbs_lettura_spenta", "non_letto", "datastore", "PBS", node.name)]
     if not righe:
         return [_voce("pbs_mai_letto", "non_letto", "datastore", "PBS", node.name)]
-    return _datastore(db, node, righe, adesso) + _task(db, node, adesso)
+    return _datastore(db, node, risponde, righe, adesso) + _task(db, node, risponde, adesso)
 
 
 # --- NAS e bucket: parla l'ultima copia, qui non si apre nessuna connessione
@@ -300,9 +301,9 @@ async def raccogli(db: Session, nodi: List[Node], *, rileggi: bool = False,
             voci += _servizi(n, dati["servizi"], letto)
             voci.append(_orologio(n, dati["scarto_s"], dati["ntp"], letto))
         if n.node_type == "pbs":
-            voci += _pbs(db, n, ora, accesa, datastore.get(n.id, []))
+            voci += _pbs(db, n, dati is not None, ora, accesa, datastore.get(n.id, []))
         else:
-            storage += _storage(n, bool(dati and dati["pool"]), freschi_gb, ora)
+            storage += _storage(n, dati is not None, bool(dati and dati["pool"]), freschi_gb, ora)
     voci += _unisci_condivisi(storage) + _copie(db, ora)
     voci.sort(key=lambda v: (GRAVITA[v["esito"]], v["nodo"] or "~", v["tipo"], v["oggetto"]))
     conteggi = {e: sum(1 for v in voci if v["esito"] == e) for e in GRAVITA}

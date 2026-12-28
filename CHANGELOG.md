@@ -7,6 +7,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ### Aggiunto
 
+- **Avviso quando un PBS non è raggiungibile**: con la lettura dai PBS accesa, un PBS spento restava solo nei
+  registri. Ora parte un avviso sui canali di notifica, al massimo uno al giorno; alla prima lettura riuscita si
+  azzera, così un nuovo guasto avvisa subito (`backend/services/pbs_raccolta.py`).
 - **Pagina «Anomalie»**: un elenco solo di che cosa non va nelle destinazioni delle copie e negli host collegati,
   con gravità, da quando (se si sa) e che cosa guardare. Prima bisognava aprire nodi, PBS e copie dei file uno
   per uno. Controlla host che non rispondono, pool ZFS (stato, errori, spazio), servizi Proxmox, orologio,
