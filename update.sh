@@ -6,6 +6,19 @@
 
 set -e
 
+# >>> rilancio da una copia
+# Lo script si aggiorna da solo (`git reset --hard` più sotto) e bash lo legge dal
+# file mentre gira: dopo il reset riprendeva dal file nuovo allo stesso byte, a metà
+# di una riga, e usciva con un errore di sintassi lasciando l'aggiornamento a metà
+# (3.63.0 → 3.67.0, 28/12/2026). Si gira quindi da una copia che nessuno riscrive.
+if [ -z "${DAPX_UPDATE_COPIA:-}" ] && [ -f "$0" ]; then
+    _dapx_copia=$(mktemp "${TMPDIR:-/tmp}/dapx-update.XXXXXX")
+    cp "$0" "$_dapx_copia"
+    chmod 700 "$_dapx_copia"
+    DAPX_UPDATE_COPIA="$_dapx_copia" exec bash "$_dapx_copia" "$@"
+fi
+# <<< rilancio da una copia
+
 # C-12: rete di sicurezza anti-downtime. Con `set -e` un errore dopo lo stop del
 # servizio (git/pip/npm/migrazione) farebbe uscire lo script lasciando il servizio
 # spento. Questo trap, se l'update esce con errore e il servizio era attivo prima,
@@ -13,6 +26,8 @@ set -e
 SERVICE_WAS_RUNNING=0
 _dapx_on_exit() {
     local code=$?
+    # La copia da cui si gira (vedi sopra) non serve più.
+    [ -z "${DAPX_UPDATE_COPIA:-}" ] || rm -f "$DAPX_UPDATE_COPIA"
     if [ "$code" -ne 0 ] && [ "${SERVICE_WAS_RUNNING}" = "1" ]; then
         if ! systemctl is-active --quiet dapx-unified 2>/dev/null; then
             echo ""
