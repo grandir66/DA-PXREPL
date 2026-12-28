@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 # Sempre applicati al sync (non disabilitabili dal job).
 MANDATORY_EXCLUDE_PRESETS: tuple[str, ...] = ("nas_snapshots", "system_files")
 
@@ -44,6 +46,36 @@ PRESETS: dict[str, list[str]] = {
         "*.wbk",
     ],
 }
+
+# Cartelle interne di DSM alla radice di un volume Synology. SOLO per l'albero, mai in
+# PRESETS: i preset si ricalcolano a ogni corsa e un nome in più toglierebbe quella
+# cartella dalle copie già attive, senza dirlo. Nomi esatti, non «@*»: una cartella
+# dell'utente può cominciare per @.
+SYNOLOGY_INTERNAL_DIRS: frozenset[str] = frozenset({
+    "@appconf",
+    "@appdata",
+    "@apphome",
+    "@appshare",
+    "@appstore",
+    "@apptemp",
+    "@autoupdate",
+    "@clamav",
+    "@cloudsync",
+    "@database",
+    "@docker",
+    "@iSCSI",
+    "@S2S",
+    "@SynoFinder-etc-volume",
+    "@SynoFinder-LocalShadow",
+    "@SynoFinder-log",
+    "@synoconfd",
+})
+_SYNOLOGY_VOLUME = re.compile(r"/volume\d+")
+
+
+def is_synology_internal_dir(fs_parent: str, name: str) -> bool:
+    """True per una cartella interna di DSM; `fs_parent` è il percorso vero sul NAS."""
+    return name in SYNOLOGY_INTERNAL_DIRS and _SYNOLOGY_VOLUME.fullmatch(fs_parent) is not None
 
 
 def _merge_presets(presets: list[str] | None) -> list[str]:
