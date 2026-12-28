@@ -91,6 +91,7 @@ class NasSyncJobOut(BaseModel):
     source_username: Optional[str] = None
     source_host: Optional[str] = None
     source_e_root: bool = False
+    source_con_sudo: bool = False
     last_run_error: Optional[str] = None
     catalog_bytes_est: Optional[int] = None
     catalog_files_est: Optional[int] = None

@@ -60,10 +60,11 @@ async def _controllo_diritti(job, source: FileEndpoint, ssh_runner) -> dict:
         messaggio, ok = "Diritti di lettura: " + "; ".join(parti), False
     else:
         messaggio, ok = (
-            f"«{source.username}» legge tutte le cartelle (primi {esito['profondita']} livelli)", True)
+            f"«{source.username}»{' con sudo' if esito['con_sudo'] else ''} legge tutte le cartelle (primi {esito['profondita']} livelli)", True)
     return {
         "check": "source_rights", "ok": ok, "message": messaggio,
         "hint": None if ok else "Queste cartelle non verrebbero copiate: dai la lettura all'utente sul NAS, "
+                                "accendi «Leggi con sudo» sull'endpoint, "
                                 "o scegli un'altra origine. L'elenco completo è al passo 2.",
     }
 

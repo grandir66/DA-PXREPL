@@ -5,6 +5,13 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunto
+
+- **«Leggi con sudo» sull'endpoint di origine.** Si entra con l'utente di backup e solo la lettura passa
+  da sudo: si copiano anche le cartelle con permessi propri, senza registrare root. Vale per la copia
+  NAS→NAS, il catalogo, i diritti e «Cosa c'è»; non per S3 e SMB. La password va solo nello stdin;
+  se sudo rifiuta, la copia fallisce dicendolo. Visibile su job ed endpoint.
+
 ## [3.66.0] - 2026-12-28
 
 Copie dei NAS: si vede cosa c'è, cosa si copia e quali diritti bloccano; difetti delle repliche dati visti a DTS il 28/12.

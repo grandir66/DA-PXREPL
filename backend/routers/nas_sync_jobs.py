@@ -32,6 +32,7 @@ from services.nas_sync.models import NasSyncJob
 from services.nas_sync.preflight import run_preflight
 from services.nas_sync.schemas import DirittiRichiesta, NasSyncJobCreate, NasSyncJobOut, NasSyncJobUpdate
 from services.nas_sync.state import assign_run_state, catalog_summary
+from services.nas_sync.sudo_origine import CHIAVE as CHIAVE_SUDO, usa_sudo
 from services.scheduler import scheduler_service
 from services.schedule_helpers import schedule_config_coerente
 
@@ -109,6 +110,7 @@ def _job_out(db: Session, job: NasSyncJob, last_run_error: Optional[str] = None)
         source_username=src.username if src else None,
         source_host=src.host if src else None,
         source_e_root=bool(src and src.username == "root"),
+        source_con_sudo=bool(src and usa_sudo(src)),
         last_run_error=last_run_error,
         **catalog_summary(job.run_state or {}),
     )
@@ -178,7 +180,7 @@ async def diritti(
 
 
 @router.put("/endpoints/{endpoint_id}/rsync-config")
-def set_endpoint_rsync_config(
+async def set_endpoint_rsync_config(
     endpoint_id: int,
     body: dict,
     db: Session = Depends(get_db),
@@ -198,11 +200,19 @@ def set_endpoint_rsync_config(
             extra.pop(key, None)
     if body.get("rsync_password"):
         extra["rsync_password_enc"] = encrypt_password(str(body["rsync_password"]))
+    sudo_prima = usa_sudo(ep)
+    if CHIAVE_SUDO in body:
+        extra[CHIAVE_SUDO] = bool(body[CHIAVE_SUDO])
     ep.extra_config = extra
     from sqlalchemy.orm.attributes import flag_modified
     flag_modified(ep, "extra_config")
     ep.updated_at = datetime.utcnow()
     db.commit()
+    if usa_sudo(ep) != sudo_prima:
+        # Il catalogo diceva cosa si leggeva prima: «illeggibile» non vale più.
+        for job in db.query(NasSyncJob).filter(NasSyncJob.source_endpoint_id == ep.id).all():
+            if job.resolved_engine == "direct_rsync" and not is_job_busy(job.id):
+                asyncio.create_task(refresh_job_du_catalog(job.id))
     from services.nas_sync.capabilities import resolve_capabilities as _caps
     return _caps(ep)
 

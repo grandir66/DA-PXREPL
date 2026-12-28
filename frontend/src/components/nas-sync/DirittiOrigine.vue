@@ -74,7 +74,7 @@ defineExpose({ riepilogo })
     <template v-if="esito">
       <p v-if="esito.e_root" class="giallo">⚠ {{ t('diritti.root', { host: esito.host }) }}</p>
       <p v-if="esito.errore" class="rosso">✗ {{ esito.errore }}</p>
-      <p v-if="tuttoBene" class="verde">✓ {{ t('diritti.bene', { utente: esito.utente, n: esito.profondita }) }}</p>
+      <p v-if="tuttoBene" class="verde">✓ {{ t(esito.con_sudo ? 'diritti.beneSudo' : 'diritti.bene', { utente: esito.utente, n: esito.profondita }) }}</p>
       <p v-if="assenti.length" class="rosso">✗ {{ t('diritti.assenti', { elenco: assenti.join(', ') }) }}</p>
       <template v-if="totale">
         <p class="rosso">✗ {{ t('diritti.chiuse', { n: totale, utente: esito.utente }) }}</p>

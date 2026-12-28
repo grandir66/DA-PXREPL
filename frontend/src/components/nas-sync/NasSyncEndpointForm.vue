@@ -30,6 +30,7 @@ const form = reactive({
   verify_ssl: false,
   use_https: false,
   ssh_port: 22,
+  leggi_con_sudo: false,
   rsync_module: '',
   rsync_user: '',
   rsync_password: '',
@@ -111,6 +112,7 @@ function resetForm() {
   form.verify_ssl = false
   form.use_https = false
   form.ssh_port = 22
+  form.leggi_con_sudo = false
   form.rsync_module = ''
   form.rsync_user = ''
   form.rsync_password = ''
@@ -138,6 +140,7 @@ function loadFromEndpoint(ep: FileEndpoint) {
     verify_ssl?: boolean
     use_https?: boolean
     ssh_port?: number
+    leggi_con_sudo?: boolean
     rsync_module?: string
     rsync_user?: string
     rsync_port?: number
@@ -146,6 +149,7 @@ function loadFromEndpoint(ep: FileEndpoint) {
   form.verify_ssl = Boolean(extra.verify_ssl)
   form.use_https = Boolean(extra.use_https)
   form.ssh_port = extra.ssh_port ?? 22
+  form.leggi_con_sudo = Boolean(extra.leggi_con_sudo)
   form.rsync_module = extra.rsync_module ?? ''
   form.rsync_user = extra.rsync_user ?? ''
   form.rsync_port = extra.rsync_port ?? 873
@@ -238,6 +242,7 @@ async function save() {
     if (form.endpoint_type !== 'windows' && !eS3.value) {
       await nasSyncApi.setRsyncConfig(data.id, {
         ssh_port: form.ssh_port || null,
+        leggi_con_sudo: form.leggi_con_sudo && form.username !== 'root',
         rsync_module: form.rsync_module || null,
         rsync_user: form.rsync_user || null,
         rsync_password: form.rsync_password || null,
@@ -401,6 +406,13 @@ async function testConnection() {
           <label>{{ t('nasEndpoint.portaSsh') }}</label>
           <input v-model.number="form.ssh_port" type="number" class="form-input" placeholder="22" />
           <small class="text-muted">{{ t('nasEndpoint.sshNota') }}</small>
+        </div>
+        <div v-if="form.username !== 'root'" class="form-group">
+          <label class="checkbox-label">
+            <input v-model="form.leggi_con_sudo" type="checkbox" />
+            {{ t('nasEndpoint.sudo') }}
+          </label>
+          <small class="text-muted">{{ t('nasEndpoint.sudoNota') }}</small>
         </div>
       </fieldset>
       <fieldset v-if="form.role !== 'source' && !eS3" class="span-2 caps-box">

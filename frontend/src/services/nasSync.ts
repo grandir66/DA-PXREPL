@@ -33,6 +33,7 @@ export interface NasSyncJob {
   source_username?: string | null
   source_host?: string | null
   source_e_root?: boolean
+  source_con_sudo?: boolean
   last_run_error?: string | null
   catalog_bytes_est?: number | null
   catalog_files_est?: number | null
@@ -63,6 +64,7 @@ export interface EsitoDiritti {
   utente: string
   host: string
   e_root: boolean
+  con_sudo: boolean
   disponibile: boolean
   errore: string | null
   completo: boolean
@@ -86,6 +88,7 @@ export interface MappaOrigine {
   utente: string
   host: string
   e_root: boolean
+  con_sudo: boolean
   disponibile: boolean
   errore: string | null
   completo: boolean

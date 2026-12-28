@@ -21,6 +21,7 @@ from services.nas_sync.resoconto import righe_problema
 from services.file_replication.endpoint_crypto import decrypt_password
 from services.file_replication.path_utils import normalize_synology_ssh_path, sanitize_path
 from services.nas_sync.events import SyncEvent
+from services.nas_sync.sudo_origine import con_sudo, usa_sudo
 
 logger = logging.getLogger(__name__)
 
@@ -237,15 +238,19 @@ def _module_password(dest: FileEndpoint) -> str:
 async def kill_remote_rsync(source: FileEndpoint, pid: int) -> bool:
     """Termina il process group rsync sulla sorgente via SSH. Best effort."""
     argv, env = build_ssh_argv(source)
-    cmd = argv + [f"kill -TERM -- -{pid} 2>/dev/null || kill -TERM {pid} 2>/dev/null || true"]
+    # Con sudo rsync gira come root: l'utente da solo non può fermarlo.
+    script, dati = con_sudo(
+        source, f"kill -TERM -- -{pid} 2>/dev/null || kill -TERM {pid} 2>/dev/null || true")
+    cmd = argv + [script]
     try:
         proc = await asyncio.create_subprocess_exec(
             *cmd,
+            stdin=asyncio.subprocess.PIPE if dati is not None else None,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
             env={**os.environ, **env},
         )
-        await asyncio.wait_for(proc.wait(), timeout=15)
+        await asyncio.wait_for(proc.communicate(dati.encode() if dati is not None else None), timeout=15)
         return proc.returncode == 0
     except (OSError, asyncio.TimeoutError):
         return False
@@ -295,11 +300,12 @@ async def run_direct_rsync(
         argv, env = list(argv_override), {}
     else:
         argv, env = build_ssh_argv(source)
+    script, dati = con_sudo(source, script, _module_password(dest) + "\n")
     cmd = argv + [script]
     logger.info(
         "nas_sync direct: rsync %s -> %s (via ssh %s)%s",
         fs_src, dest_url, source.host,
-        " [ensure-dest]" if ensure_dest_only else "",
+        (" [sudo]" if usa_sudo(source) else "") + (" [ensure-dest]" if ensure_dest_only else ""),
     )
 
     proc = await asyncio.create_subprocess_exec(
@@ -313,7 +319,7 @@ async def run_direct_rsync(
     process_registry.append(proc)
     assert proc.stdin is not None and proc.stdout is not None
     try:
-        proc.stdin.write((_module_password(dest) + "\n").encode())
+        proc.stdin.write((dati or "\n").encode())
         await proc.stdin.drain()
         proc.stdin.close()
     except (BrokenPipeError, ConnectionResetError):
@@ -381,6 +387,13 @@ async def run_direct_rsync(
             f"(exit {result.exit_code}): controllare il log per l'elenco."
         )
         return result
+    if result.exit_code not in (0, 255) and result.remote_pid is None and usa_sudo(source):
+        motivo = " ".join(result.output_lines)[-500:].strip()
+        raise EngineError(
+            f"«{source.username}» non può usare sudo su {source.host}: controlla che sia fra gli "
+            f"amministratori del NAS e che la password sia giusta, o spegni «Leggi con sudo».\n{motivo}",
+            exit_code=result.exit_code,
+        )
     if result.exit_code != 0:
         hint = RSYNC_EXIT_HINTS.get(
             result.exit_code, f"rsync terminato con codice {result.exit_code}."

@@ -11,6 +11,7 @@ from database import FileEndpoint, SessionLocal
 from services.file_replication.path_utils import sanitize_path
 from services.nas_sync.engine_direct_rsync import build_source_fs_path, build_ssh_argv
 from services.nas_sync.models import NasSyncJob
+from services.nas_sync.sudo_origine import con_sudo
 from services.scrittura_db import scrivi
 from services.nas_sync.state import (
     assign_run_state,
@@ -139,7 +140,7 @@ async def refresh_job_du_catalog(job_id: int) -> None:
         argv, env = build_ssh_argv(source)
         for src_path in job.source_paths or []:
             fs_root = build_source_fs_path(source, src_path)
-            script = build_du_script(fs_root)
+            script, dati = con_sudo(source, build_du_script(fs_root))
             _catalog_progress[job_id] = {
                 "status": "catalog_refresh",
                 "phase": "starting",
@@ -150,13 +151,15 @@ async def refresh_job_du_catalog(job_id: int) -> None:
             proc = await asyncio.create_subprocess_exec(
                 *argv,
                 script,
+                stdin=asyncio.subprocess.PIPE if dati is not None else None,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
                 env={**os.environ, **env},
                 start_new_session=True,  # process group proprio → kill pulito al timeout
             )
             try:
-                out_b, _ = await asyncio.wait_for(proc.communicate(), timeout=3600)
+                out_b, _ = await asyncio.wait_for(
+                    proc.communicate(dati.encode() if dati is not None else None), timeout=3600)
             except asyncio.TimeoutError:
                 # P-18: al timeout applicativo termina il process group (ssh+du),
                 # altrimenti resta orfano a consumare CPU/IO/connessioni.

@@ -463,6 +463,7 @@ const vClickOutside = {
               <td>
                 <template v-if="ep.username !== 'root'">{{ ep.endpoint_type === 's3' ? '—' : ep.username }}</template>
                 <span v-else class="badge badge-root" :title="t('diritti.root', { host: ep.host })">root</span>
+                <span v-if="ep.extra_config?.leggi_con_sudo && ep.username !== 'root'" class="badge badge-root" :title="t('nasEndpoint.sudoNota')">sudo</span>
               </td>
               <td>
                 <StatusPill
@@ -531,6 +532,7 @@ const vClickOutside = {
                   <small v-if="job.source_username" class="muted d-block">
                     {{ t('mappaNas.legge_come', { utente: job.source_username, host: job.source_host }) }}
                     <span v-if="job.source_e_root" class="badge badge-root" :title="t('diritti.root', { host: job.source_host })">root</span>
+                    <span v-if="job.source_con_sudo" class="badge badge-root" :title="t('nasEndpoint.sudoNota')">sudo</span>
                   </small>
                 </td>
                 <td class="sched-cell">

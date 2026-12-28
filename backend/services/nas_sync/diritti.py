@@ -22,6 +22,7 @@ from services.file_replication.exclude_presets import browse_exclude_patterns
 from services.nas_sync.capabilities import resolve_capabilities
 from services.nas_sync.engine_direct_rsync import build_source_fs_path, build_ssh_argv
 from services.nas_sync.models import NasSyncJob
+from services.nas_sync.sudo_origine import con_sudo as con_sudo_origine, usa_sudo
 
 PROFONDITA = 3
 MASSIMO_CHIUSE = 500      # oltre, si dà il totale e si elencano le prime
@@ -109,6 +110,7 @@ def _motivo(testo: str) -> str:
 def _base(source: FileEndpoint) -> dict:
     return {
         "utente": source.username, "host": source.host, "e_root": source.username == "root",
+        "con_sudo": usa_sudo(source),
         "disponibile": True, "errore": None,
     }
 
@@ -118,6 +120,13 @@ def _runner(ssh_runner):
         return ssh_runner
     from services.nas_sync.preflight import _default_ssh_runner
     return _default_ssh_runner
+
+
+async def _esegui(runner, source: FileEndpoint, argv, env, script: str) -> tuple[int, str]:
+    script, dati = con_sudo_origine(source, script)
+    if dati is None:
+        return await runner(argv, env, script, ATTESA)
+    return await runner(argv, env, script, ATTESA, dati)
 
 
 async def controlla_diritti(
@@ -134,10 +143,9 @@ async def controlla_diritti(
     percorsi = [(p, build_source_fs_path(source, p)) for p in source_paths]
     argv, env = build_ssh_argv(source)
     runner = _runner(ssh_runner)
-    codice, testo = await runner(
-        argv, env,
+    codice, testo = await _esegui(
+        runner, source, argv, env,
         script_diritti([fs for _, fs in percorsi], profondita=profondita, presets=presets, patterns=patterns),
-        ATTESA,
     )
     esito.update(leggi_diritti(testo, percorsi))
     if codice == 124:
@@ -310,7 +318,7 @@ async def mappa_origine(db: Session, source: FileEndpoint, *, ssh_runner=None) -
     job = _job_dell_host(db, source.host)
     radice = build_source_fs_path(source, "/").rstrip("/")
     argv, env = build_ssh_argv(source)
-    codice, testo = await _runner(ssh_runner)(argv, env, script_mappa(source), ATTESA)
+    codice, testo = await _esegui(_runner(ssh_runner), source, argv, env, script_mappa(source))
     cartelle, esito["completo"] = leggi_mappa(testo)
     if codice == 124:
         esito["errore"] = f"Il NAS non ha risposto in {ATTESA} secondi."

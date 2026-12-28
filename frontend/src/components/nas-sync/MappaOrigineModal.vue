@@ -50,7 +50,7 @@ onMounted(carica)
       </header>
       <div class="wiz-body">
         <p>
-          {{ t('mappaNas.utente') }} <strong>{{ endpoint.username }}</strong> · {{ endpoint.host }}
+          {{ t('mappaNas.utente') }} <strong>{{ endpoint.username }}</strong><template v-if="mappa?.con_sudo"> {{ t('mappaNas.conSudo') }}</template> · {{ endpoint.host }}
           <span v-if="mappa?.completo"> · {{ t('mappaNas.riepilogo', conteggi) }}</span>
         </p>
         <p v-if="errore || mappa?.errore" class="rosso">✗ {{ errore || mappa?.errore }}</p>
