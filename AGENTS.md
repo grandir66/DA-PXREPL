@@ -24,6 +24,19 @@ Il repo ha tre worktree (`dapx-unified-wt-*`): un solo repo/ramo per commit.
 Non assumere host, ambienti o credenziali: verificarli in `backend/config.env.example`,
 nei file di configurazione e nel codice; segreti mai in git.
 
+## Note di lavoro: fuori da questo repository
+
+Questo repository è **pubblico**. `CONTEXT.md` (stato) e `TASKS.md` (punti aperti)
+stanno nel repository privato `grandir66/DA-PXREPL-note`, sul Mac
+`/Users/riccardo/Progetti/DA-PXREPL-note`. Nella radice del clone principale sono
+collegamenti, ignorati da git: si leggono e si scrivono come prima, ma commit e push
+si fanno nel repository privato. Da un worktree si usa il percorso assoluto.
+
+- Qui non entrano nomi di clienti, nomi di macchine, indirizzi interni, utenti o
+  problemi aperti di un'installazione: né in `CHANGELOG.md`, né nei documenti, nelle
+  prove, nei commenti, nei messaggi di commit, nelle pull request o nelle release.
+- Dove serve un esempio si usano nomi e indirizzi inventati (`pve-a`, `192.0.2.10`).
+
 ## Regole critiche (valgono ovunque)
 
 - **Il codice esistente funziona**: verifica che il problema esista davvero prima
@@ -75,6 +88,7 @@ delle iniziative, mai per ciò che si ricava da codice o git.
 | Regole per area | `.claude/rules/*.md` (si caricano coi `paths:`) |
 | Versione (5 punti) | `version.json`, `backend/version.json`, `backend/main.py` (2), `frontend/package.json` |
 | Cosa è cambiato e perché | `CHANGELOG.md` |
+| Stato e punti aperti | `CONTEXT.md` e `TASKS.md` nel repository privato `DA-PXREPL-note` |
 | Cosa è il progetto | `README.md`; script di servizio in `scripts/` (`scripts/README.md`) |
 | Installazione/aggiornamento appliance | `install.sh`, `update.sh`, `deploy_lxc.sh`, `Dockerfile`, `docker-compose.yml` |
 | Schede e piani | `docs/` (`docs/scheda-mappa.md` = scheda del censimento) |

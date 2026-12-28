@@ -96,3 +96,8 @@ backups/
 .AppleDouble
 ._*
 .claude/worktrees/
+
+# Note di lavoro: stanno nel repository privato DA-PXREPL-note. Nella radice del
+# clone principale sono collegamenti a quel repository e qui non si aggiungono.
+/CONTEXT.md
+/TASKS.md
