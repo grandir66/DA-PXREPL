@@ -5,9 +5,6 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
-### Corretto
-- `update.sh` si rilancia da una copia temporanea prima di aggiornarsi: bash legge lo script mentre gira, e dopo il `git reset --hard` riprendeva dal file nuovo a metà di una riga (errore di sintassi, «Update fallito», passi finali saltati). Vale dagli aggiornamenti che partono da questa versione in poi. Prove in `backend/tests/test_update_sh_copia_2026_12_28.py`.
-
 ## [3.67.0] - 2026-12-28
 
 Copie dei NAS: lettura con sudo sull'endpoint di origine.
