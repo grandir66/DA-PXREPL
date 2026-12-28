@@ -5,6 +5,14 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.66.0] - 2026-12-28
+
+Copie dei NAS: si vede cosa c'è, cosa si copia e quali diritti bloccano; difetti delle repliche dati visti a DTS il 28/12.
+
+**Da sapere prima di aggiornare**
+- Dopo l'aggiornamento conviene rifare il catalogo du dei job NAS: solo il catalogo nuovo sa dire quali cartelle l'utente dell'origine non legge.
+- Un giro con cartelle illeggibili nel catalogo finisce «avviso» e non più «riuscito»: possono arrivare avvisi nuovi.
+
 ### Aggiunto
 
 - **Copie dei NAS: diritti di lettura prima di salvare.** Al passo 2 del job «Controlla i diritti»
