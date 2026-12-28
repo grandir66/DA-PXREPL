@@ -16,9 +16,10 @@ Riccardo: «io devo sapere come usare i job e vedere cosa esiste e poterlo copia
 - [x] Nell'elenco dei job e nel dettaglio: con che utente entra sull'origine, in evidenza se è root
 - [x] Opzione «Leggi con sudo» sull'endpoint di origine (Riccardo, 28/12: «Sì, aggiungila»): `services/nas_sync/sudo_origine.py`; password solo nello stdin, prove in `tests/test_nas_sync_sudo.py`. Meccanismo provato su un Synology vero solo da amministratore: con l'utente si prova dopo l'installazione
 - [x] Trovato provandolo sul Synology vero: se `find` non parte, l'esito era «nessuna cartella chiusa»; ora ogni percorso deve risultare controllato (`VISTA`), altrimenti è «non verificato»
-- [x] «Cosa si copia» in «Modifica» (Riccardo, 28/12: «deve essere visibile che cosa viene copiato da un sito all'altro e anche poter aggiungere delle voci»): `CosaSiCopia.vue`, `utils/percorsiOrigine.ts`; l'albero si apre fino alle cartelle scelte. Provato in locale con un'origine root finta: vista, aggiunta, rifiuti, salvataggio. Versione 3.68.0 (Riccardo, 28/12: «Sì, 3.68.0»), da installare a DTS a copia FQ-DTS3 finita
+- [x] «Cosa si copia» in «Modifica» (Riccardo, 28/12: «deve essere visibile che cosa viene copiato da un sito all'altro e anche poter aggiungere delle voci»): `CosaSiCopia.vue`, `utils/percorsiOrigine.ts`; l'albero si apre fino alle cartelle scelte. Provato in locale con un'origine root finta: vista, aggiunta, rifiuti, salvataggio. Versione 3.68.0 (Riccardo, 28/12: «Sì, 3.68.0»), pubblicata e installata a DTS il 28/12 alle 10:10 (da 3.63.0), health a posto, zero errori dall'avvio
 - [ ] Non provati dal vivo: lettura delle ACL con sudo dell'utente (il formato di `synoacltool` sì, letto da root) e la mappa di un QNAP (`find` di busybox)
-- [ ] Rilascio e installazione a DTS: solo dopo l'ok di Riccardo
+- [x] Rilascio e installazione a DTS (3.68.0, 28/12)
+- [ ] Con un'origine LINUX l'albero mostra anche le cartelle interne del Synology (`@appstore`, `@database`, …): segnarle escluse come `@eaDir`
 
 ## 2026-12-28 — Difetti d'interfaccia visti a DTS (3.63.0), elenco delle repliche dati (Riccardo, 28/12)
 
@@ -35,7 +36,7 @@ Riccardo, 28/12: «puoi provare a correggere tutti i rilievi dei subagenti senza
 
 - [x] Unione degli undici rami, prove complete (1134), lint, build; schema di un database nato dalla 3.64.0 aggiornato e pagine guardate a 1920 con dati finti.
 - [x] **3.65.0 installata a Domarc** (28/12, 02:14; Riccardo: «Installa a Domarc»): snapshot `pre-pxrepl-3650-20261228` del CT 332 su DA-PX-04, health a posto, sette colonne nuove, nessuna corsa interrotta. A Domarc non ci sono job di migrazione: niente copie da confermare.
-- [ ] DTS alla 3.65.0 quando lo dice Riccardo: prima guardare a mano le corse aperte.
+- [x] DTS aggiornata il 28/12, direttamente alla 3.68.0.
 - [ ] Dopo l'installazione: confermare la conservazione in Backup host, job per job (prima, se serve, alzare le copie da «Modifica»); avviare a mano e confermare le copie di VM già esistenti in Migrazioni; aprire «Controllo degli snapshot» in Sanoid / Syncoid; leggere il primo giro di ogni Replica via PBS.
 - [ ] Provare su VM di prova: «Sposta», la copia, «Annulla ritorno», il clone da snapshot ZFS col nome scelto.
 - [ ] Riccardo: Backup PBS, «mantieni ultimi» del job non viene mai applicato. Applicarlo cancellerebbe backup: si collega o si toglie il campo?
