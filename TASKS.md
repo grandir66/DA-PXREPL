@@ -24,7 +24,8 @@ Riccardo: «io devo sapere come usare i job e vedere cosa esiste e poterlo copia
 - [x] Riccardo, 28/12: «io vorrei poter usare un utente dedicato con diritti minimi solo per fare la sync e copia dei dati». Le copie via SMB (S3 e rclone) lo permettono già: utente non amministratore, sola lettura. La copia NAS→NAS diretta no: entra in SSH, che DSM dà solo agli amministratori. Da fare: controllo dei diritti e albero via SMB per un utente senza SSH, e la copia NAS→NAS che legge da SMB. Fatto (Riccardo, 28/12: «Sì, preparala»): scelta «Utente senza SSH» sull'endpoint, `services/nas_sync/smb_origine.py`, prove in `tests/test_nas_sync_senza_ssh.py`; provato con un server Samba e rclone 1.60.1 (la versione di Debian 12) e con una corsa lanciata dalla pagina. Non pubblicato
 - [ ] Utente senza SSH: non provato su un Synology o un QNAP veri, né la velocità; il primo giro si guarda
 - [ ] Copie S3 da un utente che non vede tutte le cartelle: il confronto con la destinazione (cartelle nascoste) c'è solo verso un NAS, non verso S3
-- [ ] Con un'origine LINUX l'albero mostra anche le cartelle interne del Synology (`@appstore`, `@database`, …): segnarle escluse come `@eaDir`
+- [x] Con un'origine LINUX l'albero mostra anche le cartelle interne del Synology (`@appstore`, `@database`, …): segnate escluse come `@eaDir`, per nome esatto e solo alla radice di `/volumeN` (`exclude_presets.SYNOLOGY_INTERNAL_DIRS`). Solo nell'albero, non nei preset: quelli si ricalcolano a ogni corsa e avrebbero cambiato le copie attive. Prove: `test_albero_cartelle_synology.py`; non provato su un NAS vero, non pubblicato
+- [ ] Riccardo: `@docker` e `@iSCSI` nell'albero restano sceglibili (possono contenere dati veri: volumi dei container, dischi iSCSI). Segnarle escluse anche loro?
 
 ## 2026-12-28 — Difetti d'interfaccia visti a DTS (3.63.0), elenco delle repliche dati (Riccardo, 28/12)
 

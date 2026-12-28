@@ -10,6 +10,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - **Controllo di salute** (`/api/health`): «repliche_fallite» e «fallimenti_di_fila_max» contano anche le
   repliche via PBS attive. Prima guardavano solo quelle ZFS: a Domarc una replica via PBS falliva ogni sera
   e il conto diceva 0, quindi un controllo esterno non se ne accorgeva.
+- **Copie dei NAS, albero di un'origine LINUX che è un Synology**: le cartelle interne di DSM (`@appstore`,
+  `@database` e simili) alla radice di un volume sono segnate «escluso», come `@eaDir`, e non si scelgono per
+  sbaglio. Cambia solo l'albero: i job esistenti copiano quello che copiavano prima.
 
 ## [3.69.0] - 2026-12-28
 
