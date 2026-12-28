@@ -1772,6 +1772,9 @@
     "provaFallita": "Test failed"
   },
   "sfoglia": {
+    "inclusa": "included",
+    "escluso": "excluded",
+    "contiene": "contains chosen folders",
     "selEndpoint": "Select an endpoint to browse its folders.",
     "shareDest": "Destination share:",
     "errore": "Could not browse the folders",
@@ -2753,6 +2756,20 @@
     "mUtente": "Unknown user",
     "mProxmox": "Rejected by Proxmox",
     "mCodice": "Wrong verification code"
+  },
+  "cosaCopia": {
+    "titolo": "What is copied ({n})",
+    "da": "From {nome}",
+    "a": "To {nome}",
+    "passo3": "chosen in step 3",
+    "vuoto": "No folder: choose one from the tree in step 2 or type its path below.",
+    "aggiungi": "Add folder",
+    "togli": "Remove {percorso}",
+    "esempio": "e.g. /Shared/Projects",
+    "nota": "Each folder is copied with everything in it. Removing an entry does not delete the copy already made, if the mirror copy is off.",
+    "nonValido": "Invalid path: {percorso}",
+    "altroVolume": "{percorso} is on another volume: it needs an endpoint for that volume.",
+    "giaCompresa": "Already included in {percorso}."
   },
   "diritti": {
     "titolo": "Read permissions",

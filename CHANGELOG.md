@@ -5,6 +5,19 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+Copie dei NAS: si vede cosa si copia, da dove a dove.
+
+### Aggiunto
+
+- **«Cosa si copia» nel job di replica dati.** Aprendo «Modifica» si vede subito, cartella per cartella,
+  il percorso vero sul NAS di origine e quello di arrivo. Le voci si tolgono e si aggiungono anche
+  scrivendo il percorso, senza cercarlo nell'albero.
+
+### Modificato
+
+- **Albero delle cartelle**: si apre da solo fino alle cartelle già scelte e segna «contiene cartelle
+  scelte» su quelle che ne hanno una dentro.
+
 ## [3.67.0] - 2026-12-28
 
 Copie dei NAS: lettura con sudo sull'endpoint di origine.

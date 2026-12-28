@@ -1772,6 +1772,9 @@
     "provaFallita": "Prova fallita"
   },
   "sfoglia": {
+    "inclusa": "inclusa",
+    "escluso": "escluso",
+    "contiene": "contiene cartelle scelte",
     "selEndpoint": "Scegli un endpoint per sfogliare le cartelle.",
     "shareDest": "Share di destinazione:",
     "errore": "Errore nella lettura delle cartelle",
@@ -2753,6 +2756,20 @@
     "mUtente": "Utente inesistente",
     "mProxmox": "Rifiutato da Proxmox",
     "mCodice": "Codice di verifica sbagliato"
+  },
+  "cosaCopia": {
+    "titolo": "Cosa si copia ({n})",
+    "da": "Da {nome}",
+    "a": "A {nome}",
+    "passo3": "si sceglie al passo 3",
+    "vuoto": "Nessuna cartella: scegline una dall'albero al passo 2 o scrivi il percorso qui sotto.",
+    "aggiungi": "Aggiungi cartella",
+    "togli": "Togli {percorso}",
+    "esempio": "es. /Comune/Progetti",
+    "nota": "Ogni cartella è copiata con tutto quello che contiene. Togliere una voce non cancella la copia già fatta, se la copia speculare è spenta.",
+    "nonValido": "Percorso non valido: {percorso}",
+    "altroVolume": "{percorso} è su un altro volume: serve un endpoint con quel volume.",
+    "giaCompresa": "Già compresa in {percorso}."
   },
   "diritti": {
     "titolo": "Diritti di lettura",

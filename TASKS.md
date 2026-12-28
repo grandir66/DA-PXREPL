@@ -16,6 +16,7 @@ Riccardo: «io devo sapere come usare i job e vedere cosa esiste e poterlo copia
 - [x] Nell'elenco dei job e nel dettaglio: con che utente entra sull'origine, in evidenza se è root
 - [x] Opzione «Leggi con sudo» sull'endpoint di origine (Riccardo, 28/12: «Sì, aggiungila»): `services/nas_sync/sudo_origine.py`; password solo nello stdin, prove in `tests/test_nas_sync_sudo.py`. Meccanismo provato su un Synology vero solo da amministratore: con l'utente si prova dopo l'installazione
 - [x] Trovato provandolo sul Synology vero: se `find` non parte, l'esito era «nessuna cartella chiusa»; ora ogni percorso deve risultare controllato (`VISTA`), altrimenti è «non verificato»
+- [x] «Cosa si copia» in «Modifica» (Riccardo, 28/12: «deve essere visibile che cosa viene copiato da un sito all'altro e anche poter aggiungere delle voci»): `CosaSiCopia.vue`, `utils/percorsiOrigine.ts`; l'albero si apre fino alle cartelle scelte. Provato in locale con un'origine root finta: vista, aggiunta, rifiuti, salvataggio. Dopo la 3.67.0, da pubblicare
 - [ ] Non provati dal vivo: lettura delle ACL con sudo dell'utente (il formato di `synoacltool` sì, letto da root) e la mappa di un QNAP (`find` di busybox)
 - [ ] Rilascio e installazione a DTS: solo dopo l'ok di Riccardo
 

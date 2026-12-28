@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import FolderBrowser from '../file-replication/FolderBrowser.vue'
 import FileReplPathMapping from '../file-replication/FileReplPathMapping.vue'
 import QnapImmutabilityHint from '../file-replication/QnapImmutabilityHint.vue'
+import CosaSiCopia from './CosaSiCopia.vue'
 import DirittiOrigine from './DirittiOrigine.vue'
 import ScheduleEditor from '../jobs/ScheduleEditor.vue'
 import type { ScheduleConfig } from '../../services/schedule'
@@ -85,6 +86,7 @@ const destEndpoints = computed(() =>
 )
 
 const sourceEndpoint = computed(() => endpoints.value.find((e) => e.id === form.source_endpoint_id) || null)
+const destEndpoint = computed(() => endpoints.value.find((e) => e.id === form.dest_endpoint_id) || null)
 const patterns = computed(() => form.exclude_patterns.split('\n').map((s) => s.trim()).filter(Boolean))
 
 const destShare = computed(() => normalizeQnapDestShare(form.dest_base_path))
@@ -321,6 +323,14 @@ onMounted(loadEndpoints)
       </nav>
 
       <div v-show="step === 1" class="wiz-body">
+        <!-- In modifica si vede subito cosa si copia, senza cercarlo nei passi. -->
+        <CosaSiCopia
+          v-if="isEdit"
+          v-model="form.source_paths"
+          :origine="sourceEndpoint"
+          :destinazione="destEndpoint"
+          :base="versoS3 ? cartellaBucket : form.dest_base_path"
+        />
         <div class="wiz-grid">
         <div class="form-group">
           <label>{{ t('fileJob.nome') }}</label>
@@ -342,6 +352,12 @@ onMounted(loadEndpoints)
       </div>
 
       <div v-show="step === 2" class="wiz-body">
+        <CosaSiCopia
+          v-model="form.source_paths"
+          :origine="sourceEndpoint"
+          :destinazione="destEndpoint"
+          :base="versoS3 ? cartellaBucket : form.dest_base_path"
+        />
         <FolderBrowser
           v-model="form.source_paths"
           :endpoint-id="form.source_endpoint_id"

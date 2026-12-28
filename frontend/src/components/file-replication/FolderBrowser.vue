@@ -72,6 +72,25 @@ function selectionStateFor(entry: BrowseEntry) {
   return pathSelectionState(selectPath(entry), selectedPaths.value)
 }
 
+/** La cartella non è scelta, ma dentro ce n'è una che lo è. */
+function containsSelected(entry: BrowseEntry) {
+  const path = normalizeBrowsePath(selectPath(entry))
+  return !single.value && selectedPaths.value.some((p) => normalizeBrowsePath(p) !== path && isPathAncestor(path, p))
+}
+
+/** Apre l'albero fino alle cartelle scelte: se no una scelta in profondità non si vede. */
+async function apriFinoAlleScelte() {
+  const padri = new Set<string>()
+  for (const p of selectedPaths.value.slice(0, 20)) {
+    const parti = normalizeBrowsePath(p).split('/').filter(Boolean)
+    for (let i = 1; i < parti.length; i++) padri.add(`/${parti.slice(0, i).join('/')}`)
+  }
+  for (const padre of [...padri].sort((a, b) => a.length - b.length)) {
+    if (!childrenCache.value[padre]) await load(padre)
+    if (childrenCache.value[padre]) expanded.value[padre] = true
+  }
+}
+
 function setSelected(paths: string[]) {
   const next = single.value ? paths.slice(0, 1) : compactSourcePaths(paths)
   emit('update:modelValue', next)
@@ -147,7 +166,7 @@ watch(
     entries.value = []
     childrenCache.value = {}
     expanded.value = {}
-    if (props.endpointId) load('/')
+    if (props.endpointId) void load('/').then(() => (single.value ? undefined : apriFinoAlleScelte()))
   },
   { immediate: true },
 )
@@ -185,6 +204,7 @@ watch(
         :select-path="selectPath"
         :can-select-entry="canSelectEntry"
         :selection-state-for="selectionStateFor"
+        :contains-selected="containsSelected"
         @expand="toggleExpand"
         @select="toggleSelect"
       />
