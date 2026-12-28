@@ -2,9 +2,10 @@
 
 
 
-## 2026-12-28 — `update.sh` si legge mentre si riscrive
+## 2026-12-28 — `update.sh` si legge mentre si riscrive: smentito
 
-- [ ] `update.sh` fa `git reset --hard` su se stesso mentre bash lo sta leggendo: dopo il blocco del reset bash riprende dal file nuovo allo stesso byte. Dalla 3.63.0 alla 3.67.0 riprende a metà di un commento («tati copiati da install.sh) → …») → errore di sintassi, uscita 2, la trap riavvia il servizio col codice nuovo (schema all'avvio, dist dal repo) ma salta dipendenze, «FIX UNIT + SCHEMA» e il riavvio ordinato, e scrive «Update fallito». Rimedio per chi aggiorna oggi: `git -C /opt/dapx-unified fetch origin && git -C /opt/dapx-unified show origin/main:update.sh > /tmp/update.sh && bash /tmp/update.sh -y` (lo script nuovo ha anche il controllo delle corse aperte). Rimedio nel prodotto: all'inizio lo script si copia in un file temporaneo e si rilancia da lì (`exec`). Probabilmente è successo anche a Domarc 3.62.0 → 3.65.0 (stesso punto): da guardare nel journal del 28/12 ~02:14.
+- [-] Ipotesi: `git reset --hard` riscrive `update.sh` mentre bash lo legge, che riprende a metà del file nuovo e fallisce. **Non succede** (verificato il 28/12): git crea un file nuovo, bash continua a leggere quello vecchio fino in fondo. Prova in piccolo su macOS e sul CT 332: esito 0, ultima riga del vecchio script. Domarc, 3.63.0 → 3.65.0 delle 02:14: passi finali eseguiti (dipendenze, frontend, unit riscritta alle 02:14:29, un solo avvio, schema con le colonne nuove).
+- [ ] Resta vero che partendo da una versione senza il controllo delle corse aperte (3.63.0 compresa) gira lo script vecchio, che non si ferma: guardarle a mano, o lanciare lo script nuovo da una copia in `/tmp`
 
 ## 2026-12-28 — Copie dei NAS: vedere cosa esiste, cosa si copia e quali diritti bloccano (Riccardo, 28/12)
 
