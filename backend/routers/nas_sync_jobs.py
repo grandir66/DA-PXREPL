@@ -10,7 +10,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from database import FileEndpoint, JobLog, get_db
+from database import FileEndpoint, FileEndpointType, JobLog, get_db
 from routers.auth import User, get_current_user, require_operator
 from services.file_replication.path_utils import compact_source_paths
 from services.nas_sync.capabilities import ENGINE_RCLONE, ENGINE_RCLONE_S3, resolve_capabilities, resolve_engine
@@ -33,6 +33,7 @@ from services.nas_sync.preflight import run_preflight
 from services.nas_sync.schemas import DirittiRichiesta, NasSyncJobCreate, NasSyncJobOut, NasSyncJobUpdate
 from services.nas_sync.state import assign_run_state, catalog_summary
 from services.nas_sync.sudo_origine import CHIAVE as CHIAVE_SUDO, usa_sudo
+from services.nas_sync.smb_origine import CHIAVE as CHIAVE_SENZA_SSH, senza_ssh
 from services.scheduler import scheduler_service
 from services.schedule_helpers import schedule_config_coerente
 
@@ -203,12 +204,25 @@ async def set_endpoint_rsync_config(
     sudo_prima = usa_sudo(ep)
     if CHIAVE_SUDO in body:
         extra[CHIAVE_SUDO] = bool(body[CHIAVE_SUDO])
+    ssh_prima = senza_ssh(ep)
+    if CHIAVE_SENZA_SSH in body:
+        extra[CHIAVE_SENZA_SSH] = bool(body[CHIAVE_SENZA_SSH]) and ep.endpoint_type in (
+            FileEndpointType.SYNOLOGY, FileEndpointType.QNAP)
+    if extra.get(CHIAVE_SENZA_SSH):
+        extra[CHIAVE_SUDO] = False  # sudo passa da SSH
     ep.extra_config = extra
     from sqlalchemy.orm.attributes import flag_modified
     flag_modified(ep, "extra_config")
     ep.updated_at = datetime.utcnow()
+    if senza_ssh(ep) != ssh_prima:
+        for job in db.query(NasSyncJob).filter(NasSyncJob.source_endpoint_id == ep.id).all():
+            dest = db.query(FileEndpoint).filter(FileEndpoint.id == job.dest_endpoint_id).first()
+            try:
+                job.resolved_engine = resolve_engine(job.sync_method or "auto", ep, dest)[0] if dest else None
+            except ValueError as exc:
+                logger.warning("NasSyncJob %s: %s", job.id, exc)
     db.commit()
-    if usa_sudo(ep) != sudo_prima:
+    if usa_sudo(ep) != sudo_prima and not senza_ssh(ep):
         # Il catalogo diceva cosa si leggeva prima: «illeggibile» non vale più.
         for job in db.query(NasSyncJob).filter(NasSyncJob.source_endpoint_id == ep.id).all():
             if job.resolved_engine == "direct_rsync" and not is_job_busy(job.id):
@@ -540,7 +554,6 @@ async def avvia_ripristino(
 
 
 def _bucket_del_job(db: Session, job_id: int):
-    from database import FileEndpointType
     from services.file_replication.browser_factory import get_browser
 
     job = db.query(NasSyncJob).filter(NasSyncJob.id == job_id).first()

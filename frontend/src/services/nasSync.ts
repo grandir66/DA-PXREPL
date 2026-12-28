@@ -65,6 +65,7 @@ export interface EsitoDiritti {
   host: string
   e_root: boolean
   con_sudo: boolean
+  dalla_share?: boolean
   disponibile: boolean
   errore: string | null
   completo: boolean
@@ -89,6 +90,7 @@ export interface MappaOrigine {
   host: string
   e_root: boolean
   con_sudo: boolean
+  dalla_share?: boolean
   disponibile: boolean
   errore: string | null
   completo: boolean

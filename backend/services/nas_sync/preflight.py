@@ -12,6 +12,7 @@ from services.file_replication.browser_factory import get_browser
 from services.nas_sync.capabilities import ENGINE_DIRECT, ENGINE_RCLONE, ENGINE_RCLONE_S3, resolve_engine
 from services.nas_sync.diritti import controlla_diritti
 from services.nas_sync.engine_direct_rsync import build_ssh_argv
+from services.nas_sync.smb_origine import ErroreSmb, elenca, remoto_destinazione, senza_ssh
 
 
 async def _default_ssh_runner(
@@ -70,6 +71,23 @@ async def _controllo_diritti(job, source: FileEndpoint, ssh_runner) -> dict:
     }
 
 
+async def _controllo_destinazione_smb(job, dest: FileEndpoint) -> dict:
+    remoto = remoto_destinazione(dest, job.dest_base_path or "", "")
+    try:
+        _, errori = await elenca(dest, remoto, attesa=30)
+        errore = errori[0][1] if errori else None
+    except ErroreSmb as exc:
+        errore = str(exc)
+    return {
+        "check": "smb_dest", "ok": errore is None,
+        "message": (
+            f"«{dest.username}» apre {remoto} su {dest.host} (la scrittura si vede alla prima copia)"
+            if errore is None else f"«{dest.username}» non apre {remoto} su {dest.host}: {errore}"
+        ),
+        "hint": None if errore is None else "Sulla destinazione l'utente deve poter leggere e scrivere nella condivisa.",
+    }
+
+
 async def run_preflight(
     job,
     source: FileEndpoint,
@@ -95,6 +113,10 @@ async def run_preflight(
             "message": "rclone presente sul server dapx" if has_rclone else "rclone non installato",
             "hint": None if has_rclone else "Installare con: apt install rclone",
         })
+        if has_rclone and senza_ssh(source):
+            checks.append(await _controllo_diritti(job, source, ssh_runner))
+        if has_rclone and engine == ENGINE_RCLONE:
+            checks.append(await _controllo_destinazione_smb(job, dest))
         if engine == ENGINE_RCLONE_S3:
             try:
                 stato = await get_browser(dest).stato_bucket()

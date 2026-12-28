@@ -1841,7 +1841,7 @@
     "banda": "Bandwidth limit (KB/s, empty = no limit)",
     "segnOggetto": "Shared folder replication → NAS",
     "usaRsync": "Direct rsync will be used: data does not pass through the dapx server.",
-    "usaRclone": "rclone SMB will be used (fallback):",
+    "usaRclone": "rclone SMB will be used:",
     "cartelleNota": "Select the source folders. Their structure is replicated under the destination base path. {a}, {b}, {c} and system folders are always excluded from the sync (no history from the source).",
     "esclusioniNota": "Automatic exclusions (cannot be turned off): {elenco}, recycle bins and system folders. History is configured only with the destination NAS's snapshots.",
     "rcloneNota": "rclone uses {a} and {b} to reduce SMB calls on folders with many files.",
@@ -1852,6 +1852,8 @@
     "nessunBucket": "No bucket among the endpoints: add one of type “S3 bucket” from the Endpoints tab."
   },
   "nasEndpoint": {
+    "senzaSsh": "User without SSH: reads only from the share",
+    "senzaSshNota": "For a dedicated user with minimal rights: not an administrator, read-only on the shares to copy. Only SMB is used and the data goes through this server, so it is slower than rsync. Turn off “Hide sub-folders and files from users without permissions” in DSM, otherwise forbidden folders are not shown.",
     "rDest": "Destination",
     "ssh": "SSH access (direct replication and du catalogue)",
     "portaSsh": "SSH port",
@@ -2772,6 +2774,8 @@
     "giaCompresa": "Already included in {percorso}."
   },
   "diritti": {
+    "nascoste": "Read from the share: if the NAS hides folders from users without rights, they do not appear here. In DSM it is turned off in the shared folder properties.",
+    "confSceltaSmb": "OK saves anyway, without these folders. Cancel goes back to the folders.",
     "titolo": "Read permissions",
     "controlla": "Check permissions",
     "inCorso": "Checking…",

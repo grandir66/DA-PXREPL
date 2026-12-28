@@ -476,7 +476,7 @@ const vClickOutside = {
               </td>
               <td class="actions">
                 <div class="row-actions">
-                  <button v-if="endpointCaps[ep.id]?.rsync_source" class="btn btn-sm" @click="mappaEndpoint = ep" :title="t('mappaNas.aiuto')"><Icon name="folder" :size="14" /> {{ t('mappaNas.apri') }}</button>
+                  <button v-if="endpointCaps[ep.id]?.rsync_source || ep.extra_config?.senza_ssh" class="btn btn-sm" @click="mappaEndpoint = ep" :title="t('mappaNas.aiuto')"><Icon name="folder" :size="14" /> {{ t('mappaNas.apri') }}</button>
                   <button class="btn btn-sm btn-icon" @click="testEndpoint(ep.id)" :title="t('comune.prova')" :aria-label="t('comune.prova')"><Icon name="plug" :size="14" /></button>
                   <button class="btn btn-sm btn-icon" @click="openEditEndpoint(ep)" :title="t('comune.modifica')" :aria-label="t('comune.modifica')"><Icon name="pencil" :size="14" /></button>
                   <RowMenu :items="[{ label: t('comune.elimina'), icon: 'trash', danger: true, action: () => deleteEndpoint(ep) }]" />

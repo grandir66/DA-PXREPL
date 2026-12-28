@@ -22,6 +22,7 @@ from services.file_replication.exclude_presets import browse_exclude_patterns
 from services.nas_sync.capabilities import resolve_capabilities
 from services.nas_sync.engine_direct_rsync import build_source_fs_path, build_ssh_argv
 from services.nas_sync.models import NasSyncJob
+from services.nas_sync.smb_origine import diritti_smb, mappa_smb, senza_ssh
 from services.nas_sync.sudo_origine import con_sudo as con_sudo_origine, usa_sudo
 
 PROFONDITA = 3
@@ -110,7 +111,7 @@ def _motivo(testo: str) -> str:
 def _base(source: FileEndpoint) -> dict:
     return {
         "utente": source.username, "host": source.host, "e_root": source.username == "root",
-        "con_sudo": usa_sudo(source),
+        "con_sudo": usa_sudo(source) and not senza_ssh(source), "dalla_share": senza_ssh(source),
         "disponibile": True, "errore": None,
     }
 
@@ -141,6 +142,12 @@ async def controlla_diritti(
     esito = {**_base(source), "profondita": profondita, "completo": False, "percorsi": [], "regole_lette": False}
     if via_smb:
         esito["con_sudo"] = False
+    if senza_ssh(source):
+        voci, errore = await diritti_smb(
+            source, [(p, build_source_fs_path(source, p)) for p in source_paths],
+            profondita=profondita, presets=presets, patterns=patterns, massimo=MASSIMO_CHIUSE)
+        esito.update(percorsi=voci, completo=errore is None, errore=errore)
+        return esito
     caps = resolve_capabilities(source)
     if not caps["rsync_source"]:
         esito.update(disponibile=False, errore=caps["reasons"].get("rsync_source"))
@@ -317,19 +324,28 @@ def copertura(percorso_nas: str, job: list[dict]) -> tuple[str, list[dict]]:
 
 async def mappa_origine(db: Session, source: FileEndpoint, *, ssh_runner=None) -> dict:
     esito = {**_base(source), "completo": False, "cartelle": []}
-    caps = resolve_capabilities(source)
-    if not caps["rsync_source"]:
-        esito.update(disponibile=False, errore=caps["reasons"].get("rsync_source"))
-        return esito
+    if senza_ssh(source):
+        trovate, esito["errore"] = await mappa_smb(source)
+        esito["completo"] = esito["errore"] is None
+        cartelle = [
+            {**{k: v for k, v in c.items() if k != "share"},
+             "percorso_nas": build_source_fs_path(source, f"/{c['share']}").rstrip("/")}
+            for c in trovate
+        ]
+    else:
+        caps = resolve_capabilities(source)
+        if not caps["rsync_source"]:
+            esito.update(disponibile=False, errore=caps["reasons"].get("rsync_source"))
+            return esito
+        argv, env = build_ssh_argv(source)
+        codice, testo = await _esegui(_runner(ssh_runner), source, argv, env, script_mappa(source))
+        cartelle, esito["completo"] = leggi_mappa(testo)
+        if codice == 124:
+            esito["errore"] = f"Il NAS non ha risposto in {ATTESA} secondi."
+        elif not esito["completo"]:
+            esito["errore"] = f"Mappa non riuscita: {_motivo(testo)}"
     job = _job_dell_host(db, source.host)
     radice = build_source_fs_path(source, "/").rstrip("/")
-    argv, env = build_ssh_argv(source)
-    codice, testo = await _esegui(_runner(ssh_runner), source, argv, env, script_mappa(source))
-    cartelle, esito["completo"] = leggi_mappa(testo)
-    if codice == 124:
-        esito["errore"] = f"Il NAS non ha risposto in {ATTESA} secondi."
-    elif not esito["completo"]:
-        esito["errore"] = f"Mappa non riuscita: {_motivo(testo)}"
     for c in cartelle:
         fs = c["percorso_nas"]
         c["percorso"] = fs[len(radice):] if _sotto(fs, radice) else None

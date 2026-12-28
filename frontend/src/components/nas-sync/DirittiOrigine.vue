@@ -67,7 +67,7 @@ async function domanda(): Promise<string> {
     pezzi.push(t('diritti.perche', { utente: e.utente }))
   }
   if (assenti.value.length) pezzi.push(t('diritti.assenti', { elenco: assenti.value.join(', ') }))
-  if (pezzi.length) pezzi.push(t('diritti.confScelta'))
+  if (pezzi.length) pezzi.push(t(e.dalla_share ? 'diritti.confSceltaSmb' : 'diritti.confScelta'))
   return pezzi.join('\n\n')
 }
 defineExpose({ domanda })
@@ -88,6 +88,7 @@ defineExpose({ domanda })
       <p v-if="esito.e_root" class="giallo">⚠ {{ t('diritti.root', { host: esito.host }) }}</p>
       <p v-if="esito.errore" class="rosso">✗ {{ esito.errore }}</p>
       <p v-if="tuttoBene" class="verde">✓ {{ t(esito.con_sudo ? 'diritti.beneSudo' : 'diritti.bene', { utente: esito.utente, n: esito.profondita }) }}</p>
+      <p v-if="esito.dalla_share" class="giallo">⚠ {{ t('diritti.nascoste') }}</p>
       <p v-if="assenti.length" class="rosso">✗ {{ t('diritti.assenti', { elenco: assenti.join(', ') }) }}</p>
       <template v-if="totale">
         <p class="rosso">✗ {{ t('diritti.chiuse', { n: totale, utente: esito.utente }) }}</p>
@@ -107,10 +108,10 @@ defineExpose({ domanda })
           </table>
         </div>
         <p v-if="chiuse.length < totale" class="wiz-hint">{{ t('diritti.primi', { n: chiuse.length }) }}</p>
-        <button v-if="!esito.regole_lette" type="button" class="btn btn-sm btn-secondary" :disabled="inCorso" @click="controlla(true)">
+        <button v-if="!esito.regole_lette && !esito.dalla_share" type="button" class="btn btn-sm btn-secondary" :disabled="inCorso" @click="controlla(true)">
           {{ t('diritti.chiEntra') }}
         </button>
-        <p v-if="!esito.regole_lette" class="wiz-hint">{{ t('diritti.sudoNota', { utente: esito.utente }) }}</p>
+        <p v-if="!esito.regole_lette && !esito.dalla_share" class="wiz-hint">{{ t('diritti.sudoNota', { utente: esito.utente }) }}</p>
         <p class="wiz-hint">{{ t(viaSmb ? 'diritti.rimedioSmb' : 'diritti.rimedio') }}</p>
       </template>
     </template>

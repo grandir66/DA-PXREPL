@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from database import FileEndpoint, FileEndpointType
+from services.nas_sync.smb_origine import MOTIVO, senza_ssh
 
 ENGINE_DIRECT = "direct_rsync"
 ENGINE_RCLONE = "rclone_smb"
@@ -23,6 +24,9 @@ def resolve_capabilities(ep: FileEndpoint) -> dict:
     rsync_source = ep.endpoint_type in _SSH_CAPABLE and _has_ssh_credentials(ep)
     if ep.endpoint_type not in _SSH_CAPABLE:
         reasons["rsync_source"] = "Il tipo endpoint non supporta rsync via SSH (solo SMB)."
+    elif senza_ssh(ep):
+        rsync_source = False
+        reasons["rsync_source"] = MOTIVO
     elif not _has_ssh_credentials(ep):
         reasons["rsync_source"] = "Mancano credenziali SSH (chiave o password)."
 

@@ -91,6 +91,7 @@ onMounted(carica)
           </tbody>
         </table>
         <p v-if="mappa?.cartelle.length" class="wiz-hint">{{ t('mappaNas.nota') }}</p>
+        <p v-if="mappa?.dalla_share" class="wiz-hint">⚠ {{ t('diritti.nascoste') }}</p>
       </div>
       <footer class="wiz-foot">
         <button type="button" class="btn btn-secondary btn-sm" @click="emit('close')">{{ t('comune.chiudi') }}</button>

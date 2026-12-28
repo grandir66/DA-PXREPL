@@ -31,6 +31,7 @@ const form = reactive({
   use_https: false,
   ssh_port: 22,
   leggi_con_sudo: false,
+  senza_ssh: false,
   rsync_module: '',
   rsync_user: '',
   rsync_password: '',
@@ -113,6 +114,7 @@ function resetForm() {
   form.use_https = false
   form.ssh_port = 22
   form.leggi_con_sudo = false
+  form.senza_ssh = false
   form.rsync_module = ''
   form.rsync_user = ''
   form.rsync_password = ''
@@ -141,6 +143,7 @@ function loadFromEndpoint(ep: FileEndpoint) {
     use_https?: boolean
     ssh_port?: number
     leggi_con_sudo?: boolean
+    senza_ssh?: boolean
     rsync_module?: string
     rsync_user?: string
     rsync_port?: number
@@ -150,6 +153,7 @@ function loadFromEndpoint(ep: FileEndpoint) {
   form.use_https = Boolean(extra.use_https)
   form.ssh_port = extra.ssh_port ?? 22
   form.leggi_con_sudo = Boolean(extra.leggi_con_sudo)
+  form.senza_ssh = Boolean(extra.senza_ssh)
   form.rsync_module = extra.rsync_module ?? ''
   form.rsync_user = extra.rsync_user ?? ''
   form.rsync_port = extra.rsync_port ?? 873
@@ -242,7 +246,8 @@ async function save() {
     if (form.endpoint_type !== 'windows' && !eS3.value) {
       await nasSyncApi.setRsyncConfig(data.id, {
         ssh_port: form.ssh_port || null,
-        leggi_con_sudo: form.leggi_con_sudo && form.username !== 'root',
+        leggi_con_sudo: form.leggi_con_sudo && !form.senza_ssh && form.username !== 'root',
+        senza_ssh: form.senza_ssh && form.endpoint_type !== 'linux',
         rsync_module: form.rsync_module || null,
         rsync_user: form.rsync_user || null,
         rsync_password: form.rsync_password || null,
@@ -407,7 +412,14 @@ async function testConnection() {
           <input v-model.number="form.ssh_port" type="number" class="form-input" placeholder="22" />
           <small class="text-muted">{{ t('nasEndpoint.sshNota') }}</small>
         </div>
-        <div v-if="form.username !== 'root'" class="form-group">
+        <div v-if="form.endpoint_type !== 'linux' && form.username !== 'root'" class="form-group">
+          <label class="checkbox-label">
+            <input v-model="form.senza_ssh" type="checkbox" />
+            {{ t('nasEndpoint.senzaSsh') }}
+          </label>
+          <small class="text-muted">{{ t('nasEndpoint.senzaSshNota') }}</small>
+        </div>
+        <div v-if="form.username !== 'root' && !form.senza_ssh" class="form-group">
           <label class="checkbox-label">
             <input v-model="form.leggi_con_sudo" type="checkbox" />
             {{ t('nasEndpoint.sudo') }}
@@ -493,6 +505,7 @@ async function testConnection() {
 .ep-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .caps-box { border: 1px solid var(--border-color, #333); border-radius: 8px; padding: 10px 14px; }
 .caps-badges { display: flex; gap: 8px; }
+.caps-box .checkbox-label + small { display: block; }
 .badge-ok { background: var(--color-success-dim); color: var(--color-success-fg); }
 .badge-off { background: var(--color-bg-element); opacity: .6; }
 </style>

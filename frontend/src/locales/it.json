@@ -1841,7 +1841,7 @@
     "banda": "Limite di banda (KB/s, vuoto = nessun limite)",
     "segnOggetto": "Replica Comune → NAS",
     "usaRsync": "Verrà usato rsync diretto: i dati non passano dal server dapx.",
-    "usaRclone": "Verrà usato rclone SMB (ripiego):",
+    "usaRclone": "Verrà usato rclone SMB:",
     "cartelleNota": "Scegli le cartelle di origine. La loro struttura viene replicata sotto il percorso base di destinazione. {a}, {b}, {c} e le cartelle di sistema sono sempre escluse dalla copia (nessuno storico dall'origine).",
     "esclusioniNota": "Esclusioni automatiche (non si possono togliere): {elenco}, cestini e cartelle di sistema. Lo storico si configura solo con gli snapshot del NAS di destinazione.",
     "rcloneNota": "rclone usa {a} e {b} per fare meno chiamate SMB sulle cartelle con molti file.",
@@ -1852,6 +1852,8 @@
     "nessunBucket": "Nessun bucket fra gli endpoint: aggiungine uno di tipo «Bucket S3» dalla scheda Endpoint."
   },
   "nasEndpoint": {
+    "senzaSsh": "Utente senza SSH: legge solo dalla condivisa",
+    "senzaSshNota": "Per un utente dedicato con diritti minimi: non amministratore, sola lettura sulle condivise da copiare. Si usa solo SMB e i dati passano da questo server, quindi è più lento di rsync. Va spento in DSM «Nascondi sottocartelle e file agli utenti senza autorizzazione», altrimenti le cartelle vietate non si vedono.",
     "rDest": "Destinazione",
     "ssh": "Accesso SSH (replica diretta e catalogo du)",
     "portaSsh": "Porta SSH",
@@ -2772,6 +2774,8 @@
     "giaCompresa": "Già compresa in {percorso}."
   },
   "diritti": {
+    "nascoste": "Letto dalla condivisa: se il NAS nasconde le cartelle a chi non ha i diritti, quelle qui non compaiono. In DSM si spegne nelle proprietà della cartella condivisa.",
+    "confSceltaSmb": "OK salva lo stesso, senza queste cartelle. Annulla torna alle cartelle.",
     "titolo": "Diritti di lettura",
     "controlla": "Controlla i diritti",
     "inCorso": "Controllo in corso…",

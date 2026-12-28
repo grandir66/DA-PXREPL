@@ -5,13 +5,27 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunto
+
+- **Utente dedicato con diritti minimi** (Synology e QNAP): sull'endpoint la scelta «Utente senza SSH: legge
+  solo dalla condivisa». Basta un utente non amministratore in sola lettura. Prova di connessione, albero,
+  «Cosa c'è», controllo dei diritti e copia passano dalla condivisa (SMB); i dati attraversano questo server.
+
 ### Modificato
 
+- **Copie NAS→NAS via SMB, cartelle che l'origine non mostra più**: la copia non le cancella, nemmeno se
+  speculare, e le elenca nel resoconto. Il NAS può nasconderle a chi non le legge, e da qui una cartella
+  nascosta e una tolta sono uguali. Il confronto vale sui primi due livelli; se l'origine risulta vuota non
+  si cancella niente. Una cartella nascosta mai copiata prima non si può scoprire: va spento in DSM
+  «Nascondi sottocartelle e file agli utenti senza autorizzazione».
+- **Cartelle chiuse nelle copie via SMB**: sono un avviso col nome, come con rsync, e il resto si copia.
+  Prima fermavano la corsa. Gli altri errori restano un fallimento.
 - **Diritti mancanti, detti per nome**: salvando un job la domanda elenca le cartelle chiuse, l'utente, il
   NAS e il motivo (permessi propri della cartella, che non ereditano quelli della condivisa).
 
 ### Corretto
 
+- **Copia via SMB verso un QNAP**: con destinazione `/share/DATI` cercava una condivisa di nome `share`.
 - **Diritti nelle copie verso S3 e SMB**: queste copie leggono dalla share e «Leggi con sudo» non vale;
   il controllo dei diritti ne teneva conto e avrebbe detto «legge tutto».
 

@@ -34,6 +34,10 @@ def default_protocol(endpoint_type: FileEndpointType) -> str:
 def get_browser(endpoint: FileEndpoint):
     password = decrypt_password(endpoint.password_enc or "")
     et = endpoint.endpoint_type
+    from services.nas_sync.smb_origine import SfogliaSmb, senza_ssh
+
+    if senza_ssh(endpoint):
+        return SfogliaSmb(endpoint)
     if et == FileEndpointType.SYNOLOGY:
         verify_ssl = (endpoint.extra_config or {}).get("verify_ssl", False)
         return SynologyClient(

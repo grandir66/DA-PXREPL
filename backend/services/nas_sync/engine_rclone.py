@@ -16,12 +16,18 @@ from typing import Callable, Optional
 
 from database import FileEndpoint, FileEndpointType
 from services.file_replication.endpoint_crypto import decrypt_password
-from services.file_replication.path_utils import parse_synology_share_path
 from services.file_replication.s3_client import bucket_valido
 from services.nas_sync.engine_direct_rsync import (
     EngineCancelled,
     EngineError,
     StepResult,
+)
+from services.nas_sync.smb_origine import (
+    ErroreSmb,
+    cartelle_sparite,
+    glob_letterale,
+    remoto_destinazione,
+    remoto_origine,
 )
 from services.nas_sync.events import SyncEvent, human_bytes
 
@@ -40,9 +46,13 @@ def _obscure(password: str) -> str:
 
 
 def build_rclone_config(source: FileEndpoint, dest: FileEndpoint) -> tuple[str, str, str]:
-    spass = decrypt_password(source.password_enc or "")
-    dpass = decrypt_password(dest.password_enc or "")
-    if not spass or not dpass:
+    return scrivi_config({"nas2_source": source, "nas2_dest": dest}), "nas2_source", "nas2_dest"
+
+
+def scrivi_config(endpoint: dict[str, FileEndpoint]) -> str:
+    """File di configurazione di rclone, una sezione per endpoint. Lo cancella chi lo usa."""
+    password = {nome: decrypt_password(ep.password_enc or "") for nome, ep in endpoint.items()}
+    if not all(password.values()):
         raise EngineError("Password o chiave segreta mancante su endpoint sorgente o destinazione")
 
     fd, cfg_path = tempfile.mkstemp(prefix="dapx-nas2-rclone-", suffix=".conf")
@@ -79,10 +89,21 @@ def build_rclone_config(source: FileEndpoint, dest: FileEndpoint) -> tuple[str, 
             lines.append(f"domain = {ep.domain}")
         return "\n".join(lines) + "\n"
 
-    content = _section("nas2_source", source, spass) + "\n" + _section("nas2_dest", dest, dpass)
-    with open(cfg_path, "w", encoding="utf-8") as fh:
-        fh.write(content)
-    return cfg_path, "nas2_source", "nas2_dest"
+    try:
+        content = "\n".join(_section(nome, ep, password[nome]) for nome, ep in endpoint.items())
+        with open(cfg_path, "w", encoding="utf-8") as fh:
+            fh.write(content)
+    except Exception:
+        os.unlink(cfg_path)
+        raise
+    return cfg_path
+
+
+def righe_esclusione(filter_file: str | None) -> list[str]:
+    if not filter_file:
+        return []
+    with open(filter_file, encoding="utf-8") as fh:
+        return [r[2:].strip() for r in fh if r.startswith("- ")]
 
 
 def build_rclone_cmd(
@@ -175,6 +196,21 @@ def parse_rclone_json_line(line: str) -> SyncEvent | None:
     return None
 
 
+def solo_cartelle_chiuse(line: str) -> bool:
+    """Vero se la riga d'errore riguarda soltanto cartelle non leggibili (o il loro riepilogo)."""
+    try:
+        obj = json.loads(line)
+    except ValueError:
+        return True  # il riepilogo finale di rclone non è JSON
+    if not isinstance(obj, dict) or obj.get("level") not in ("error", "critical", "fatal"):
+        return True
+    msg = str(obj.get("msg") or "")
+    if "error reading source " in msg:
+        return "permission denied" in msg.lower() or "directory not found" in msg.lower()
+    # Con un oggetto è un file non copiato, non il riepilogo.
+    return not obj.get("object") and msg.startswith(("Attempt ", "not deleting ", "Failed to "))
+
+
 def cartella_non_letta(line: str) -> str | None:
     """«cartella — motivo» se rclone dice di non aver potuto leggere una cartella di origine."""
     try:
@@ -183,8 +219,12 @@ def cartella_non_letta(line: str) -> str | None:
         return None
     if not isinstance(obj, dict):
         return None
-    _, segno, motivo = str(obj.get("msg") or "").partition("error reading source directory:")
-    return f"{obj.get('object') or '/'} — {motivo.strip()}" if segno else None
+    msg = str(obj.get("msg") or "")
+    _, segno, motivo = msg.partition("error reading source directory:")
+    if segno:
+        return f"{obj.get('object') or '/'} — {motivo.strip()}"
+    _, segno, motivo = msg.partition("error reading source root directory:")
+    return f"/ — {motivo.strip()}" if segno else None
 
 
 async def esegui_rclone(
@@ -194,12 +234,17 @@ async def esegui_rclone(
     on_event: Optional[Callable[[SyncEvent], None]],
     cancel_check: Optional[Callable[[], bool]],
     process_registry: list,
+    radice: str | None = None,
 ) -> StepResult:
-    """Lancia rclone, legge l'avanzamento riga per riga e toglie il file di configurazione alla fine."""
+    """Lancia rclone, legge l'avanzamento riga per riga e toglie il file di configurazione alla fine.
+
+    Con `radice` (il percorso del job) le cartelle chiuse sono un avviso, col percorso intero, e non un fallimento.
+    """
     env = {**os.environ, "RCLONE_CONFIG": cfg_path}
 
     result = StepResult()
     non_lette: list[str] = []
+    altri_errori = False
     try:
         proc = await asyncio.create_subprocess_exec(
             *cmd,
@@ -233,11 +278,21 @@ async def esegui_rclone(
             chiusa = cartella_non_letta(line)
             if chiusa and chiusa not in non_lette and len(non_lette) < 100:
                 non_lette.append(chiusa)
+            altri_errori = altri_errori or not solo_cartelle_chiuse(line)
             event = parse_rclone_json_line(line)
             if event and on_event:
                 on_event(event)
         await proc.wait()
         result.exit_code = proc.returncode or 0
+        if result.exit_code != 0 and non_lette and not altri_errori and radice is not None:
+            # Il resto è copiato: una cartella chiusa è un avviso, come con rsync, e i passi dopo proseguono.
+            result.warnings.append(f"rclone non ha potuto leggere {len(non_lette)} cartelle dell'origine.")
+            for voce in non_lette:
+                cartella, _, motivo = voce.partition(" — ")
+                motivo = "No such file or directory" if "not found" in motivo else motivo
+                percorso = f"{radice.rstrip('/')}/{cartella.strip('/')}".rstrip("/")
+                result.problem_lines.append(f'rclone: opendir "{percorso}" failed: {motivo}')
+            return result
         if result.exit_code != 0:
             tail = "".join(result.output_lines)[-1500:]
             testa = "Cartelle non lette sull'origine, NON copiate: " + "; ".join(non_lette) + "\n" if non_lette else ""
@@ -265,10 +320,11 @@ async def run_rclone_step(
     process_registry: list,
     extra_excludes: list[str] | None = None,
 ) -> StepResult:
-    cfg_path, src_name, dest_name = build_rclone_config(source, dest)
-    share, subpath = parse_synology_share_path(src_path)
-    src_remote = f"{src_name}:{share}/{subpath}" if subpath else f"{src_name}:{share}"
+    src_name, dest_name = "nas2_source", "nas2_dest"
+    da = remoto_origine(src_path)
+    src_remote = f"{src_name}:{da}"
     rel = src_path.strip("/")
+    sparite: list[str] = []
     verso_s3 = dest.endpoint_type == FileEndpointType.S3
     if verso_s3:
         bucket = (dest.base_path or "").strip().strip("/")
@@ -287,9 +343,18 @@ async def run_rclone_step(
         dest_parts = [p for p in (dest_base_path.strip("/"), rel) if p]
         dest_remote = f"{dest_name}:{bucket}/" + "/".join(dest_parts)
     else:
-        dest_share, dest_sub = parse_synology_share_path("/" + dest_base_path.strip("/"))
-        dest_parts = [p for p in (dest_sub, rel) if p]
-        dest_remote = f"{dest_name}:{dest_share}/" + "/".join(dest_parts)
+        a = remoto_destinazione(dest, dest_base_path, rel)
+        dest_remote = f"{dest_name}:{a}"
+        if source.endpoint_type != FileEndpointType.WINDOWS:
+            # Prima di copiare: il NAS può nascondere le cartelle a chi non le legge.
+            escludi = [f"/{glob_letterale(n)}/**" for n in extra_excludes or []]
+            escludi += righe_esclusione(filter_file)
+            try:
+                sparite, vuota = await cartelle_sparite(source, dest, da, a, escludi)
+            except ErroreSmb as exc:
+                raise EngineError(f"Confronto fra origine e destinazione non riuscito, niente copiato: {exc}") from exc
+            if vuota:
+                delete_on_dest = False
     cmd = build_rclone_cmd(
         src_remote,
         dest_remote,
@@ -300,7 +365,20 @@ async def run_rclone_step(
         extra_excludes=extra_excludes,
         verso_s3=verso_s3,
     )
+    for cartella in sparite:
+        # Resta sulla copia anche con la copia speculare: potrebbe essere solo nascosta.
+        cmd.extend(["--exclude", f"/{glob_letterale(cartella)}/**"])
     logger.info("nas_sync rclone: %s %s -> %s", cmd[1], src_remote, dest_remote)
-    return await esegui_rclone(
-        cmd, cfg_path, on_event=on_event, cancel_check=cancel_check, process_registry=process_registry
+    cfg_path, _, _ = build_rclone_config(source, dest)
+    result = await esegui_rclone(
+        cmd, cfg_path, on_event=on_event, cancel_check=cancel_check, process_registry=process_registry,
+        radice=src_path,
     )
+    if sparite:
+        result.warnings.append(
+            f"{len(sparite)} cartelle sono nella copia ma l'origine non le mostra: tolte, o nascoste a «{source.username}». "
+            "Sulla copia restano.")
+        result.problem_lines.extend(
+            f'rclone: opendir "{src_path.rstrip("/")}/{c}" failed: non visibile sull\'origine (tolta, o nascosta a questo utente)'
+            for c in sparite)
+    return result
