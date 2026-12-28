@@ -2,6 +2,10 @@
 
 
 
+## 2026-12-28 — `update.sh` si legge mentre si riscrive
+
+- [ ] `update.sh` fa `git reset --hard` su se stesso mentre bash lo sta leggendo: dopo il blocco del reset bash riprende dal file nuovo allo stesso byte. Dalla 3.63.0 alla 3.67.0 riprende a metà di un commento («tati copiati da install.sh) → …») → errore di sintassi, uscita 2, la trap riavvia il servizio col codice nuovo (schema all'avvio, dist dal repo) ma salta dipendenze, «FIX UNIT + SCHEMA» e il riavvio ordinato, e scrive «Update fallito». Rimedio per chi aggiorna oggi: `git -C /opt/dapx-unified fetch origin && git -C /opt/dapx-unified show origin/main:update.sh > /tmp/update.sh && bash /tmp/update.sh -y` (lo script nuovo ha anche il controllo delle corse aperte). Rimedio nel prodotto: all'inizio lo script si copia in un file temporaneo e si rilancia da lì (`exec`). Probabilmente è successo anche a Domarc 3.62.0 → 3.65.0 (stesso punto): da guardare nel journal del 28/12 ~02:14.
+
 ## 2026-12-28 — Copie dei NAS: vedere cosa esiste, cosa si copia e quali diritti bloccano (Riccardo, 28/12)
 
 Riccardo: «io devo sapere come usare i job e vedere cosa esiste e poterlo copiare, vedere che diritti bloccano la copia file»; «ho creato utenti specifici per i backup che devono essere usati»; «non posso appoggiarmi su cosa fai tu»: tutto si deve fare e vedere dal programma, niente modifiche al database. Approvato il 28/12 («Sì, falle»). Fatto nel codice, non pubblicato e non installato a DTS.
