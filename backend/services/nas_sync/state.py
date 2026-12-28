@@ -16,6 +16,8 @@ import copy
 
 from sqlalchemy.orm.attributes import flag_modified
 
+from services.nas_sync.cartelle_sospette import descrivi
+
 
 def get_run_state(job) -> dict:
     return copy.deepcopy(job.run_state or {})
@@ -45,18 +47,9 @@ def set_du_catalog(
 
 
 def cartelle_da_controllare(state: dict) -> list[dict]:
-    """Cartelle del catalogo illeggibili o crollate rispetto al catalogo prima."""
-    out = []
-    for c in (state.get("catalog") or {}).values():
-        for f in c.get("folders") or []:
-            if f.get("illeggibile") or f.get("ridotta_da"):
-                out.append({
-                    "path": f.get("path"),
-                    "bytes": f.get("bytes"),
-                    "illeggibile": f.get("illeggibile"),
-                    "ridotta_da": f.get("ridotta_da"),
-                })
-    return out
+    """Cartelle del catalogo illeggibili o crollate, ognuna col suo caso (cartelle_sospette.py)."""
+    voci = (descrivi(f) for c in (state.get("catalog") or {}).values() for f in c.get("folders") or [])
+    return [v for v in voci if v]
 
 
 def catalog_summary(state: dict) -> dict:

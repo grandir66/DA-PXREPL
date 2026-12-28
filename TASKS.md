@@ -1,6 +1,18 @@
 # TASKS — DA-PXREPL
 
+## 2026-12-28 — Diritti di accesso fra NAS nelle repliche di file: analisi (Riccardo, 28/12)
 
+Riccardo: «gestire tra i nas i diritti di accesso idonei, effettuando eventualmente una procedura di sudo dell'utente o una proposta per i diritti da applicare alle cartelle». Letto il codice della 3.69.0; niente modificato, niente provato su un NAS.
+- [ ] Riccardo: scegliere la strada per leggere le cartelle chiuse (utente dedicato in sola lettura con proposta dei diritti, consigliata; oppure sudo dell'utente)
+- [ ] Riccardo: chi applica i diritti proposti (lui, coi comandi pronti; oppure il programma, con conferma cartella per cartella)
+- [ ] Riccardo: diritti sulla copia (quelli della condivisa di destinazione, consigliato; oppure quelli dell'origine, come oggi)
+- [ ] Proposta dei diritti: per ogni cartella chiusa la voce da aggiungere, letta una volta con un amministratore la cui password non si salva; prima di applicare si salvano le regole di prima, con «Annulla»; mai riscrivere le regole esistenti
+- [ ] Destinazione: provare la scrittura prima della corsa, e provare su un NAS vero come arrivano proprietario e permessi con `rsync -a`
+- [ ] Stesso controllo dei diritti anche per i job «QNAP WORM» (`services/file_replication`)
+- [ ] Salvare accanto alla copia l'elenco di chi può entrare nelle cartelle: nessun motore oggi lo porta dall'altra parte
+- [x] Riga del job «oscura» (Riccardo, 28/12: «continua ad essere oscuro cosa capita», «stabile non estemporanea»): un caso per cartella, effetto sulla copia e cosa fare (`cartelle_sospette.py`, `CartelleDaControllare.vue`). Prove in `test_cartelle_sospette_2026_12_28.py`, tabella vista a 1920 con dati inventati. Non rilasciato, non provato su un NAS vero
+- [ ] L'avviso sulle cartelle resta fino al catalogo dopo («Ricontrolla»), anche se una corsa le ha poi lette
+- [ ] Se è chiusa la cartella scelta nel job, il catalogo risulta vuoto e non lo dice: lo dicono il controllo dei diritti e la corsa
 
 ## 2026-12-28 — Rilascio 3.70.0
 

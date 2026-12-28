@@ -5,6 +5,23 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Modificato
+
+- **Copie dei NAS, cartelle segnalate nella riga del job**: una frase sola («illeggibili o molto più piccole»)
+  copriva casi diversi e non diceva l'effetto. Ora sotto la riga ogni cartella ha il suo caso (chiusa, copiata
+  in parte con le sottocartelle chiuse, errore di lettura, molto più piccola di prima), che cosa succede alla
+  copia e cosa fare, con «Ricontrolla». Registro e avvisi usano le stesse distinzioni.
+- **Copie dei NAS, stato «in attesa»**: sembrava un blocco; ora «in attesa dell'orario», o «fermo» se il job
+  non ha un orario o è spento.
+
+### Corretto
+
+- **Catalogo delle copie dei NAS**: non segnala più le cartelle chiuse che la copia esclude comunque (cestino,
+  snapshot) né i file spariti durante il conto.
+- **Copie verso S3 e via SMB, cartelle chiuse**: il controllo dei diritti e il catalogo provavano da SSH, ma
+  queste copie leggono dalla condivisa, dove i diritti possono essere altri: segnalavano come chiuse cartelle
+  che la copia leggeva. Ora si prova dalla condivisa. Un avviso già a schermo sparisce con «Ricontrolla».
+
 ## [3.70.0] - 2026-12-28
 
 Backup PBS: ripristino dal datastore scelto, letture incomplete dette per quello che sono, controlli di

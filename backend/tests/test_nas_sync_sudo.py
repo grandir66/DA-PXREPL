@@ -89,8 +89,11 @@ def test_diritti_e_fermata_passano_da_sudo(tmp_path, monkeypatch):
     e = asyncio.run(diritti.controlla_diritti(_origine(), ["/NonCe"], ssh_runner=runner))
     assert e["con_sudo"] and e["completo"] and visti[0].startswith("sudo ")
     # Verso S3 si legge dalla share: sudo non vale e il controllo non deve contarlo.
+    async def dalla_share(_s, percorsi, **_k):
+        return [{"percorso": p, "esiste": True, "chiuse": [], "totale_chiuse": 0} for p, _ in percorsi], None
+    monkeypatch.setattr(diritti, "diritti_smb", dalla_share)
     e = asyncio.run(diritti.controlla_diritti(_origine(), ["/NonCe"], via_smb=True, ssh_runner=runner))
-    assert not e["con_sudo"] and not visti[1].startswith("sudo ")
+    assert not e["con_sudo"] and e["dalla_share"] and len(visti) == 1  # niente SSH
     monkeypatch.setattr("services.nas_sync.engine_direct_rsync.build_ssh_argv", lambda _s: (nas, {}))
     p = subprocess.Popen(["sleep", "30"], start_new_session=True)
     try:
