@@ -1,4 +1,4 @@
-"""La replica si accende? (3.61.0). Caso vero: DTS, 21/12/2026, repliche UEFI senza disco EFI."""
+"""La replica si accende? (3.61.0). Caso vero: 21/12/2026, repliche UEFI senza disco EFI."""
 
 from types import SimpleNamespace as R
 from unittest.mock import AsyncMock, patch
@@ -8,7 +8,7 @@ import pytest
 from database import Node, SyncJob
 from services import avvio_repliche as ar
 
-# Le righe che escono dai nodi di DTS: una VM UEFI e la sua replica.
+# Le righe che escono dai nodi: una VM UEFI e la sua replica.
 ORIGINALE = """=== 101
 bios: ovmf
 boot: order=scsi0;net0
@@ -41,7 +41,7 @@ def test_leggi_avvio_distingue_i_casi_e_non_so_non_e_si():
     assert 9999 not in r
 
 
-def test_dischi_scoperti_ed_scostamenti_sul_caso_di_dts():
+def test_dischi_scoperti_ed_scostamenti_sul_caso_di():
     o, d = ar.leggi_config(ORIGINALE)[101], ar.leggi_config(REPLICA)[9101]
     assert ar.dischi_scoperti(o, ["ZFS/vm-101-disk-1"]) == ["efidisk0"]
     assert ar.dischi_scoperti(o, ["altro-pool/vm-101-disk-1", "ZFS/vm-101-disk-0"]) == []

@@ -1,6 +1,6 @@
 """Identità della VM replicata: UUID, vmgenid, onboot, snapshot, description.
 
-Incidente DTS 2026-09-21: `register_vm` copiava la config sorgente cambiando
+incidente 2026-09-21: `register_vm` copiava la config sorgente cambiando
 solo nome/storage/cpu/rete, quindi la replica portava lo STESSO `smbios1 uuid`
 della produzione. Veeam Backup for Proxmox identifica le VM col BIOS UUID e,
 trovandone due uguali, escludeva la SORGENTE dal backup («Another VM in the
@@ -9,7 +9,7 @@ per replica registrata. In più `onboot: 1` ereditato — tre repliche sarebbero
 partite da sole al riavvio del nodo DR con lo stesso MAC e IP della
 produzione — e le sezioni `[snapshot]` copiate, con dentro l'UUID sorgente.
 
-Specifica: docs/2026-09-21-replica-identita-vm-spec.md. Ogni prova qui è
+Specifica: 2026-09-21-replica-identita-vm-spec.md (DA-PXREPL-note). Ogni prova qui è
 stata vista FALLIRE sul codice precedente prima di essere tenuta buona.
 """
 
@@ -38,7 +38,7 @@ boot: order=scsi0
 cores: 4
 cpu: x86-64-v2-AES
 memory: 8192
-name: 3CX-V20
+name: centralino
 net0: virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,tag=17
 onboot: 1
 ostype: l26
@@ -52,7 +52,7 @@ vmgenid: {VMGENID_SORGENTE}
 [pre-upgrade]
 cores: 4
 memory: 8192
-name: 3CX-V20
+name: centralino
 net0: virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,tag=17
 onboot: 1
 scsi0: local-zfs:vm-101-disk-0,size=64G
@@ -202,7 +202,7 @@ def test_description_esistente_viene_conservata_in_coda():
 
 
 def test_estrai_identita_legge_la_forma_scritta_a_mano_su_px04():
-    """Le 12 repliche corrette a mano su DTS il 21/09 portano questa forma:
+    """Le 12 repliche corrette a mano in un'installazione il 21/09 portano questa forma:
     `activate-dr` deve saperla leggere, nel DB non hanno niente."""
     a_mano = (
         f"dapx-replica di VM 101 | smbios1 originale: uuid={UUID_SORGENTE} | "

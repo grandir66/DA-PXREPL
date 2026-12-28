@@ -45,7 +45,7 @@ def test_validatori_rifiutano(valore):
 def test_validatori_accettano_i_nomi_veri():
     for n in (
         "manual_2026-11-25_10:00:00",
-        "syncoid_DA-PX-04_2026-11-25:05:00:12-GMT01:00",
+        "syncoid_pve-4_2026-11-25:05:00:12-GMT01:00",
         "autosnap_2026-11-25_05:00:01_hourly",
         "__replicate_103-0_1764000000__",
     ):
@@ -55,7 +55,7 @@ def test_validatori_accettano_i_nomi_veri():
     assert argomenti_sicuri.id_storage("pbs-domarc")
     assert argomenti_sicuri.volume_backup("backup/vm/103/2026-11-24T18:30:00Z")
     assert argomenti_sicuri.id_job_pvesr("103-0")
-    assert argomenti_sicuri.nome_nodo("DTS-PX-04")
+    assert argomenti_sicuri.nome_nodo("pve-c")
     for brutto in ("pool/ds@a@b", "pool/../x@s", "@s", "pool@"):
         with pytest.raises(HTTPException):
             argomenti_sicuri.snapshot_completo(brutto)

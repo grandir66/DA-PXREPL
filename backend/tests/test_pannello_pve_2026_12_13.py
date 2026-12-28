@@ -9,14 +9,14 @@ import pytest
 from database import Node, SyncJob
 from services import pannello_pve as pp
 
-MEMBRI = "membri=DA-PX-01&membri=192.168.40.1&membri=DA-PX-02&membri=192.168.40.2"
+MEMBRI = "membri=pve-1&membri=192.168.60.1&membri=pve-2&membri=192.168.60.2"
 
 
 @pytest.fixture
 def nodi(db):
-    a = Node(name="DA-PX-01", hostname="192.168.40.1")
-    b = Node(name="DA-PX-02", hostname="192.168.40.2")
-    fuori = Node(name="DTS-PX-04", hostname="10.0.0.4")  # altro cluster, stesso vmid
+    a = Node(name="pve-1", hostname="192.168.60.1")
+    b = Node(name="pve-2", hostname="192.168.60.2")
+    fuori = Node(name="pve-c", hostname="10.0.0.4")  # altro cluster, stesso vmid
     db.add_all([a, b, fuori])
     db.commit()
     db.add_all([
@@ -24,7 +24,7 @@ def nodi(db):
                 source_dataset="rpool/data/vm-100-disk-0", dest_dataset="rpool/replica", schedule="0 2 * * *"),
         SyncJob(name="altra-vm", source_node_id=a.id, dest_node_id=b.id, vm_id=101,
                 source_dataset="rpool/data/vm-101-disk-0", dest_dataset="rpool/replica"),
-        SyncJob(name="dts-100", source_node_id=fuori.id, dest_node_id=fuori.id, vm_id=100,
+        SyncJob(name="job-100", source_node_id=fuori.id, dest_node_id=fuori.id, vm_id=100,
                 source_dataset="rpool/data/vm-100-disk-0", dest_dataset="rpool/replica"),
     ])
     db.commit()

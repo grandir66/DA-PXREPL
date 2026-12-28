@@ -32,7 +32,7 @@ class LinuxSshBrowser:
         self.host = host
         # Come il motore (build_source_fs_path): i percorsi dei job sono relativi a base_path.
         # Senza, l'albero partiva dalla radice del NAS e le cartelle scelte non comparivano
-        # (DTS, 28/12/2026: base_path /volume2, cartella /FQ).
+        # (28/12/2026: base_path /volume2, cartella /Archivio).
         self.base_path = (base_path or "").strip().rstrip("/")
         self.port = port or 22
         self.username = username

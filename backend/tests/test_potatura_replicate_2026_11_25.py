@@ -1,6 +1,6 @@
-"""Snapshot `__replicate_*` mai potati sulla destinazione (DTS, 25/11/2026).
+"""Snapshot `__replicate_*` mai potati sulla destinazione (25/11/2026).
 
-Su DTS-PX-04 la replica della VM 115 tratteneva 4,4 T: un `__replicate_115-0_*`
+sul nodo di destinazione la replica della VM 115 tratteneva 4,4 T: un `__replicate_115-0_*`
 per corsa dal 30/07, perché alla sorgente pvesr ne tiene uno solo e sulla
 destinazione nessuno li toglieva. I nomi qui sotto hanno la forma vera.
 """
@@ -13,7 +13,7 @@ import pytest
 
 from services.potatura_destinazione import pota_replicate_orfani, scegli_orfani
 
-SORGENTE = ["prelic", "__replicate_115-0_1795539622__", "syncoid_DTS-PX-DOWN_2026-11-24:18:00:41-GMT01:00"]
+SORGENTE = ["prelic", "__replicate_115-0_1795539622__", "syncoid_pve-b_2026-11-24:18:00:41-GMT01:00"]
 DESTINAZIONE = [
     "autogold_20260729_100454",
     "__replicate_115-0_1785427215__",
@@ -21,7 +21,7 @@ DESTINAZIONE = [
     "__replicate_115-0_1795539622__",
     "backup_2026-11-24_17:05:00",
     "pre-gc-20261101",
-    "syncoid_DTS-PX-DOWN_2026-11-24:18:00:41-GMT01:00",
+    "syncoid_pve-b_2026-11-24:18:00:41-GMT01:00",
 ]
 
 

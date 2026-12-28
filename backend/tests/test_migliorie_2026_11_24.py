@@ -1,6 +1,6 @@
 """3.26.0 — migliorie dopo la verifica del 24/11/2026.
 
-- DTS, 12-24/11: container spento 12 giorni; alla ripartenza le corse saltate
+- 12-24/11: container spento 12 giorni; alla ripartenza le corse saltate
   aspettavano il prossimo orario. Recupero all'avvio, spento di default.
 - Un nodo che non risponde dava «elenco vuoto» e la cache cancellava le sue VM.
 """

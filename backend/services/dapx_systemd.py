@@ -123,7 +123,7 @@ def sync_systemd_unit(config: dict[str, Any] | None = None) -> bool:
 
     Le righe `Environment="DAPX_*"` stanno in [Service]: accodate in fondo al
     file finivano sotto [Install], dove systemd le ignora con un warning a ogni
-    avvio (dts-repl, 2026-09-13). Stdout e stderr vanno al journal, che ruota
+    avvio (appliance, 2026-09-13). Stdout e stderr vanno al journal, che ruota
     da solo: `StandardOutput=append:<file>` aveva prodotto un file da 934 MB.
     """
     if not SYSTEMD_UNIT.exists():

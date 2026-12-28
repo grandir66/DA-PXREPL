@@ -1,6 +1,6 @@
-"""Esito di una copia con il database occupato (DTS, 26/12/2026).
+"""Esito di una copia con il database occupato (26/12/2026).
 
-Il NasSyncJob «Funzione» è fallito per «database is locked», l'esito non è stato
+Il NasSyncJob «Reparto» è fallito per «database is locked», l'esito non è stato
 scritto, il job è rimasto «running» e l'avviso non è partito. Qui SQLite è un file
 vero, con un secondo collegamento che tiene la scrittura.
 """

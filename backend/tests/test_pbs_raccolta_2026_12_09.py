@@ -1,6 +1,6 @@
 """3.30.0 — Riccardo, 09/12/2026: job, esiti e spazi letti dal PBS e tenuti in cache.
 
-Dati con la forma vera, presi da PBS-DA (PBS 4.2.15) il 09/12. Si guarda quello che si sbaglia
+Dati con la forma vera, presi da pbs-1 (PBS 4.2.15) il 09/12. Si guarda quello che si sbaglia
 in silenzio: il comando di shell che deve dare JSON valido anche se un pezzo non risponde, il
 primo giro che non deve rovesciare l'archivio sul collettore, un task in corso che poi finisce,
 una lista di job non letta che non deve cancellare quella che c'era.
@@ -252,7 +252,7 @@ def test_il_nome_della_vm_accompagna_sempre_l_id(client, db, admin_user, monkeyp
     fine = calendar.timegm(adesso.timetuple()) - 60
     monkeypatch.setitem(GC_LISTA[0], "last-run-endtime", fine - 9000)   # se no parte anche l'avviso «gc ferma»
     nodo = _nodo(db)
-    db.add(VirtualMachine(node_id=nodo.id, vmid=666, name="DA-GRAYLOG"))
+    db.add(VirtualMachine(node_id=nodo.id, vmid=666, name="registro"))
     db.commit()
     assert pbs_raccolta.vm_del_task("Synology:vm/666/6B1934B5") == 666
     assert pbs_raccolta.vm_del_task("Synology::ct/124") == 124 and pbs_raccolta.vm_del_task("Synology") is None
@@ -263,30 +263,30 @@ def test_il_nome_della_vm_accompagna_sempre_l_id(client, db, admin_user, monkeyp
     asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, adesso - timedelta(minutes=15)))
     _finto(monkeypatch, [_task(1, "backup", "Synology:vm/666", fine - 80, fine, "backup failed")])
     asyncio.run(pbs_raccolta.raccogli_nodo(db, nodo, adesso))
-    assert mandati[0]["vm_name"] == "DA-GRAYLOG" and mandati[0]["vm_id"] == 666 and "(DA-GRAYLOG)" in mandati[0]["job_name"]
-    assert "vm/666 (DA-GRAYLOG)" in viste[0]["job_name"]
+    assert mandati[0]["vm_name"] == "registro" and mandati[0]["vm_id"] == 666 and "(registro)" in mandati[0]["job_name"]
+    assert "vm/666 (registro)" in viste[0]["job_name"]
     r = client.post("/api/auth/login", json={"username": "admin", "password": "Admin123!"})
     righe = client.get("/api/pbs/tasks?esito=failed", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
-    assert righe["items"][0]["vm_name"] == "DA-GRAYLOG" and righe["items"][0]["vm_id"] == 666
+    assert righe["items"][0]["vm_name"] == "registro" and righe["items"][0]["vm_id"] == 666
 
 
 def test_job_degli_host_con_i_nomi_e_senza_doppioni(client, db, admin_user, monkeypatch):
     """Riccardo, 09/12: «la pagina job di backup dovrebbe avere i job configurati sugli host».
-    Forma vera di `pvesh get /cluster/backup` e `/cluster/tasks` (DA-PX-04, 09/12)."""
+    Forma vera di `pvesh get /cluster/backup` e `/cluster/tasks` (pve-4, 09/12)."""
     from database import VirtualMachine
     from services import pve_job_backup
-    for nome in ("DA-PX-03", "DA-PX-04"):
+    for nome in ("pve-3", "pve-4"):
         db.add(Node(name=nome, hostname=f"{nome}.test", node_type="pve", is_active=True, is_online=True))
     db.commit()
-    db.add(VirtualMachine(node_id=1, vmid=422, name="DA-AUTH"))
+    db.add(VirtualMachine(node_id=1, vmid=422, name="accessi"))
     db.commit()
     job = [{"all": 1, "enabled": 1, "exclude": "341,422", "id": "backup-430bc919-eb24", "mode": "snapshot",
-            "next-run": 1796839200, "prune-backups": {"keep-all": 1}, "schedule": "19:00", "storage": "PBS-BACK", "type": "vzdump"},
-           {"enabled": 0, "id": "backup-499b6244-a024", "schedule": "*/4:00", "storage": "PBS-BACK", "vmid": "422,423",
+            "next-run": 1796839200, "prune-backups": {"keep-all": 1}, "schedule": "19:00", "storage": "pbs-1", "type": "vzdump"},
+           {"enabled": 0, "id": "backup-499b6244-a024", "schedule": "*/4:00", "storage": "pbs-1", "vmid": "422,423",
             "prune-backups": {"keep-daily": "12", "keep-last": "48"}}]
-    task = [{"upid": "UPID:DA-PX-04:1:2:3:vzdump:422:root@pam:", "type": "vzdump", "id": "422", "node": "DA-PX-04",
+    task = [{"upid": "UPID:pve-4:1:2:3:vzdump:422:root@pam:", "type": "vzdump", "id": "422", "node": "pve-4",
              "user": "root@pam", "starttime": 1796814000, "endtime": 1796814090, "status": "OK"},
-            {"upid": "UPID:DA-PX-04:1:2:4:qmstart:422:root@pam:", "type": "qmstart", "id": "422", "starttime": 1796814100}]
+            {"upid": "UPID:pve-4:1:2:4:qmstart:422:root@pam:", "type": "qmstart", "id": "422", "starttime": 1796814100}]
 
     class R:
         success = True
@@ -301,9 +301,9 @@ def test_job_degli_host_con_i_nomi_e_senza_doppioni(client, db, admin_user, monk
     r = client.post("/api/auth/login", json={"username": "admin", "password": "Admin123!"})
     d = client.get("/api/pbs/job-host", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()
     assert [j["id"] for j in d["jobs"]] == ["backup-430bc919-eb24", "backup-499b6244-a024"]   # due nodi, un job solo ciascuno
-    assert d["jobs"][0]["all"] and {"id": 422, "name": "DA-AUTH"} in d["jobs"][0]["exclude"]
-    assert d["jobs"][1]["enabled"] is False and d["jobs"][1]["vms"] == [{"id": 422, "name": "DA-AUTH"}, {"id": 423, "name": None}]
-    assert len(d["runs"]) == 1 and d["runs"][0]["vm_name"] == "DA-AUTH" and d["runs"][0]["esito"] == "success"
+    assert d["jobs"][0]["all"] and {"id": 422, "name": "accessi"} in d["jobs"][0]["exclude"]
+    assert d["jobs"][1]["enabled"] is False and d["jobs"][1]["vms"] == [{"id": 422, "name": "accessi"}, {"id": 423, "name": None}]
+    assert len(d["runs"]) == 1 and d["runs"][0]["vm_name"] == "accessi" and d["runs"][0]["esito"] == "success"
     assert pve_job_backup.leggi_risposta("non json @@@ null") == (None, None)
 
 

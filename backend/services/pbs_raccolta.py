@@ -39,7 +39,7 @@ INTERVALLO_S = 900           # un giro ogni quarto d'ora
 # singoli gruppi sono centinaia al giorno e stanno già dentro il job che li lancia).
 TIPI_RIUSCITI_AL_COLLETTORE = {"backup", "verificationjob", "prunejob", "garbage_collection", "syncjob"}
 
-# «reader» è una sessione di lettura (ripristino, sfoglia): su PBS-DA il 09/12 ne finivano in
+# «reader» è una sessione di lettura (ripristino, sfoglia): su pbs-1 il 09/12 ne finivano in
 # «connection error» una cinquantina al giorno, perché il client chiude. In cache restano,
 # al collettore non vanno e il loro log non si legge.
 TIPI_MAI_AL_COLLETTORE = {"reader"}
@@ -112,7 +112,7 @@ def nomi_vm(db) -> Dict[int, str]:
 
 
 def oggetto_con_nome(worker_id: Optional[str], nomi: Optional[Dict[int, str]]) -> str:
-    """«vm/422 (DA-SNS)»: l'oggetto del task col nome della VM accanto, se lo si conosce."""
+    """«vm/422 (app-1)»: l'oggetto del task col nome della VM accanto, se lo si conosce."""
     testo = worker_id or ""
     vmid = vm_del_task(testo)
     nome = (nomi or {}).get(vmid) if vmid is not None else None
@@ -478,7 +478,7 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
 
     # Prima si legge tutto dal PBS, poi si scrive: `salva_stato` apre la scrittura su SQLite
     # (le DELETE partono subito) e un `await` prima del commit teneva fermo il database per
-    # tutti. A DTS il 26/12/2026 una copia di file è fallita così («database is locked»).
+    # tutti. In un'installazione il 26/12/2026 una copia di file è fallita così («database is locked»).
     # `salva_task` mette solo oggetti in sessione (autoflush spento): non apre scritture.
     # `null` = il PBS non ha risposto per i task: non è una lista vuota.
     task_letti = isinstance(dati.get("tasks"), list)

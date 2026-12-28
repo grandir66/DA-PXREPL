@@ -58,7 +58,7 @@ class FintoSSH:
         return SimpleNamespace(success=True, stdout="", stderr="", exit_code=0)
 
 
-NODO = SimpleNamespace(hostname="h", name="PX-NAS", ssh_port=22, ssh_user="root", ssh_key_path="/k")
+NODO = SimpleNamespace(hostname="h", name="pve-dr", ssh_port=22, ssh_user="root", ssh_key_path="/k")
 
 
 def test_mette_da_parte_la_vecchia_se_c_e_spazio():
@@ -274,4 +274,4 @@ def test_posizione_i_cinque_esiti():
 
 
 def test_la_frase_porta_nome_e_id():
-    assert "VM 103 3CX-V20" in frase(103, "3CX-V20", "non_censito", "px-05", "px-01")
+    assert "VM 103 centralino" in frase(103, "centralino", "non_censito", "px-05", "px-01")

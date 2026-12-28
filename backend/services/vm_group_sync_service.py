@@ -168,7 +168,7 @@ async def run_vm_group_background(
             replica_completa=replica_completa,
         )
     except Exception:
-        # Prima moriva in silenzio: a DTS l'8/11/2026 cinque gruppi «avviati»
+        # Prima moriva in silenzio: in un'installazione l'8/11/2026 cinque gruppi «avviati»
         # non hanno lasciato né una riga nel registro né un errore nel journal.
         logger.error(f"Replica del gruppo VM {vm_group_id} interrotta", exc_info=True)
     finally:

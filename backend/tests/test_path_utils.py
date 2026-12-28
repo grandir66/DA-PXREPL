@@ -23,9 +23,9 @@ def test_synology_to_qnap_dest_path():
     assert synology_to_qnap_dest_path("/Comune/AArchivio", "/share/DATI/Comune") == (
         "/share/DATI/Comune/AArchivio/"
     )
-    assert synology_to_qnap_dest_path("/Duerre", "/share/DATI/Comune") == "/share/DATI/Duerre/"
-    assert synology_to_qnap_dest_path("/Duerre/progetti", "/share/DATI") == (
-        "/share/DATI/Duerre/progetti/"
+    assert synology_to_qnap_dest_path("/Disegni", "/share/DATI/Comune") == "/share/DATI/Disegni/"
+    assert synology_to_qnap_dest_path("/Disegni/progetti", "/share/DATI") == (
+        "/share/DATI/Disegni/progetti/"
     )
 
 
@@ -40,7 +40,7 @@ def test_compact_source_paths():
     from services.file_replication.path_utils import compact_source_paths, is_path_ancestor
 
     assert compact_source_paths(["/Comune/AArchivio", "/Comune"]) == ["/Comune"]
-    assert compact_source_paths(["/Comune", "/Duerre"]) == ["/Comune", "/Duerre"]
+    assert compact_source_paths(["/Comune", "/Disegni"]) == ["/Comune", "/Disegni"]
     assert is_path_ancestor("/Comune", "/Comune/AArchivio") is True
 
 

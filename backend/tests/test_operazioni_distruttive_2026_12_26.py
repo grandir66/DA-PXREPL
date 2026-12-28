@@ -233,20 +233,20 @@ def _ripristina(**kw):
                 backup_id="vm/100/2026-12-26T01:12:56Z", pbs_user="backup@pbs", pbs_password="x",
                 dest_vm_id=100, vm_type="qemu", overwrite=True, unique=False)
     dati.update(kw)
-    with patch.object(pbs_service, "_ensure_pbs_storage", AsyncMock(return_value=(True, "PBS-BACK"))):
+    with patch.object(pbs_service, "_ensure_pbs_storage", AsyncMock(return_value=(True, "pbs-1"))):
         return asyncio.run(pbs_service.run_restore(**dati))
 
 
-BACKUP_C_E = (r"pvesm extractconfig PBS-BACK:backup/(vm|ct)/100/2026-12-26T01:12:56Z", ok("cores: 2\nmemory: 2048\n"))
+BACKUP_C_E = (r"pvesm extractconfig pbs-1:backup/(vm|ct)/100/2026-12-26T01:12:56Z", ok("cores: 2\nmemory: 2048\n"))
 ASSENTE = ko(codice=2, stdout="Configuration file 'nodes/px/qemu-server/100.conf' does not exist")
 
 
 def test_ripristino_sopra_una_vm_spenta_non_la_distrugge_prima(nodo_finto):
-    n = nodo_finto((r"qm status", ok("status: stopped\n")), BACKUP_C_E, (r"^qmrestore PBS", ko("storage pieno")))
+    n = nodo_finto((r"qm status", ok("status: stopped\n")), BACKUP_C_E, (r"^qmrestore pbs-1", ko("storage pieno")))
     esito = _ripristina()
     assert not esito["success"]
     assert n.con("destroy") == [] and n.con("qm stop") == []
-    assert " --force 1" in n.con("qmrestore PBS-BACK")[0]
+    assert " --force 1" in n.con("qmrestore pbs-1")[0]
 
 
 @pytest.mark.parametrize("stato", [ok("status: running\n"), ko("persa", 255), ok("")])
@@ -300,7 +300,7 @@ def test_id_libero_si_ripristina_senza_force(nodo_finto):
 def test_container_si_ripristina_con_pct(nodo_finto):
     n = nodo_finto((r"pct status", ok("status: stopped\n")), (r"qm status", ASSENTE), BACKUP_C_E)
     assert _ripristina(vm_type="lxc", backup_id="ct/100/2026-12-26T01:12:56Z")["success"]
-    assert n.con("pct restore 100 PBS-BACK:backup/ct/100/2026-12-26T01:12:56Z")[0].count("--force 1") == 1
+    assert n.con("pct restore 100 pbs-1:backup/ct/100/2026-12-26T01:12:56Z")[0].count("--force 1") == 1
 
 
 @pytest.fixture
@@ -355,7 +355,7 @@ def test_il_job_di_recovery_arriva_in_fondo(db, due_nodi, monkeypatch):
     jid = job.id
     monkeypatch.setattr(database, "SessionLocal", lambda: db)
     monkeypatch.setattr(db, "close", lambda: None)
-    monkeypatch.setattr(modulo, "ensure_pbs_storage_registered", AsyncMock(return_value="PBS-BACK"))
+    monkeypatch.setattr(modulo, "ensure_pbs_storage_registered", AsyncMock(return_value="pbs-1"))
     with patch.object(pbs_service, "run_backup", AsyncMock(return_value={"success": True, "backup_id": "vm/100/x"})), \
          patch.object(pbs_service, "run_restore", AsyncMock(return_value={"success": True, "vm_id": 900})):
         asyncio.run(modulo.execute_recovery_job_task(jid))

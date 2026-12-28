@@ -106,7 +106,7 @@ def test_diritti_e_fermata_passano_da_sudo(tmp_path, monkeypatch):
 def test_si_accende_dalla_configurazione_dell_endpoint(client):  # noqa: F811
     c, src_id, dst_id = client
     j = c.post("/api/nas-sync", json={
-        "name": "s", "source_endpoint_id": src_id, "dest_endpoint_id": dst_id, "source_paths": ["/FQ"],
+        "name": "s", "source_endpoint_id": src_id, "dest_endpoint_id": dst_id, "source_paths": ["/Archivio"],
         "dest_base_path": "/share/DATI", "sync_method": "direct_rsync"}).json()
     assert j["source_con_sudo"] is False
     from routers import nas_sync_jobs

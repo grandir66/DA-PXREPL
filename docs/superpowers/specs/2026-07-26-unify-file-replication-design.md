@@ -40,7 +40,7 @@ Fatti chiave: (1) l'anagrafica endpoint è **già condivisa** (stessa tabella `f
 - Backend, tabelle, API e job esistenti **invariati**; zero migrazione dati.
 - Viste vecchie `NasSync.vue`/`FileReplication.vue` restano nel repo (fuori menu) come fallback/rollback.
 - Se un backend fallisce il list, la vista mostra l'altro + nota d'errore.
-- `vue-tsc` a 0 + build verde prima del rilascio; deploy solo su .199 (mai .145); backup DB prima del deploy.
+- `vue-tsc` a 0 + build verde prima del rilascio; deploy solo in sviluppo (mai in produzione); backup DB prima del deploy.
 
 ## Rischi
 

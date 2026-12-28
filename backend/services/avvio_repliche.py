@@ -1,6 +1,6 @@
 """La replica, in emergenza, si accende? (3.61.0)
 
-DTS, 21 dicembre 2026: tre repliche di VM UEFI
+21 dicembre 2026: tre repliche di VM UEFI
 risultavano riuscite da mesi e non potevano partire. Il `.conf` della replica
 citava il disco EFI, nessun job lo copiava, e su una c'era `hotplug memory` con
 `numa: 0`. Nessuno lo sapeva perché nessuno lo chiedeva a Proxmox.

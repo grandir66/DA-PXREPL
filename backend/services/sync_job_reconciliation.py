@@ -276,7 +276,7 @@ async def reconcile_pending_vm_registrations() -> None:
                 # TRASPORTO che ha fallito (-1: SSH scartato, timeout): lo
                 # stdout vuoto non dice niente sul conf, e leggerlo come
                 # «manca» faceva partire una registrazione — decine di
-                # comandi SSH — ogni due minuti (DTS, 2026-09-13).
+                # comandi SSH — ogni due minuti (2026-09-13).
                 logger.debug(
                     "Registrazione VM %s rimandata: %s non risponde (%s)",
                     target_vmid, dest.hostname, (exists.stderr or "").strip()[:120],

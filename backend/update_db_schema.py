@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 # Parole «umane» che le prime versioni della UI salvavano al posto di un cron.
 # Lo scheduler le scarta a ogni avvio («Cron non valido 'daily'») e il job non
-# parte MAI — senza fallire, quindi senza che nessuno se ne accorga (DTS,
+# parte MAI — senza fallire, quindi senza che nessuno se ne accorga (
 # 2026-09-13: tre backup config fermi da luglio). L'indice scagliona i
 # giornalieri di dieci minuti, come i job creati a mano l'8 settembre.
 _PAROLE_LEGACY = {

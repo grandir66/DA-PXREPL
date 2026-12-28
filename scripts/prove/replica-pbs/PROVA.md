@@ -20,9 +20,9 @@ Disegno e motivi: [`docs/replica-senza-zfs.md`](../../../docs/replica-senza-zfs.
 - Un PBS raggiungibile da tutti e due, con un datastore di prova e un token che abbia solo
   `DatastoreBackup` sul datastore. Per la prova non serve il secondo PBS né il sync job.
 - Accesso root al PBS (per copiare i `.fidx` dal datastore) e al nodo DR.
-- Mai una VM o un datastore di un cliente; mai la 192.168.4.42.
+- Mai una VM o un datastore di un cliente; mai un sistema critico.
 
-Le credenziali del token si prendono dal kdbx (`domarc.kdbx` su DA-Link) e vanno solo nelle variabili
+Le credenziali del token si prendono dal kdbx (vault aziendale) e vanno solo nelle variabili
 d'ambiente di `proxmox-backup-client` (`PBS_REPOSITORY`, `PBS_PASSWORD`, `PBS_FINGERPRINT`), mai in un file.
 
 ## Passi
@@ -105,15 +105,15 @@ replica; con `--applica` senza `qm` rifiuta; con un `qm` finto che dice «stoppe
 diventa uguale allo snapshot nuovo (`cmp`); un indice tronco viene rifiutato. **Non provato con un
 `.fidx` vero**: è il passo 4 di sopra.
 
-## Prova in laboratorio (13/12/2026, Riccardo: «puoi provare una qualunque vm del cluster domarc 40.1,2,3,4 vs il nodo 99.1»)
+## Prova in laboratorio (13/12/2026)
 
-- **Sorgente**: VM 113 DA-COLLECTOR-PX04 (DA-PX-04), due backup giornalieri già presenti su PBS-BACK
-  (192.168.16.123, datastore Synology, non cifrati): 07/12 18:02 e 08/12 18:02. Nessun backup nuovo, la VM
+- **Sorgente**: VM 113 collettore (pve-4), due backup giornalieri già presenti su pbs-1
+  (192.168.70.123, datastore Synology, non cifrati): 07/12 18:02 e 08/12 18:02. Nessun backup nuovo, la VM
   vera non è stata toccata.
-- **Destinazione**: PX-NAS (192.168.99.1), che raggiunge PBS-BACK sulla 8007. Storage di prova `prova-replica`
+- **Destinazione**: pve-dr (192.168.80.1), che raggiunge pbs-1 sulla 8007. Storage di prova `prova-replica`
   di tipo **directory** con dischi raw (su un dataset ZFS-LARGE, ma per Proxmox è una directory: è il caso
-  NFS/directory, non LVM-thin). Storage PBS di prova `PBS-PROVA` verso lo stesso PBS-BACK. Il PBS di
-  destinazione (VM 201 RG-PBS4) **non è stato usato**: niente sync job.
+  NFS/directory, non LVM-thin). Storage PBS di prova `PBS-PROVA` verso lo stesso pbs-1. Il PBS di
+  destinazione (VM 201 pbs-2) **non è stato usato**: niente sync job.
 - **Esiti**:
   - formato del `.fidx` confermato: 69.632 byte = 4096 + 2048 impronte, 2048 blocchi da 4 MiB per 8 GiB;
   - `qmrestore` del backup vecchio: 39 s (230 MB/s); `verifica-disco` contro l'indice vecchio: 0 blocchi
@@ -127,6 +127,6 @@ diventa uguale allo snapshot nuovo (`cmp`); un indice tronco viene rifiutato. **
   `vmbr_int`. Serve un passo di **mappatura** (bridge, VLAN, snippet, hookscript) prima del primo avvio: è la
   «mappatura delle reti» del disegno, e va fatta per ogni VM.
 - **Non provato**: sync verso il PBS di destinazione; RPO con backup ogni 10-15 minuti; LVM-thin come
-  destinazione (sul PX-NAS `local-lvm` ha 11 GB liberi, troppo pochi); dischi cifrati; LXC; VM con più dischi.
+  destinazione (sul pve-dr `local-lvm` ha 11 GB liberi, troppo pochi); dischi cifrati; LXC; VM con più dischi.
 - **Pulizia fatta**: VM 9113, storage `PBS-PROVA` e `prova-replica`, dataset `ZFS-LARGE/prova-replica`,
-  cartella `/root/prova-replica` e copia della password del PBS (con `shred`) tolti dal PX-NAS.
+  cartella `/root/prova-replica` e copia della password del PBS (con `shred`) tolti dal pve-dr.

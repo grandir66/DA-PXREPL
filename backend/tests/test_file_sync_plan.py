@@ -9,7 +9,7 @@ def test_synology_uses_smb_pull_not_ssh(db):
         name="syn",
         endpoint_type=FileEndpointType.SYNOLOGY,
         role=FileEndpointRole.SOURCE,
-        host="172.16.1.120",
+        host="172.20.0.120",
         port=5001,
         protocol="api",
         username="qnap",
@@ -19,7 +19,7 @@ def test_synology_uses_smb_pull_not_ssh(db):
         name="qnap",
         endpoint_type=FileEndpointType.QNAP,
         role=FileEndpointRole.DESTINATION,
-        host="172.16.1.125",
+        host="172.20.0.125",
         port=443,
         protocol="api",
         username="domarc",
@@ -29,7 +29,7 @@ def test_synology_uses_smb_pull_not_ssh(db):
         name="t",
         source_endpoint_id=1,
         dest_endpoint_id=2,
-        source_paths=["/Comune/AArchivio", "/Duerre"],
+        source_paths=["/Comune/AArchivio", "/Disegni"],
         dest_staging_path="/share/DATI/Comune",
     )
     db.add_all([src, dest, job])
@@ -40,4 +40,4 @@ def test_synology_uses_smb_pull_not_ssh(db):
     assert plan[0]["type"] == "rclone_sync"
     assert plan[0]["delete_on_dest"] is True
     assert plan[0]["dest_dir"] == "/share/DATI/Comune/AArchivio/"
-    assert plan[1]["dest_dir"] == "/share/DATI/Duerre/"
+    assert plan[1]["dest_dir"] == "/share/DATI/Disegni/"

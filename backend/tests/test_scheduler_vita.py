@@ -1,6 +1,6 @@
 """Vita dello scheduler (3.24.0): tetto per check, battito, «stale» nel health.
 
-dts-repl, 21/09/2026 15:52:04: il loop si e' bloccato dentro
+appliance, 21/09/2026 15:52:04: il loop si e' bloccato dentro
 `update_host_details` (SSH a un nodo durante una tempesta L2) e per nove ore
 non ha fatto niente — niente corse, niente cache, niente errori — mentre
 `/api/health` diceva `scheduler: running`. Qui: un check che dorme oltre il

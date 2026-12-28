@@ -347,7 +347,7 @@ ruota_copie "$BACKUP_DIR" "dapx-unified.env.pre-update-" 10
 ruota_copie "$BACKUP_DIR" "backup_pre_update_" 10
 ruota_copie "$DATA_DIR" "dapx.db.backup-" 10
 
-# Tetto al journal del container: a DTS era a 502 MB senza limite.
+# Tetto al journal del container: in un'installazione era a 502 MB senza limite.
 if [ -d /etc/systemd ] && [ ! -f /etc/systemd/journald.conf.d/dapx-unified.conf ]; then
     mkdir -p /etc/systemd/journald.conf.d
     printf '[Journal]\nSystemMaxUse=200M\n' > /etc/systemd/journald.conf.d/dapx-unified.conf

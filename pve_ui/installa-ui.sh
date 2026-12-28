@@ -3,7 +3,7 @@
 #
 #   installa-ui.sh chiave <url-app>   legge dallo STDIN la chiave del pannello (la crea un admin
 #                                     in DA-PXREPL) e la scrive in /etc/dapxrepl-ui/pannello.json 0600
-#   installa-ui.sh attiva <url-app>   es. https://192.168.4.199: voce nel menu Datacenter; se c'è
+#   installa-ui.sh attiva <url-app>   es. https://192.168.50.199: voce nel menu Datacenter; se c'è
 #                                     /etc/dapxrepl-ui/pannello.json anche la voce nel menu di ogni
 #                                     VM e CT e il servizio dapxrepl-ui sulla porta 8009
 #   installa-ui.sh solo-template      rimette JS e riga dopo un aggiornamento di pve-manager

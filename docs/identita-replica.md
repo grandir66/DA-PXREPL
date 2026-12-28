@@ -15,7 +15,7 @@ Veeam Backup for Proxmox usa proprio quell'uuid per riconoscere le VM e, se ne
 trova due uguali nel cluster, **esclude la sorgente dal backup**:
 
 ```
-Warning: The VM 3CX-V20 was excluded from the backup scope:
+Warning: The VM centralino was excluded from the backup scope:
 Another VM in the cluster or node has the same BIOS ID
 ```
 
@@ -95,7 +95,7 @@ coppia nuova si segnala subito. Codice: `services/uuid_duplicati.py`,
 Conta solo la **prima** riga `smbios1:` di ogni file, cioè la sezione
 principale: le sezioni `[snapshot]` che seguono portano l'uuid di quando lo
 snapshot fu preso — in una replica registrata prima della 3.22.0 è quello
-della sorgente — e Veeam non le guarda (3.23.1, dopo un falso allarme su DTS:
+della sorgente — e Veeam non le guarda (3.23.1, dopo un falso allarme:
 9104 e 9115). Corollario: su una replica registrata prima della 3.22.0 **non
 fare `qm rollback`** a uno di quegli snapshot, riporterebbe in vita uuid e
 `onboot` della sorgente.
@@ -163,7 +163,7 @@ l'originale viene spenta e **la replica riaccesa da sola**; lo stato diventa
 «Non riuscito» col motivo, i job restano spenti e «Prepara» si può rilanciare.
 
 Perché la fotografia: la configurazione della replica porta il bridge della
-destinazione. A DTS il 24/11 il ritorno del 3CX fatto a mano ha lasciato la VM
+destinazione. In un'installazione il 24/11 il ritorno del centralino fatto a mano ha lasciato la VM
 isolata tre minuti per questo.
 
 API (ruolo operatore, accesso ai due nodi, `confirm: "RITORNA"` sulle due POST):

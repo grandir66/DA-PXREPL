@@ -2,7 +2,7 @@
 
 Riccardo, 9 dicembre 2026: il job è della VM, non dell'host. La corsa lo sa
 già (`vm_locator`); qui lo stesso sguardo serve PRIMA della corsa: all'elenco
-dei job («ora su DTS-PX-UP», «nodo non censito») e al controllo delle sei ore,
+dei job («ora su pve-a», «nodo non censito») e al controllo delle sei ore,
 che avvisa finché c'è tempo di censire il nodo o riportare la VM.
 
 Esiti, mai confusi: `a_posto`, `spostata` (su un nodo censito: la corsa la

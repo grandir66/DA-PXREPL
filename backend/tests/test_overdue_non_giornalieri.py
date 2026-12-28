@@ -1,6 +1,6 @@
 """Allarme «replica in ritardo» leggibile per i job che NON girano ogni giorno.
 
-DTS, 2026-09-13: la mail diceva «VM-109: 1 slot saltati, ritardo 189.6h,
+2026-09-13: la mail diceva «VM-109: 1 slot saltati, ritardo 189.6h,
 ultima run 2026-09-05T17:02:59, prossima 2026-09-14T17:00:00» — orari UTC in
 ISO, nessuna cadenza, nessun disco. Per un job che gira lunedì, giovedì e
 sabato, «189 ore» non dice se è un ritardo o la normalità. E con il ri-allarme

@@ -31,9 +31,9 @@ async def _shell(argv, env, script, timeout, stdin_data=None):
 def albero(tmp_path):
     if os.geteuid() == 0:
         pytest.skip("root legge tutto")
-    for d in ("FQ/Laboratorio/dentro", "FQ/Comune/a b/c", "FQ/#recycle", "Users/mario", "Libera/x"):
+    for d in ("Archivio/Laboratorio/dentro", "Archivio/Comune/a b/c", "Archivio/#recycle", "Users/mario", "Libera/x"):
         (tmp_path / d).mkdir(parents=True)
-    chiuse = [tmp_path / "FQ/Laboratorio", tmp_path / "FQ/Comune/a b", tmp_path / "FQ/#recycle"]
+    chiuse = [tmp_path / "Archivio/Laboratorio", tmp_path / "Archivio/Comune/a b", tmp_path / "Archivio/#recycle"]
     for d in chiuse:
         d.chmod(0)
     yield tmp_path
@@ -42,24 +42,24 @@ def albero(tmp_path):
 
 
 def test_elenca_le_cartelle_chiuse(albero):
-    e = asyncio.run(diritti.controlla_diritti(_origine(albero), ["/FQ", "/Libera", "/NonCe"], ssh_runner=_shell))
+    e = asyncio.run(diritti.controlla_diritti(_origine(albero), ["/Archivio", "/Libera", "/NonCe"], ssh_runner=_shell))
     assert e["completo"] and e["errore"] is None and e["utente"] == "backsync" and not e["e_root"]
     fq, libera, assente = e["percorsi"]
     # Il cestino è escluso dalla copia: non si segnala. Gli spazi nei nomi reggono.
-    assert sorted(c["percorso"] for c in fq["chiuse"]) == ["/FQ/Comune/a b", "/FQ/Laboratorio"]
+    assert sorted(c["percorso"] for c in fq["chiuse"]) == ["/Archivio/Comune/a b", "/Archivio/Laboratorio"]
     assert libera["totale_chiuse"] == 0 and libera["esiste"]
     assert not assente["esiste"]
 
 
 def test_la_cartella_scelta_e_chiusa_lei_stessa(albero):
-    e = asyncio.run(diritti.controlla_diritti(_origine(albero), ["/FQ/Laboratorio"], ssh_runner=_shell))
-    assert [c["percorso"] for c in e["percorsi"][0]["chiuse"]] == ["/FQ/Laboratorio"]
+    e = asyncio.run(diritti.controlla_diritti(_origine(albero), ["/Archivio/Laboratorio"], ssh_runner=_shell))
+    assert [c["percorso"] for c in e["percorsi"][0]["chiuse"]] == ["/Archivio/Laboratorio"]
 
 
 def test_senza_risposta_non_dice_che_va_bene():
     async def rotto(*a, **k):
         return 255, "Permission denied"
-    e = asyncio.run(diritti.controlla_diritti(_origine("/v"), ["/FQ"], ssh_runner=rotto))
+    e = asyncio.run(diritti.controlla_diritti(_origine("/v"), ["/Archivio"], ssh_runner=rotto))
     assert not e["completo"] and "Permission denied" in e["errore"]
 
 
@@ -67,19 +67,19 @@ def test_ricerca_mai_partita_non_vale_come_tutto_leggibile(albero):
     """28/12, sul Synology vero: `find` falliva e l'esito era «nessuna cartella chiusa»."""
     async def senza_find(argv, env, script, timeout, stdin_data=None):
         return await _shell(argv, env, "find() { return 1; }; " + script, timeout)
-    e = asyncio.run(diritti.controlla_diritti(_origine(albero), ["/FQ"], ssh_runner=senza_find))
+    e = asyncio.run(diritti.controlla_diritti(_origine(albero), ["/Archivio"], ssh_runner=senza_find))
     assert not e["completo"] and e["errore"]
 
 
 def test_regole_synology():
     testo = (
-        "@@\t/volume2/FQ/Laboratorio\nACL version: 1\nOwner: [admin(user)]\n"
-        "\t [0] group:DTS\\Qualita:allow:rwxpdDaARWc--:fd-- (level:0)\n"
+        "@@\t/volume2/Archivio/Laboratorio\nACL version: 1\nOwner: [admin(user)]\n"
+        "\t [0] group:AZIENDA\\Qualita:allow:rwxpdDaARWc--:fd-- (level:0)\n"
         "\t [1] user::allow:rwxpdDaARWc--:fd-- (level:0)\n"
         "\t [2] user:solo_scrive:allow:-w-----------:fd-- (level:0)\nFINE\n"
     )
     assert diritti.leggi_regole(testo) == {
-        "/volume2/FQ/Laboratorio": ["gruppo DTS\\Qualita", "utente sconosciuto a questo NAS"]
+        "/volume2/Archivio/Laboratorio": ["gruppo AZIENDA\\Qualita", "utente sconosciuto a questo NAS"]
     }
 
 
@@ -92,9 +92,9 @@ def test_sudo_solo_se_richiesto_e_password_fuori_dagli_argomenti(albero):
             return 0, "FINE\n"
         return await _shell(argv, env, script, timeout)
 
-    asyncio.run(diritti.controlla_diritti(_origine(albero), ["/FQ"], ssh_runner=runner))
+    asyncio.run(diritti.controlla_diritti(_origine(albero), ["/Archivio"], ssh_runner=runner))
     assert not visti
-    e = asyncio.run(diritti.controlla_diritti(_origine(albero), ["/FQ"], con_sudo=True, ssh_runner=runner))
+    e = asyncio.run(diritti.controlla_diritti(_origine(albero), ["/Archivio"], con_sudo=True, ssh_runner=runner))
     assert e["regole_lette"] and visti[0][1] == "test\n" and "test" not in visti[0][0].split()
 
 
@@ -107,7 +107,7 @@ def test_mappa_dice_cosa_si_copia_e_cosa_no(albero, client):  # noqa: F811
     db.add(altro)
     # Un job di un altro utente sullo stesso NAS conta: la cartella è copiata lo stesso.
     db.add_all([
-        NasSyncJob(name="fq", source_endpoint_id=50, dest_endpoint_id=dst_id, source_paths=["/FQ"],
+        NasSyncJob(name="fq", source_endpoint_id=50, dest_endpoint_id=dst_id, source_paths=["/Archivio"],
                    dest_base_path="", schedule="0 2 * * *", is_active=True),
         NasSyncJob(name="uno", source_endpoint_id=src_id, dest_endpoint_id=dst_id, source_paths=["/Users/mario"],
                    dest_base_path="", schedule="0 2 * * *", is_active=True),
@@ -115,9 +115,9 @@ def test_mappa_dice_cosa_si_copia_e_cosa_no(albero, client):  # noqa: F811
     db.commit()
     m = asyncio.run(diritti.mappa_origine(db, ep, ssh_runner=_shell))
     per = {x["nome"]: x for x in m["cartelle"]}
-    assert m["completo"] and set(per) == {"FQ", "Users", "Libera"}
-    assert per["FQ"]["stato"] == "copiata" and per["FQ"]["job"][0]["utente"] == "root"
-    assert per["FQ"]["sottocartelle_chiuse"] == ["Laboratorio"] and per["FQ"]["percorso"] == "/FQ"
+    assert m["completo"] and set(per) == {"Archivio", "Users", "Libera"}
+    assert per["Archivio"]["stato"] == "copiata" and per["Archivio"]["job"][0]["utente"] == "root"
+    assert per["Archivio"]["sottocartelle_chiuse"] == ["Laboratorio"] and per["Archivio"]["percorso"] == "/Archivio"
     assert per["Users"]["stato"] == "parziale" and per["Libera"]["stato"] == "no"
 
 
@@ -127,7 +127,7 @@ def _nuovo_job(c, src_id, dst_id, monkeypatch, **altro):
     monkeypatch.setattr(nas_sync_jobs, "refresh_job_du_catalog", niente)
     r = c.post("/api/nas-sync", json={
         "name": "j", "source_endpoint_id": src_id, "dest_endpoint_id": dst_id,
-        "source_paths": ["/FQ"], "dest_base_path": "/share/DATI", **altro})
+        "source_paths": ["/Archivio"], "dest_base_path": "/share/DATI", **altro})
     assert r.status_code == 200, r.text
     return r.json()
 

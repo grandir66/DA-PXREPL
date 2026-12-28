@@ -15,7 +15,7 @@ from services.ssh_service import ssh_service, SSHResult
 logger = logging.getLogger(__name__)
 
 # Serializza ogni modifica agli authorized_keys dei nodi: su Proxmox il file è
-# condiviso dal cluster, e due scritture insieme perdevano righe (DTS 06/11/2026).
+# condiviso dal cluster, e due scritture insieme perdevano righe (06/11/2026).
 _LOCK_CHIAVI = asyncio.Lock()
 
 
@@ -283,7 +283,7 @@ class SyncoidService:
             err_text = (precheck.stdout or precheck.stderr or "").strip()
             if precheck.exit_code == -1:
                 # Trasporto SSH fallito: non è una risposta del nodo
-                # (DTS 06-08/11/2026: due giorni di «dataset non trovato»
+                # (06-08/11/2026: due giorni di «dataset non trovato»
                 # che erano chiavi SSH sparite).
                 msg = (
                     f"Accesso SSH a {precheck_host} fallito: il dataset "
@@ -547,11 +547,11 @@ class SyncoidService:
         #
         #    Su Proxmox ~/.ssh/authorized_keys è un link al file del cluster
         #    (/etc/pve/priv/authorized_keys): `cat >` scrive ATTRAVERSO il link
-        #    (un `mv` lo sostituiva, DTS 2026-09-13). Prima del 2026-11-08 il
+        #    (un `mv` lo sostituiva, 2026-09-13). Prima del 2026-11-08 il
         #    file si riscriveva a ogni corsa con un tmp dal nome fisso e senza
         #    serializzazione: con più job insieme verso lo stesso cluster una
-        #    corsa leggeva il file mentre un'altra lo troncava, e il 06/11 a DTS
-        #    sono sparite le chiavi dell'orchestratore e di PX-04 (repliche e
+        #    corsa leggeva il file mentre un'altra lo troncava, e il 06/11 in un'installazione
+        #    sono sparite le chiavi dell'orchestratore e della destinazione (repliche e
         #    backup config fermi per due giorni). Tutte le modifiche passano ora
         #    dal lock di processo `_LOCK_CHIAVI`: l'orchestratore è uno solo.
         cmd = (

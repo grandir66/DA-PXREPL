@@ -100,7 +100,7 @@ def prepara_config_replica(
 
     # Identita' PRIMA di tutto: via le sezioni snapshot della sorgente (cosi'
     # i passi che seguono lavorano solo sulla sezione principale), uuid e
-    # vmgenid derivati, onboot 0, originali nella description. Incidente DTS
+    # vmgenid derivati, onboot 0, originali nella description. Incidente
     # 2026-09-21: repliche con lo stesso BIOS UUID della produzione, e Veeam
     # escludeva la produzione dal backup.
     config_content, _ = applica_identita_replica(
@@ -479,7 +479,7 @@ class ProxmoxService:
         # Pattern per dischi QEMU: scsi0: local-zfs:vm-100-disk-0,size=32G
         # Pattern per dischi LXC: mp0: local-zfs:subvol-100-disk-0,mp=/mnt/data,size=8G
         if vm_type == "qemu":
-            # efidisk/tpmstate: senza, la replica di una VM UEFI non parte (DTS, 21/12/2026)
+            # efidisk/tpmstate: senza, la replica di una VM UEFI non parte (21/12/2026)
             disk_pattern = r'((?:scsi|sata|virtio|ide|efidisk|tpmstate)\d+):\s*(\S+?):(\S+?)(?:,|$)'
         else:
             disk_pattern = r'((?:rootfs|mp)\d*):\s*(\S+?):(\S+?)(?:,|$)'

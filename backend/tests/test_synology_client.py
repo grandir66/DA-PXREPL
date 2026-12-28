@@ -8,7 +8,7 @@ from services.file_replication.synology_client import (
 
 
 def test_session_key():
-    assert _session_key("172.16.1.120", 5001, "qnap") == "172.16.1.120:5001:qnap"
+    assert _session_key("172.20.0.120", 5001, "qnap") == "172.20.0.120:5001:qnap"
 
 
 def test_synology_error_message_119():

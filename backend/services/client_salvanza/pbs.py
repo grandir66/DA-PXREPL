@@ -4,7 +4,7 @@ Passa dall'accesso che DA-PXREPL ha già sul PBS (ssh, o locale se il prodotto g
 lo stesso di `pbs_raccolta`. Ogni valore variabile è controllato in `nomi` e citato con
 `shlex.quote`. Ogni comando stampa alla fine una riga JSON che si legge qui.
 
-Trappole viste sul PBS-DA il 13/12/2026:
+Trappole viste sul pbs-1 il 13/12/2026:
 - `proxmox-backup-debug api create …/namespace` crea il namespace e poi esce con 101 nel
   mostrare la risposta: l'esito non vale, si rilegge sempre l'elenco dei namespace;
 - su PBS un gettone ha permessi suoi: il ruolo va dato al gettone oltre che all'utente;

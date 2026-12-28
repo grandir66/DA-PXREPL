@@ -175,7 +175,7 @@ async def test_send_uuid_duplicati_alert_passa_dal_canale_warning():
 
 
 def test_solo_la_sezione_principale_conta_non_le_sezioni_snapshot():
-    """Falso allarme su DTS il 2026-09-22, primo giro dopo l'installazione: le
+    """Falso allarme in un'installazione il 2026-09-22, primo giro dopo l'installazione: le
     repliche corrette a mano il 21/09 (`qm set --smbios1`) portano ancora
     l'uuid della SORGENTE dentro le sezioni `[snapshot]` copiate alla
     registrazione, e `grep '^smbios1:'` le prendeva tutte (9115: 11 sezioni).
@@ -197,7 +197,7 @@ def test_solo_la_sezione_principale_conta_non_le_sezioni_snapshot():
 
 @pytest.mark.asyncio
 async def test_le_repliche_di_veeam_non_fanno_scattare_l_avviso():
-    """Domarc, 25/12/2026: la VM 108 su PX-NAS è una replica di Veeam (sezioni
+    """Domarc, 25/12/2026: la VM 108 su pve-dr è una replica di Veeam (sezioni
     [VeeamRP-…]) con l'uuid della VM 423 di proposito: non è un doppione da avvisare.
     Se però anche una terza VM vera ha lo stesso uuid, l'avviso resta."""
     from services.uuid_duplicati import COMANDO_VEEAM, raccogli_repliche_veeam, togli_repliche_veeam
@@ -205,12 +205,12 @@ async def test_le_repliche_di_veeam_non_fanno_scattare_l_avviso():
 
     async def execute(hostname, command, **kw):
         assert command == COMANDO_VEEAM
-        return SSHResult(success=True, stdout="/etc/pve/nodes/PX-NAS/qemu-server/108.conf\n", stderr="", exit_code=0)
+        return SSHResult(success=True, stdout="/etc/pve/nodes/pve-dr/qemu-server/108.conf\n", stderr="", exit_code=0)
 
     ssh.execute = AsyncMock(side_effect=execute)
-    veeam = await raccogli_repliche_veeam(ssh, [_nodo("PX-NAS", "px-nas")])
-    assert veeam == {("PX-NAS", 108)}
-    coppia = [{"uuid": U1, "vms": [("DA-PX-02", 423), ("PX-NAS", 108)]}]
+    veeam = await raccogli_repliche_veeam(ssh, [_nodo("pve-dr", "px-nas")])
+    assert veeam == {("pve-dr", 108)}
+    coppia = [{"uuid": U1, "vms": [("pve-2", 423), ("pve-dr", 108)]}]
     assert togli_repliche_veeam(coppia, veeam) == []
-    terna = [{"uuid": U1, "vms": [("DA-PX-02", 423), ("PX-01", 501), ("PX-NAS", 108)]}]
-    assert togli_repliche_veeam(terna, veeam) == [{"uuid": U1, "vms": [("DA-PX-02", 423), ("PX-01", 501)]}]
+    terna = [{"uuid": U1, "vms": [("pve-2", 423), ("PX-01", 501), ("pve-dr", 108)]}]
+    assert togli_repliche_veeam(terna, veeam) == [{"uuid": U1, "vms": [("pve-2", 423), ("PX-01", 501)]}]

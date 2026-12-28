@@ -1,6 +1,6 @@
 """SSH: una connessione morta non tiene appeso un comando per sempre (3.24.0).
 
-Il 21/09/2026 su dts-repl `recv_exit_status()` — che non ha timeout — e'
+Il 21/09/2026 su un'appliance `recv_exit_status()` — che non ha timeout — e'
 rimasto appeso su una connessione mezza morta (nodo spento col tasto durante
 una tempesta L2) e con lui lo scheduler intero, per nove ore. Ora: keepalive
 paramiko + TCP sul socket appena connesso, e l'attesa dell'esito controlla a

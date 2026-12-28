@@ -7,8 +7,8 @@ from services.file_replication.connection_errors import format_connection_error
 
 def test_connect_timeout_message():
     exc = httpx.ConnectTimeout("timed out")
-    msg = format_connection_error("172.16.1.120", 5001, exc)
-    assert "172.16.1.120:5001" in msg
+    msg = format_connection_error("172.20.0.120", 5001, exc)
+    assert "172.20.0.120:5001" in msg
     assert "dapx" in msg
 
 

@@ -205,7 +205,7 @@ def config_vm_di_prova(
     parte dopo lo storage, es. `vm-103-disk-0` → `vm-9903-disk-0`).
     Solo la sezione principale (niente `[snapshot]`); uuid e vmgenid nuovi (due
     VM con lo stesso uuid nel cluster: Veeam esclude la produzione dal backup,
-    incidente DTS 21/09/2026); `onboot 0`; schede di rete col cavo staccato.
+    incidente 21/09/2026); `onboot 0`; schede di rete col cavo staccato.
     Un disco della replica che non è fra i clonati si TOGLIE dalla config: due
     VM sullo stesso volume lo rovinerebbero. Ritorna (config, dischi tolti).
     """

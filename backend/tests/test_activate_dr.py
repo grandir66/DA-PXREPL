@@ -1,9 +1,9 @@
 """«Attiva DR»: ripristina sulla replica l'uuid SMBIOS della sorgente.
 
-Specifica: docs/2026-09-21-replica-identita-vm-spec.md §2.2. La rotta non
+Specifica: 2026-09-21-replica-identita-vm-spec.md (DA-PXREPL-note) §2.2. La rotta non
 avvia la VM; rifiuta senza conferma scritta, rifiuta se la sorgente e' ancora
 accesa (salvo force), e legge l'originale dalla description della replica —
-cosi' funziona anche sulle 12 repliche di DTS corrette a mano il 21/09.
+cosi' funziona anche sulle 12 repliche corrette a mano il 21/09.
 """
 
 from unittest.mock import AsyncMock, patch
@@ -17,7 +17,7 @@ UUID_ORIG = "6f5d9e1a-2b3c-4d5e-8f90-1a2b3c4d5e6f"
 UUID_REPL = "0d7a3a3d-1a8b-5c1f-9d2e-2b3c4d5e6f70"
 VMGENID_ORIG = "0c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
 
-CONFIG_REPLICA = f"""name: 3CX-V20-replica
+CONFIG_REPLICA = f"""name: centralino-replica
 onboot: 0
 smbios1: uuid={UUID_REPL},base64=1
 vmgenid: 11111111-2222-3333-4444-555555555555
@@ -25,7 +25,7 @@ description: dapx-replica di VM 101 da px-01 | smbios1 originale: uuid={UUID_ORI
 tags: REPL
 """
 
-CONFIG_A_MANO = f"""name: 3CX-V20-replica
+CONFIG_A_MANO = f"""name: centralino-replica
 onboot: 0
 smbios1: uuid={UUID_REPL}
 description: dapx-replica di VM 101 | smbios1 originale: uuid={UUID_ORIG} | per attivare il DR: qm set 9101 --smbios1 uuid={UUID_ORIG} (poi start)
@@ -34,8 +34,8 @@ description: dapx-replica di VM 101 | smbios1 originale: uuid={UUID_ORIG} | per 
 
 @pytest.fixture
 def nodi(db):
-    src = Node(name="px-01", hostname="px-01.dts", ssh_port=22, ssh_user="root")
-    dst = Node(name="px-04", hostname="px-04.dts", ssh_port=22, ssh_user="root")
+    src = Node(name="px-01", hostname="px-01.lab", ssh_port=22, ssh_user="root")
+    dst = Node(name="px-04", hostname="px-04.lab", ssh_port=22, ssh_user="root")
     db.add_all([src, dst])
     db.commit()
     return src, dst
@@ -100,7 +100,7 @@ def test_attiva_dr_ripristina_uuid_originale_e_non_avvia(client, operator_user, 
     assert "DR ATTIVATO" in qm_set[0]
     # nessuno start, e lo stato della sorgente si e' chiesto al NODO SORGENTE
     assert not any("qm start" in c for _, c in comandi)
-    assert any(h == "px-01.dts" and c.startswith("qm status 101") for h, c in comandi)
+    assert any(h == "px-01.lab" and c.startswith("qm status 101") for h, c in comandi)
 
     from database import JobLog, AuditLog
     log = db.query(JobLog).filter(JobLog.job_type == "activate_dr").one()
@@ -145,7 +145,7 @@ def test_attiva_dr_nodo_sorgente_irraggiungibile_e_lo_scenario_dr(client, operat
 
 
 def test_attiva_dr_legge_la_description_scritta_a_mano_senza_job(client, operator_token, nodi):
-    """Replica corretta a mano su PX-04 (nessun job in DB): l'originale sta
+    """Replica corretta a mano sulla destinazione (nessun job in DB): l'originale sta
     nella description; senza job non si puo' guardare la sorgente → serve force."""
     _, dst = nodi
     finto, comandi = _ssh(CONFIG_A_MANO)
@@ -208,7 +208,7 @@ def test_full_details_porta_l_identita_della_replica(client, admin_user, admin_t
     _, dst = nodi
     dettagli = {
         "vmid": 9101, "config": {
-            "name": "3CX-V20-replica",
+            "name": "centralino-replica",
             "smbios1": f"uuid={UUID_REPL}",
             "description": f"dapx-replica di VM 101 da px-01 | smbios1 originale: uuid={UUID_ORIG}",
         },

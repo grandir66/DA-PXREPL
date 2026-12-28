@@ -183,7 +183,7 @@ def nota_registrazione_vm(
     """La nota da accodare al log quando la registrazione non è andata.
 
     «VMID già in uso» non è un fallimento se la VM che c'è è proprio la
-    replica, cioè se nella sua config c'è già il disco di questo job: a DTS
+    replica, cioè se nella sua config c'è già il disco di questo job: in un'installazione
     l'8/11/2026 la 9114 era a posto e il riepilogo diceva «Registrazione VM
     fallita». Se il disco non c'è, il VMID è di un'altra VM e resta errore."""
     if "già in uso" in (msg or "") and config_esistente is not None:
@@ -734,7 +734,7 @@ async def _monitor_sync_job_completion(
     finally:
         scheduler_service.mark_done(job_key)
 # Tetto alle repliche contemporanee. Ogni replica tiene una sessione
-# SQLAlchemy per tutto il trasferimento: l'8/11/2026 a DTS dodici gruppi
+# SQLAlchemy per tutto il trasferimento: l'8/11/2026 in un'installazione dodici gruppi
 # lanciati insieme hanno esaurito il pool (5 + 10), cinque sono morti senza
 # una riga nel registro e le altre pagine rispondevano 500. Chi supera il
 # tetto aspetta qui, PRIMA di aprire la sessione. DAPX_MAX_REPLICHE lo cambia.
@@ -1200,7 +1200,7 @@ async def execute_sync_job_task(
                             result["retention_deleted"] = deleted_count
 
             # Snapshot di pvesr arrivati con la replica e spariti dalla sorgente
-            # (DTS, 25/11/2026: 4,4 T trattenuti sulla destinazione).
+            # (25/11/2026: 4,4 T trattenuti sulla destinazione).
             if result["success"] and not job.recursive:
                 from services.potatura_destinazione import pota_replicate_orfani
                 result["replicate_potati"] = await pota_replicate_orfani(

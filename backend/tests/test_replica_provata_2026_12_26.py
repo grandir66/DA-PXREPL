@@ -276,7 +276,7 @@ def _chiedi(client, auth_headers, pve, vmid, stato, **corpo):
             patch.object(pbs_service, "run_restore", vero), \
             patch("database.SessionLocal", side_effect=TestingSessionLocal):
         r = client.post(f"/api/vms/node/{pve.id}/vm/{vmid}/restore", headers=auth_headers,
-                        json={"backup_id": COPIA, "pbs_storage": "PBS-BACK", **corpo})
+                        json={"backup_id": COPIA, "pbs_storage": "pbs-1", **corpo})
         for _ in range(50):
             if r.status_code != 200 or vero.await_count:
                 break
@@ -304,7 +304,7 @@ def test_tipo_e_volume_vengono_dal_backup(client, auth_headers, pve):
     r, vero = _chiedi(client, auth_headers, pve, 900, (None, "assente"), backup_id="ct/101/2026-12-26T01:12:56Z")
     assert r.status_code == 200, r.text
     k = vero.await_args.kwargs
-    assert k["vm_type"] == "lxc" and k["backup_id"] == "PBS-BACK:backup/ct/101/2026-12-26T01:12:56Z"
+    assert k["vm_type"] == "lxc" and k["backup_id"] == "pbs-1:backup/ct/101/2026-12-26T01:12:56Z"
     assert k["unique"] is True and k["overwrite"] is False and k["dest_vm_id"] == 900
 
 
@@ -334,6 +334,6 @@ def test_qmrestore_non_ha_start(nodi):
     with patch.object(ssh_service, "execute", side_effect=esegui):
         e = asyncio.run(pbs_service.run_restore(
             dest_node_hostname="px", vm_id=100, pbs_hostname="non-serve", datastore="non-serve",
-            pbs_storage_id="PBS-BACK", backup_id="PBS-BACK:" + COPIA, start_vm=True))
+            pbs_storage_id="pbs-1", backup_id="pbs-1:" + COPIA, start_vm=True))
     assert e["success"], e
     assert not any("--start" in c for c in comandi) and comandi[-1].startswith("qm start 100")

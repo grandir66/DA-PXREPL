@@ -696,7 +696,7 @@ SANOID_MANAGER_LOG_LEVEL=INFO
 DAPX_MODE=$INSTALL_MODE
 
 # Indirizzo di ascolto (default 0.0.0.0) e reti ammesse. Vuoto = solo reti
-# private, loopback e VPN; elenco "192.168.4.0/24,203.0.113.7"; "*" = tutte.
+# private, loopback e VPN; elenco "192.168.50.0/24,203.0.113.7"; "*" = tutte.
 #DAPX_HOST=0.0.0.0
 #DAPX_ALLOWED_NETS=
 ENV_FILE

@@ -7,7 +7,7 @@ pre-check «dataset does not exist» senza dire perché. Da qui (3.23.0),
 prima di ogni corsa si chiede al cluster dove sta la VM e, se il nodo
 nuovo ha le carte in regola, si parte da lì.
 
-Tre esiti, mai confusi fra loro (lezione DTS 2026-09-13: «non so» non si
+Tre esiti, mai confusi fra loro (lezione 2026-09-13: «non so» non si
 mappa su «sì» né su «no»):
 
 - `uguale`    — la VM sta ancora sul nodo registrato: come sempre;

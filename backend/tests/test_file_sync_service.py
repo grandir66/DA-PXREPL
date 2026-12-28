@@ -31,7 +31,7 @@ def _scenario(db, *, extra_sorgente=None):
         name="syn",
         endpoint_type=FileEndpointType.SYNOLOGY,
         role=FileEndpointRole.SOURCE,
-        host="172.16.1.120",
+        host="172.20.0.120",
         port=5001,
         protocol="api",
         username="qnap",
@@ -42,7 +42,7 @@ def _scenario(db, *, extra_sorgente=None):
         name="qnap",
         endpoint_type=FileEndpointType.QNAP,
         role=FileEndpointRole.DESTINATION,
-        host="172.16.1.125",
+        host="172.20.0.125",
         port=443,
         protocol="api",
         username="replica",
@@ -87,10 +87,10 @@ def test_con_un_modulo_rsync_si_torna_alle_due_tappe(db):
     assert len(legs) == 2
     pull, push = legs
 
-    assert "rsync://qnap@172.16.1.120/NetBackup/DATI/archivio/" in pull
+    assert "rsync://qnap@172.20.0.120/NetBackup/DATI/archivio/" in pull
     assert "-e" not in pull, "il modulo rsync non passa da ssh"
 
     trasporto = push[push.index("-e") + 1]
     assert "ssh -p 22" in trasporto
     assert "sshpass -e" in trasporto, "la password non deve finire in argv"
-    assert "replica@172.16.1.125:/share/DATI/DATI/archivio/" in push
+    assert "replica@172.20.0.125:/share/DATI/DATI/archivio/" in push

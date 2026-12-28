@@ -1,6 +1,6 @@
 """Scrittura nel database che riprova se SQLite è occupato.
 
-DTS, 26/12/2026: l'esito di una copia non è stato scritto («database is locked») e
+26/12/2026: l'esito di una copia non è stato scritto («database is locked») e
 il job è rimasto «in corso» per ore, senza avviso. Un `commit()` chiamato dal ciclo
 asincrono ferma il ciclo mentre aspetta: se chi tiene il blocco è un'altra coroutine
 non può andare avanti, e l'attesa di 30 s scade sempre. Qui il commit gira in un

@@ -4,7 +4,7 @@ tono: ok
 famiglia: 01-nucleo
 ordine: 100
 stato: manutenzione
-prossimo: rifare la replica 103 → 9103 del 3CX; accendere il syslog verso Wazuh
+prossimo: accendere il syslog verso Wazuh
 applicazione: repl
 ---
 cruscotto backup/replica Proxmox (ZFS Sanoid/Syncoid, PBS)
@@ -14,7 +14,7 @@ replica dati, sync NAS, backup e recovery PBS, backup host, migrazione live.
 
 **3.27.0**: «Ritorno all'originale», che riporta la produzione dalla replica
 accesa alla VM originale con nome e impostazioni suoi (syncoid a ruoli
-invertiti, due tempi, disco vecchio messo da parte). In esercizio a Domarc e a DTS.
+invertiti, due tempi, disco vecchio messo da parte). In esercizio in due siti.
 
 **3.44.0**: verifica in due passaggi (codice dall'app) per entrare
 nell'interfaccia, utente per utente, con codici di recupero e obbligo

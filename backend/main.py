@@ -269,7 +269,7 @@ async def health_check():
         payload["checks"]["db"] = f"error: {type(e).__name__}"
         healthy = False
     # Scheduler vivo: non il flag, il battito (3.24.0). Un loop bloccato su
-    # un SSH restava «running» per ore (dts-repl, 21/09/2026).
+    # un SSH restava «running» per ore (appliance, 21/09/2026).
     try:
         if scheduler and getattr(scheduler, "_running", False):
             eta = scheduler.stale_da_secondi() if hasattr(scheduler, "stale_da_secondi") else None

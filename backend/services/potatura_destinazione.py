@@ -1,10 +1,10 @@
 """Snapshot della replica nativa di Proxmox che restano sulla destinazione.
 
-Incidente (DTS, misurato il 25 novembre 2026): dove gira anche `pvesr`, la
+Incidente (misurato il 25 novembre 2026): dove gira anche `pvesr`, la
 sorgente tiene UN solo snapshot `__replicate_<job>_<ora>__` per disco e lo
 sostituisce a ogni giro. Syncoid porta sulla destinazione quello presente al
 momento della corsa; alla sorgente pvesr lo toglie, sulla destinazione non lo
-toglieva nessuno: 1142 snapshot su DTS-PX-04, 4,4 T trattenuti dalla sola
+toglieva nessuno: 1142 snapshot sul nodo di destinazione, 4,4 T trattenuti dalla sola
 replica della VM 115 (un `__replicate_` per corsa dal 30/07).
 
 Dopo una corsa riuscita si tolgono dalla destinazione i `__replicate_*` che
