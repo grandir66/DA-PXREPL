@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from services import chiavi_nodi
 
+import os
 import re
 from typing import Optional
 
 from database import FileEndpoint, FileEndpointType, FileReplicationJob
 from services.file_replication.endpoint_crypto import decrypt_password
-from services.file_replication.path_utils import (
-    normalize_synology_ssh_path,
-    synology_to_qnap_dest_path,
-)
+from services.file_replication.destinazione import controlla_nel_job
+from services.file_replication.path_utils import normalize_synology_ssh_path
+
+# Copia speculare: quante voci può togliere un passo. Oltre, rsync si ferma e la corsa è «con avvisi».
+MAX_CANCELLAZIONI = int(os.environ.get("DAPX_NAS_MAX_CANCELLAZIONI") or 1000)
 
 _PROGRESS_RE = re.compile(
     r"(\d+(?:,\d+)*)\s+(\d+(?:\.\d+)?%)\s+([\d.]+\w+/s)?",
@@ -94,13 +96,9 @@ def build_sync_plan(
     )
     use_rclone = mirror_synology and not (source.extra_config or {}).get("rsync_module")
 
-    for src_path in job.source_paths or []:
-        if mirror_synology:
-            dest_remote = synology_to_qnap_dest_path(src_path, dest_base)
-        else:
-            leaf = src_path.strip("/").split("/")[-1] or "data"
-            dest_remote = f"{dest_base}/{leaf}/"
-        local_dir = f"{staging_dir}/{src_path.strip('/').replace('/', '_') or 'data'}/"
+    for n, (src_path, dest_remote) in enumerate(controlla_nel_job(source, dest_base, job.source_paths or [])):
+        # Col numero: «/a/b» e «/a_b» sono due cartelle diverse anche di passaggio.
+        local_dir = f"{staging_dir}/{n}_{src_path.strip('/').replace('/', '_') or 'data'}/"
 
         if use_rclone:
             steps.append(
@@ -118,7 +116,7 @@ def build_sync_plan(
         pull = ["rsync", "-a", "--info=progress2", "--exclude-from", exclude_file]
         push = ["rsync", "-a", "--info=progress2"]
         if job.delete_on_dest:
-            push.append("--delete")
+            push.extend(["--delete", f"--max-delete={MAX_CANCELLAZIONI}"])
         if job.bandwidth_limit_kb:
             pull.extend(["--bwlimit", str(job.bandwidth_limit_kb)])
             push.extend(["--bwlimit", str(job.bandwidth_limit_kb)])
@@ -147,7 +145,11 @@ def build_sync_plan(
         push.extend(["-e", _ssh_transport(dest)])
         push.append(local_dir)
         push.append(_remote_spec(dest, dest_remote))
-        steps.append({"type": "rsync", "cmd": push, "env": _ssh_env(dest)})
+        steps.append({
+            "type": "rsync", "cmd": push, "env": _ssh_env(dest), "src_path": src_path,
+            # Copia speculare: se di passaggio non è arrivato niente, non si cancella.
+            "controlla_vuota": local_dir if job.delete_on_dest else None,
+        })
 
     return steps
 

@@ -141,3 +141,17 @@ def test_uneccezione_vale_come_fallimento(monkeypatch):
     asyncio.run(s._check_daily_summary())
     assert s._last_daily_summary is None
     assert s._tentativi_riepilogo == 1
+
+
+def test_un_riepilogo_che_non_si_compone_avvisa_una_volta(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from services import scheduler as modulo
+
+    s = _scheduler(monkeypatch, [None])
+    avviso = AsyncMock()
+    monkeypatch.setattr(modulo.notification_service, "send_job_notification", avviso)
+    monkeypatch.setattr(modulo.notification_service, "send_daily_summary", AsyncMock(side_effect=NameError("job_logs")))
+    for _ in range(modulo._MAX_TENTATIVI_RIEPILOGO + 2):
+        asyncio.run(s._check_daily_summary())
+    assert avviso.await_count == 1 and "job_logs" in avviso.await_args.kwargs["error"]

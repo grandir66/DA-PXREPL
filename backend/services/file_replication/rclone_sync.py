@@ -16,6 +16,9 @@ from services.file_replication.path_utils import parse_synology_share_path, qnap
 
 logger = logging.getLogger(__name__)
 
+AVVISO_VUOTA = "Cartella «{}» vuota sull'origine: volume non montato? Sulla copia non è stato cancellato niente"
+
+
 def _parse_rclone_count(raw: str) -> int:
     """Converte contatori rclone (es. 3.803k, 1,234) in intero."""
     text = raw.strip().replace(",", "")
@@ -273,6 +276,20 @@ def format_rclone_progress_summary(state: dict) -> str:
     return " · ".join(parts)
 
 
+async def _origine_vuota(remoto: str, env: dict[str, str], filter_file: str | None) -> bool:
+    """Un volume non montato è una cartella vuota: la copia speculare svuoterebbe la destinazione."""
+    cmd = ["rclone", "lsf", remoto, "--max-depth", "1"]
+    if filter_file and os.path.isfile(filter_file):
+        cmd.extend(["--filter-from", filter_file, "--ignore-case"])
+    proc = await asyncio.create_subprocess_exec(
+        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env=env,
+    )
+    out, err = await proc.communicate()
+    if proc.returncode != 0:
+        raise RuntimeError(f"Origine non leggibile, niente copiato: {err.decode(errors='replace')[-2000:]}")
+    return not out.strip()
+
+
 async def rclone_sync_synology_to_qnap(
     source: FileEndpoint,
     dest: FileEndpoint,
@@ -283,6 +300,7 @@ async def rclone_sync_synology_to_qnap(
     filter_file: str | None = None,
     bandwidth_limit_kb: int | None = None,
     on_line: Callable[[str], None] | None = None,
+    avvisi: list[str] | None = None,
 ) -> tuple[list[str], list[str]]:
     """Sync incrementale; con delete_on_dest rimuove su QNAP ciò che non è più in sorgente."""
     cfg_path, src_name, dest_name = _build_rclone_config(source, dest)
@@ -318,6 +336,11 @@ async def rclone_sync_synology_to_qnap(
     )
 
     try:
+        if delete_on_dest and await _origine_vuota(f"{src_name}:{src_remote}", env, filter_file):
+            cmd[1] = "copy"
+            cmd.remove("--delete-after")
+            if avvisi is not None:
+                avvisi.append(AVVISO_VUOTA.format(src_path))
         mkdir_proc = await asyncio.create_subprocess_exec(
             "rclone",
             "mkdir",

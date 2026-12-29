@@ -1,4 +1,4 @@
-import { normalizeQnapDestShare, synologyToQnapDestPath } from './qnapPath'
+import { normalizeQnapDestShare, normalizeQnapStagingPath, synologyToQnapDestPath } from './qnapPath'
 
 export interface FileReplMappingRow {
   sourcePath: string
@@ -32,10 +32,14 @@ export function formatDestShareLabel(destSharePath: string): string {
 export function buildFileReplMappings(
   sourcePaths: string[],
   destSharePath: string,
+  /** Origine non Synology: ogni cartella va in quella scelta, col suo ultimo nome. */
+  soloNome = false,
 ): FileReplMappingRow[] {
   const share = normalizeQnapDestShare(destSharePath)
   return (sourcePaths || []).map((sourcePath) => {
-    const destPath = synologyToQnapDestPath(sourcePath, share)
+    const destPath = soloNome
+      ? `${normalizeQnapStagingPath(destSharePath)}/${sourcePath.split('/').filter(Boolean).pop() || 'data'}/`
+      : synologyToQnapDestPath(sourcePath, share)
     return {
       sourcePath,
       sourceSegments: parseSynologyPathSegments(sourcePath),
