@@ -3,9 +3,13 @@
 Le prove su indici veri stanno in scripts/prove/replica-pbs/PROVA.md (VM 113 e VM 422, 13/12/2026);
 qui si prova la logica pura con indici costruiti nel formato vero (.fidx, intestazione 4096 byte).
 """
+import json
+import time
 import hashlib
 import os
 import struct
+
+from types import SimpleNamespace
 
 import pytest
 
@@ -237,10 +241,12 @@ def test_backup_senza_vm_non_e_riuscito_e_il_job_segue_la_vm():
 
 def _nodo_finto(monkeypatch, tmp_path, vecchio, nuovo, disco, lock=None):
     """Applicatore coi suoi file veri; di finto ci sono solo PBS, `qm` e il `map`."""
-    stato = {"lock": lock, "map_rotto_dopo": None}
+    stato = {"lock": lock, "map_rotto_dopo": None, "task": []}
     nome = "drive-scsi0.img.fidx"
     if not (tmp_path / nome).exists():
         (tmp_path / nome).write_bytes(_indice(vecchio))
+    if not (tmp_path / "snapshot").exists():
+        (tmp_path / "snapshot").write_text("vm/1/2026-12-27T10:00:00Z")
     (tmp_path / "disco").write_bytes(disco)
 
     class PBSFinto:
@@ -254,6 +260,8 @@ def _nodo_finto(monkeypatch, tmp_path, vecchio, nuovo, disco, lock=None):
             stato["lock"] = "backup"
         elif cmd[:2] == ["qm", "unlock"]:
             stato["lock"] = None
+        elif cmd[0] == "pvesh":
+            return json.dumps(stato["task"])
         return ""
 
     def scrivi(pbs, snap, p, sd):
@@ -390,3 +398,121 @@ def test_modifica_gruppo(client, db, admin_token):
     assert manda({"tieni": 2}, ids + [999999]).status_code == 409
     assert client.put("/api/replica-pbs/gruppo", json={"ids": ids, "campi": {"tieni": 2}}).status_code in (401, 403)
     assert {j["tieni"] for j in client.get("/api/replica-pbs", headers=h).json() if j["id"] in ids} == {7}
+
+
+# ------------------------------------------------------------------ 29/12/2026
+
+@pytest.mark.parametrize("tipo,frase", [("qmstart", "accesa"), ("qmrollback", "riportata a uno snapshot")])
+def test_replica_accesa_dopo_l_ultimo_giro_non_si_scrive(tmp_path, monkeypatch, tipo, frase):
+    """Accesa per una prova e poi spenta: i suoi blocchi restavano in mezzo a quelli dell'originale."""
+    s0, s1 = os.urandom(CHUNK * 3), os.urandom(CHUNK * 3)
+    accesa = bytearray(s0)
+    accesa[CHUNK + 1] ^= 0xFF
+    stato, spec = _nodo_finto(monkeypatch, tmp_path, s0, s1, bytes(accesa))
+    fine = int((tmp_path / "snapshot").stat().st_mtime)
+    stato["task"] = [{"type": tipo, "starttime": fine + 60, "status": "OK"}]
+    with pytest.raises(ap.Errore, match=frase) as e:
+        ap.comando_giro(spec)
+    assert "Rifai" in str(e.value) and "bloccata" not in str(e.value)
+    assert (tmp_path / "disco").read_bytes() == bytes(accesa) and stato["lock"] is None
+    # un avvio di prima dell'ultimo giro, o un backup della replica, non contano
+    stato["task"] = [{"type": tipo, "starttime": fine - 60}, {"type": "vzdump", "starttime": fine + 60}]
+    assert ap.comando_giro(spec)["ok"]
+    assert (tmp_path / "disco").read_bytes() == s1
+
+
+def test_avvii_non_letti_non_si_scrive(tmp_path, monkeypatch):
+    s0, s1 = os.urandom(CHUNK * 2), os.urandom(CHUNK * 2)
+    _, spec = _nodo_finto(monkeypatch, tmp_path, s0, s1, s0)
+    vero = ap.esegui
+
+    def esegui(cmd, **k):
+        if cmd[0] == "pvesh":
+            raise ap.Errore("`pvesh get` uscito 255")
+        return vero(cmd, **k)
+    monkeypatch.setattr(ap, "esegui", esegui)
+    with pytest.raises(ap.Errore, match="pvesh"):
+        ap.comando_giro(spec)
+    (tmp_path / "snapshot").unlink()
+    with pytest.raises(ap.Errore, match="rifare il primo giro"):
+        ap.comando_giro(spec)
+    assert (tmp_path / "disco").read_bytes() == s0
+
+
+def _zfs_finto(monkeypatch, tmp_path, stato):
+    """Gli snapshot ZFS tengono davvero il contenuto del disco. `snap`: nome -> (contenuto, nascita)."""
+    disco, snap = tmp_path / "disco", stato.setdefault("snap", {})
+    percorso = "/dev/zvol/rpool/data/vm-9001-disk-0"
+    qm, scrivi = ap.esegui, ap.scrivi_blocchi
+
+    def esegui(cmd, **k):
+        if cmd[:2] == ["zfs", "snapshot"]:
+            assert cmd[2] not in snap
+            snap[cmd[2]] = (disco.read_bytes(), int(time.time()) + 60)
+        return qm(cmd, **k)
+
+    def run(cmd, **k):
+        esito, uscita = 0, ""
+        if cmd[:2] == ["zfs", "destroy"]:
+            esito = 0 if snap.pop(cmd[-1], None) else 1
+        elif cmd[:2] == ["zfs", "rollback"]:
+            stato.setdefault("rollback", []).append(cmd)
+            disco.write_bytes(snap[cmd[-1]][0])
+        elif cmd[:2] == ["zfs", "get"]:
+            esito, uscita = (0, f"{snap[cmd[-1]][1]}\n") if cmd[-1] in snap else (1, "")
+        elif cmd[:2] == ["qm", "unlock"]:
+            stato["lock"] = None
+        return SimpleNamespace(returncode=esito, stdout=uscita, stderr="")
+    monkeypatch.setattr(ap, "esegui", esegui)
+    monkeypatch.setattr(ap, "percorso_volume", lambda v: percorso)
+    monkeypatch.setattr(ap, "dimensione", lambda p: disco.stat().st_size)
+    monkeypatch.setattr(ap, "scrivi_blocchi", lambda pbs, s, p, sd: scrivi(pbs, s, {**p, "percorso": str(disco)}, sd))
+    monkeypatch.setattr(ap.subprocess, "run", run)
+    return percorso[len("/dev/zvol/"):] + "@" + ap.SNAP_ZFS
+
+
+def _giro_ucciso(tmp_path, monkeypatch, s0, s1):
+    """Il processo muore dopo un blocco: niente ritorno, restano lo snapshot, il blocco e i pendenti."""
+    stato, spec = _nodo_finto(monkeypatch, tmp_path, s0, s1, s0)
+    nome = _zfs_finto(monkeypatch, tmp_path, stato)
+
+    def ucciso(pbs, s, p, sd):
+        with open(tmp_path / "disco", "r+b") as f:
+            f.write(s1[:CHUNK])
+        raise SystemExit("kill")
+    with monkeypatch.context() as m:
+        m.setattr(ap, "scrivi_blocchi", ucciso)
+        with pytest.raises(SystemExit):
+            ap.comando_giro(spec)
+    assert (tmp_path / "disco").read_bytes() not in (s0, s1) and stato["snap"][nome][0] == s0
+    return stato, spec, nome
+
+
+def test_dopo_un_giro_ucciso_si_torna_all_ultimo_stato_buono(tmp_path, monkeypatch):
+    s0, s1 = os.urandom(CHUNK * 3), os.urandom(CHUNK * 3)
+    stato, spec, nome = _giro_ucciso(tmp_path, monkeypatch, s0, s1)
+    stato["map_rotto_dopo"] = 1
+    with pytest.raises(ap.Errore, match="rete caduta"):
+        ap.comando_giro(spec)
+    assert (tmp_path / "disco").read_bytes() == s0 and stato["lock"] is None
+    assert all("-r" not in c for c in stato["rollback"]), "toglierebbe gli snapshot nati nel frattempo"
+    stato["map_rotto_dopo"] = None
+    assert ap.comando_giro(spec)["ok"]
+    assert (tmp_path / "disco").read_bytes() == s1 and not stato["snap"] and not list(tmp_path.glob("*.pendenti"))
+
+
+@pytest.mark.parametrize("avanzo", [None, "vecchio"])
+def test_senza_lo_stato_buono_la_meta_non_si_fotografa(tmp_path, monkeypatch, avanzo):
+    s0, s1 = os.urandom(CHUNK * 3), os.urandom(CHUNK * 3)
+    stato, spec, nome = _giro_ucciso(tmp_path, monkeypatch, s0, s1)
+    stato["snap"].clear()
+    if avanzo:
+        stato["snap"][nome] = (os.urandom(CHUNK * 3), 1)
+    stato["map_rotto_dopo"] = 1
+    with pytest.raises(ap.Errore, match="bloccata"):
+        ap.comando_giro(spec)
+    assert stato["lock"] == "backup" and "rollback" not in stato and list(tmp_path.glob("*.pendenti"))
+    assert len(stato["snap"]) == (1 if avanzo else 0)
+    stato["map_rotto_dopo"] = None
+    assert ap.comando_giro(spec)["ok"]
+    assert (tmp_path / "disco").read_bytes() == s1 and stato["lock"] is None and not stato["snap"]

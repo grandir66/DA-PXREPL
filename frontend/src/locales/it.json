@@ -877,7 +877,7 @@
     "ritCompleta": "Completa il ritorno",
     "drTitolo": "Attiva DR sulla replica",
     "drCosaFa": "Cosa fa:",
-    "drCosaFaTesto": "scrive su questa replica l’UUID SMBIOS della VM di origine, così i sistemi che la riconoscono dall’UUID (licenze, Veeam, Windows) la vedono come l’originale.",
+    "drCosaFaTesto": "scrive su questa replica l’UUID SMBIOS della VM di origine, così i sistemi che la riconoscono dall’UUID (licenze, Veeam, Windows) la vedono come l’originale. Spegne i job di replica verso questa VM, che altrimenti ne riporterebbero indietro il disco.",
     "drCosaNonFa": "Cosa non fa:",
     "drCosaNonFaTesto": "non la avvia. L’avvio resta un’azione separata.",
     "drUuidNuovo": "UUID che verrà scritto:",

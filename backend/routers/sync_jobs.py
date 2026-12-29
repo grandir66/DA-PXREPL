@@ -275,6 +275,20 @@ async def list_sync_jobs(
     return result
 
 
+async def _rifiuta_disco_di_altri(nodo, dataset: List[str], vmid_replica, vmid_origine, metodo) -> None:
+    """409 se una destinazione è già il disco di una VM che non è questa replica."""
+    from services.replica_in_uso import disco_di_altri
+
+    if (metodo or SyncMethod.SYNCOID.value) != SyncMethod.SYNCOID.value:
+        return
+    for d in dataset:
+        motivo = await disco_di_altri(
+            nodo, argomenti_sicuri.nome_dataset(d), vmid_replica=vmid_replica, vmid_origine=vmid_origine, solo_certo=True,
+        )
+        if motivo:
+            raise HTTPException(status_code=409, detail=motivo)
+
+
 @router.post("", response_model=SyncJobResponse)
 async def create_sync_job(
     job: SyncJobCreate,
@@ -301,6 +315,7 @@ async def create_sync_job(
             raise HTTPException(status_code=403, detail="Accesso negato al nodo destinazione")
     
     argomenti_sicuri.campi_job_replica(job.model_dump())
+    await _rifiuta_disco_di_altri(dest_node, [job.dest_dataset], job.dest_vm_id or job.vm_id, job.vm_id, job.sync_method)
 
     # Genera nome automatico se non fornito o vuoto
     job_name = job.name.strip() if job.name else ""
@@ -495,6 +510,11 @@ async def create_vm_replica_jobs(
             "method": "pve_native",
             "jobs": [{"id": db_job.id, "name": job_name}],
         }
+
+    padre = f"{norm_pool}/{norm_sub}" if vm_data.dest_subfolder else norm_pool
+    await _rifiuta_disco_di_altri(
+        dest_node, [f"{padre}/{d['dataset'].split('/')[-1]}" for d in disks], dest_vmid, vm_data.vm_id, vm_data.sync_method,
+    )
 
     for disk in disks:
         if not disk.get("dataset"):
@@ -798,6 +818,13 @@ async def update_sync_job(
             raise HTTPException(status_code=403, detail="Accesso negato al nuovo nodo destinazione")
         changes.append(f"dest_node: {job.dest_node_id} -> {update_data['dest_node_id']}")
     
+    if any(k in update_data and update_data[k] != getattr(job, k) for k in ("dest_dataset", "dest_node_id", "dest_vm_id")):
+        nuovo = {k: update_data.get(k, getattr(job, k)) for k in ("dest_dataset", "dest_node_id", "dest_vm_id", "vm_id", "sync_method")}
+        await _rifiuta_disco_di_altri(
+            db.query(Node).filter(Node.id == nuovo["dest_node_id"]).first(), [nuovo["dest_dataset"]],
+            nuovo["dest_vm_id"] or nuovo["vm_id"], nuovo["vm_id"], nuovo["sync_method"],
+        )
+
     # Traccia altre modifiche importanti
     if "schedule" in update_data and update_data["schedule"] != job.schedule:
         changes.append(f"schedule: '{job.schedule}' -> '{update_data['schedule']}'")
