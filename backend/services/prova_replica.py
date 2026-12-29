@@ -79,6 +79,10 @@ async def _snapshot(nodo, dataset: str, ricorsivo: bool) -> Optional[Tuple[int, 
     return ora, snap, a_meta
 
 
+# Lo stesso elenco serve a chi tiene le copie (`conservazione_copie`).
+leggi_snapshot = _snapshot
+
+
 async def prova_replica(
     sorgente, destinazione, dataset_sorgente: str, dataset_destinazione: str, *,
     avviata: Optional[datetime] = None, ricorsivo: bool = False, senza_snapshot_suo: bool = False,

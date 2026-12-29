@@ -26,6 +26,12 @@ from services.nas_sync.sudo_origine import con_sudo, usa_sudo
 logger = logging.getLogger(__name__)
 
 _PID_MARKER = "__DAPX_PID__"
+_VUOTA_MARKER = "__DAPX_VUOTA__"
+
+# Copia speculare: quante voci può togliere un passo. Oltre, rsync si ferma e la corsa è «con avvisi».
+MAX_CANCELLAZIONI = int(os.environ.get("DAPX_NAS_MAX_CANCELLAZIONI") or 1000)
+_RE_FERMATE = re.compile(r"Deletions stopped due to --max-delete limit \((\d+) skipped\)")
+RSYNC_EXIT_FERMATE = 25
 
 RSYNC_WARNING_EXITS = (23, 24)
 RSYNC_EXIT_HINTS: dict[int, str] = {
@@ -134,15 +140,23 @@ def build_remote_rsync_script(
     if bandwidth_limit_kb and not ensure_dest_only:
         parts.append(f"--bwlimit={int(bandwidth_limit_kb)}")
     if delete_on_dest and not ensure_dest_only:
-        parts.append("--delete-after")
+        parts.extend(["--delete-after", "$DAPX_DEL"])
     parts.append(shlex.quote(fs_src))
     parts.append(shlex.quote(dest_url))
     rsync_cmd = " ".join(parts)
+    # Un volume non montato è una cartella vuota: la copia speculare svuoterebbe la destinazione
+    # (29/12/2026). Con 0 rsync non toglie niente e dice quante voci avrebbe tolto.
+    vuota = "" if ensure_dest_only else (
+        f"DAPX_DEL=--max-delete={MAX_CANCELLAZIONI}; "
+        f"if DAPX_V=$(ls -A {shlex.quote(fs_src)} 2>/dev/null) && [ -z \"$DAPX_V\" ]; "
+        f"then echo {_VUOTA_MARKER}; DAPX_DEL=--max-delete=0; fi; "
+    )
     return (
         "IFS= read -r RSYNC_PASSWORD; export RSYNC_PASSWORD; "
         'echo "__DAPX_PID__$$"; '
         # Abilita --mkpath solo se il rsync della sorgente lo supporta.
         'DAPX_MKPATH=; rsync --help 2>&1 | grep -q -- "--mkpath" && DAPX_MKPATH=--mkpath; '
+        f"{vuota}"
         f"exec {rsync_cmd}"
     )
 
@@ -225,6 +239,8 @@ class StepResult:
     # Per il resoconto: non passano dal taglio di output_lines.
     stats_lines: list[str] = field(default_factory=list)
     problem_lines: list[str] = field(default_factory=list)
+    origine_vuota: bool = False
+    cancellazioni_ferme: int = 0
 
 
 def _module_password(dest: FileEndpoint) -> str:
@@ -338,6 +354,12 @@ async def run_direct_rsync(
             result.stats_lines.append(stripped)
         elif righe_problema([stripped]) and len(result.problem_lines) < 1000:
             result.problem_lines.append(stripped)
+        fermate = _RE_FERMATE.search(stripped)
+        if fermate:
+            result.cancellazioni_ferme += int(fermate.group(1))
+        if stripped == _VUOTA_MARKER:
+            result.origine_vuota = True
+            return
         if stripped.startswith(_PID_MARKER):
             try:
                 result.remote_pid = int(stripped[len(_PID_MARKER):])
@@ -381,6 +403,9 @@ async def run_direct_rsync(
     await proc.wait()
     result.exit_code = proc.returncode or 0
 
+    if result.exit_code == RSYNC_EXIT_FERMATE:
+        result.cancellazioni_ferme = result.cancellazioni_ferme or 1
+        return result
     if result.exit_code in RSYNC_WARNING_EXITS:
         result.warnings.append(
             "rsync ha segnalato file saltati o spariti durante la copia "

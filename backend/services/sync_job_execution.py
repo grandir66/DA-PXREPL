@@ -580,8 +580,33 @@ async def _finalize_sync_job(
             _, nota = await _chiudi_vecchia(job, dest_node, riuscita=ok)
             log.message += f" | Replica completa: {nota}"
         db.commit()
+        manca = ""
+        if source_node and (job.sync_method or "syncoid") == "syncoid":
+            # Le copie da tenere, come a fine corsa normale: fino alla 3.71.0
+            # una corsa chiusa qui non ne lasciava nessuna.
+            from services import conservazione_copie as _cc
+            gia_detto = _cc.NON_CREATA in log.message
+            copie = await _cc.chiudi_corsa(
+                job, source_node, dest_node, riuscita=ok, non_creata=_cc.NON_CREATA if gia_detto else "",
+            )
+            if ok:
+                log.message += _cc.frase(job, copie)
+                manca = copie.problema
+                if not job.recursive:
+                    from services.potatura_destinazione import pota_replicate_orfani
+                    from services.ssh_service import ssh_service
+                    potati = await pota_replicate_orfani(
+                        ssh_service, source_node, dest_node, job.source_dataset, job.dest_dataset
+                    )
+                    if potati:
+                        log.message += f" | Tolti {potati} snapshot __replicate_ non più alla sorgente"
+            db.commit()
         if not ok:
             await _avvisa_interrotta(job, source_node, dest_node, log.error)
+        elif manca:
+            await _avvisa_interrotta(
+                job, source_node, dest_node, f"Replica riuscita, ma la copia da tenere manca: {manca}", stato="warning"
+            )
         if ok:
             await _try_register_vm_after_sync(job_id, log_entry_id)
             db2 = SessionLocal()
@@ -619,11 +644,11 @@ async def _chiudi_vecchia(job, dest_node, *, riuscita: bool) -> tuple[bool, str]
     return job.dest_vecchia is None, nota
 
 
-async def _avvisa_interrotta(job, source_node, dest_node, motivo: str) -> None:
-    """La corsa chiusa in sottofondo come fallita avvisa come le altre."""
+async def _avvisa_interrotta(job, source_node, dest_node, motivo: str, stato: str = "failed") -> None:
+    """La corsa chiusa in sottofondo come fallita, o senza la copia, avvisa come le altre."""
     try:
         await send_job_notification_helper(
-            job_id=job.id, job_name=job.name, status="failed",
+            job_id=job.id, job_name=job.name, status=stato,
             source=f"{source_node.name}:{job.source_dataset}",
             destination=f"{dest_node.name}:{job.dest_dataset}",
             duration=None, error=motivo, details=None, is_scheduled=False,
@@ -766,9 +791,9 @@ async def execute_sync_job_task(
     Esegue un job di sync. Ritorna True se il lock scheduler va tenuto
     (replica ancora attiva sui nodi, monitor in background).
 
-    `nome_copia` (3.35.0): il nome `backup_*` della copia tenuta sulla
-    destinazione, deciso da chi fa correre tutti i dischi di una VM perché
-    sia lo stesso su ogni disco. A vuoto il job se lo dà da solo, come prima.
+    `nome_copia` (3.35.0): la prima parte del nome della copia tenuta sulla
+    destinazione (`conservazione_copie` ci aggiunge il segno del job), decisa
+    da chi fa correre tutti i dischi di una VM perché sia la stessa su ogni disco. A vuoto il job se lo dà da solo, come prima.
 
     `replica_completa` vale per QUESTA corsa: syncoid con --force-delete,
     cioè ricrea la destinazione se non ha snapshot in comune (dopo una
@@ -845,10 +870,21 @@ async def execute_sync_job_task(
             source_node = posizione.nodo
             logger.info("Job %s: %s", job_id, posizione.messaggio)
 
+        # Replica accesa, o stato non letto: non si scrive.
+        from services.replica_in_uso import disco_di_altri, id_replica, motivo_non_scrivere
+        _fermo_replica = await motivo_non_scrivere(job, dest_node)
+        if _fermo_replica:
+            await _fallisci_prima_di_partire(
+                db_session, job, source_node, dest_node, job_type,
+                _fermo_replica, tentativo, triggered_by_user_id,
+            )
+            return False
+
         # Job per id VM (3.36.0). Una replica completa rimasta a metà (servizio
         # riavviato, trasferimento finito in sottofondo) ha lasciato da parte
         # la destinazione di prima: la si chiude adesso, sull'esito scritto.
         from services import replica_completa as _rc
+        from services import conservazione_copie as _cc
         if (
             sync_method == SyncMethod.SYNCOID.value
             and getattr(job, "dest_vecchia", None)
@@ -1075,8 +1111,14 @@ async def execute_sync_job_task(
             _da_parte = None
             _blocco = None
             _preso = False
+            _copia_non_creata = ""
             try:
-                if _completa_ora:
+                if _completa_ora or _forza:
+                    # Da qui la destinazione può essere rinominata o distrutta.
+                    _blocco = await disco_di_altri(
+                        dest_node, job.dest_dataset, vmid_replica=id_replica(job), vmid_origine=job.vm_id,
+                    )
+                if _completa_ora and not _blocco:
                     await _rc.SEMAFORO_COMPLETE.acquire()
                     _preso = True
                     _prima = await _rc.metti_da_parte(
@@ -1094,6 +1136,14 @@ async def execute_sync_job_task(
                 if _blocco:
                     result = {"success": False, "error": _blocco, "output": "", "duration": 0, "command": "replica completa non avviata"}
                 else:
+                    if job.keep_snapshots:
+                        # Sull'origine e prima della corsa: vedi conservazione_copie.
+                        _copia_non_creata = await _cc.crea_sull_origine(
+                            job, source_node, _cc.nome_copia(job, nome_copia)
+                        )
+                        if _copia_non_creata:
+                            log_entry.message = (log_entry.message or "") + f" | {_cc.NON_CREATA}: {_copia_non_creata}"
+                            db_session.commit()
                     # Esegui sync ZFS (con polling avanzamento ogni 30s)
                     stop_progress = asyncio.Event()
                     progress_task = asyncio.create_task(
@@ -1142,62 +1192,13 @@ async def execute_sync_job_task(
                     job_record, dest_node, riuscita=bool(result.get("success"))
                 )
 
-            # Se retention configurata, crea snapshot backup_* sulla destinazione DOPO il sync
-            use_retention = job.keep_snapshots and job.keep_snapshots > 0
-            
-            if use_retention and result["success"]:
-                # Crea snapshot backup_* sulla destinazione (non tocca le snapshot syncoid_*)
-                timestamp = datetime.utcnow().strftime("%Y-%m-%d_%H:%M:%S")
-                backup_snap_name = nome_copia or f"backup_{timestamp}"
-                backup_snap = f"{job.dest_dataset}@{backup_snap_name}"
-                
-                create_snap_cmd = f"zfs snapshot {backup_snap}"
-                snap_result = await ssh_service.execute(
-                    hostname=dest_node.hostname,
-                    command=create_snap_cmd,
-                    port=dest_node.ssh_port,
-                    username=dest_node.ssh_user,
-                    key_path=dest_node.ssh_key_path,
-                    timeout=60
+            # Copie tenute sulla destinazione: stessa chiusura delle corse finite
+            # in sottofondo (`_finalize_sync_job`). Con il trasferimento ancora
+            # in corso ci pensa lei.
+            if not result.get("still_running"):
+                result["copie"] = await _cc.chiudi_corsa(
+                    job, source_node, dest_node, riuscita=bool(result.get("success")), non_creata=_copia_non_creata,
                 )
-                
-                if not snap_result.success:
-                    logger.warning(f"Errore creazione snapshot retention: {snap_result.stderr}")
-                
-                # Lista snapshot backup_* sulla destinazione e applica retention
-                list_cmd = f"zfs list -t snapshot -o name -s creation -H {shlex.quote(job.dest_dataset)} 2>/dev/null | grep '@backup_' || true"
-                list_result = await ssh_service.execute(
-                    hostname=dest_node.hostname,
-                    command=list_cmd,
-                    port=dest_node.ssh_port,
-                    username=dest_node.ssh_user,
-                    key_path=dest_node.ssh_key_path,
-                    timeout=60
-                )
-                
-                if list_result.success and list_result.stdout.strip():
-                    snapshots = [s.strip() for s in list_result.stdout.strip().split('\n') if s.strip()]
-                    
-                    # Se abbiamo più snapshot del limite, elimina le più vecchie
-                    if len(snapshots) > job.keep_snapshots:
-                        to_delete = snapshots[:-job.keep_snapshots]
-                        deleted_count = 0
-                        
-                        for snap in to_delete:
-                            del_cmd = f"zfs destroy {snap}"
-                            del_result = await ssh_service.execute(
-                                hostname=dest_node.hostname,
-                                command=del_cmd,
-                                port=dest_node.ssh_port,
-                                username=dest_node.ssh_user,
-                                key_path=dest_node.ssh_key_path,
-                                timeout=60
-                            )
-                            if del_result.success:
-                                deleted_count += 1
-                        
-                        if deleted_count > 0:
-                            result["retention_deleted"] = deleted_count
 
             # Snapshot di pvesr arrivati con la replica e spariti dalla sorgente
             # (25/11/2026: 4,4 T trattenuti sulla destinazione).
@@ -1272,13 +1273,8 @@ async def execute_sync_job_task(
                 await fotografa_originale(db_session, job_record, source_node)
             await _try_register_vm_after_sync(job_id, log_entry.id)
             
-            # Log retention info
-            if use_retention:
-                deleted = result.get("retention_deleted", 0)
-                if deleted > 0:
-                    log_entry.message += f" | Retention: {job.keep_snapshots} versioni (eliminate {deleted})"
-                else:
-                    log_entry.message += f" | Retention: {job.keep_snapshots} versioni"
+            if result.get("copie"):
+                log_entry.message += _cc.frase(job, result["copie"])
             if result.get("replicate_potati"):
                 log_entry.message += f" | Tolti {result['replicate_potati']} snapshot __replicate_ non più alla sorgente"
         else:
@@ -1327,16 +1323,21 @@ async def execute_sync_job_task(
         
         db_session.commit()
         
-        # Invia notifica se configurata
+        # Invia notifica se configurata. La replica è riuscita ma la copia da
+        # tenere manca: «con avvisi».
+        _manca_la_copia = (
+            f"Replica riuscita, ma la copia da tenere manca: {result['copie'].problema}"
+            if result["success"] and result.get("copie") and result["copie"].problema else ""
+        )
         try:
             await send_job_notification_helper(
                 job_id=job_id,
                 job_name=job.name,
-                status="success" if result["success"] else "failed",
+                status=("warning" if _manca_la_copia else "success") if result["success"] else "failed",
                 source=f"{source_node.name}:{job.source_dataset}",
                 destination=f"{dest_node.name}:{job.dest_dataset}",
                 duration=result["duration"],
-                error=result.get("error") if not result["success"] else None,
+                error=result.get("error") if not result["success"] else (_manca_la_copia or None),
                 details=result.get("output"),
                 is_scheduled=False,
                 notify_mode=job.notify_mode or "daily",

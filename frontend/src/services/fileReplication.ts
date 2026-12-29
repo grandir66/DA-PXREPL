@@ -26,6 +26,7 @@ export interface FileReplicationJob {
   last_bytes_transferred?: number | null
   last_run_error?: string | null
   source_endpoint_name?: string | null
+  source_endpoint_type?: string | null
   dest_endpoint_name?: string | null
   notify_mode?: string
   notify_subject?: string | null

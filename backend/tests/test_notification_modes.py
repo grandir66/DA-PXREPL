@@ -128,3 +128,11 @@ def test_lallarme_replica_in_ritardo_resta_immediato(servizio, monkeypatch):
     )
     assert esito.get("sent") is True
     assert len(servizio.inviate) == 1
+
+
+@pytest.mark.parametrize("stato,arriva", [("failed", 1), ("warning", 1), ("success", 0)])
+def test_solo_errori_comprende_con_avvisi(servizio, stato, arriva):
+    """Cartelle intere non lette e nessuna mail (29/12/2026)."""
+    asyncio.run(servizio.send_job_notification(
+        job_name="n", status=stato, source="a", destination="b", notify_mode="failure", job_type="nas_sync"))
+    assert len(servizio.inviate) == arriva

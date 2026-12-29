@@ -8,7 +8,7 @@ import ScheduleEditor from '../jobs/ScheduleEditor.vue'
 import type { ScheduleConfig } from '../../services/schedule'
 import { fileEndpointsApi, type FileEndpoint } from '../../services/fileEndpoints'
 import { fileReplicationApi, type FileReplicationJob } from '../../services/fileReplication'
-import { normalizeQnapDestShare } from '../../utils/qnapPath'
+import { normalizeQnapDestShare, normalizeQnapStagingPath } from '../../utils/qnapPath'
 import { compactSourcePaths } from '../../utils/pathSelection'
 import { useI18n } from 'vue-i18n'
 import Icon from '../ui/Icon.vue'
@@ -35,7 +35,7 @@ const form = reactive({
   dest_endpoint_id: null as number | null,
   source_paths: [] as string[],
   dest_staging_path: '/share/DATI',
-  delete_on_dest: true,
+  delete_on_dest: false,
   exclude_presets: ['nas_snapshots', 'system_files'] as string[],
   exclude_patterns: '',
   schedule: '0 2 * * *' as string | null,
@@ -56,7 +56,12 @@ const destEndpoints = computed(() =>
   ),
 )
 
-const destShare = computed(() => normalizeQnapDestShare(form.dest_staging_path))
+// Da un Synology si ricrea la struttura sotto la condivisa; dalle altre origini vale anche una sottocartella.
+const soloNome = computed(() => {
+  const origine = endpoints.value.find((e) => e.id === form.source_endpoint_id)
+  return !!origine && origine.endpoint_type !== 'synology'
+})
+const destinazione = (p: string) => (soloNome.value ? normalizeQnapStagingPath(p) : normalizeQnapDestShare(p))
 
 const sourceEndpointName = computed(
   () => sourceEndpoints.value.find((e) => e.id === form.source_endpoint_id)?.name || null,
@@ -68,7 +73,7 @@ const destEndpointName = computed(
 const destStagingPaths = computed({
   get: () => (form.dest_staging_path ? [form.dest_staging_path] : []),
   set: (paths: string[]) => {
-    form.dest_staging_path = paths[0] ? normalizeQnapDestShare(paths[0]) : '/share/DATI'
+    form.dest_staging_path = paths[0] ? destinazione(paths[0]) : '/share/DATI'
   },
 })
 
@@ -78,7 +83,7 @@ function resetForm() {
   form.dest_endpoint_id = null
   form.source_paths = []
   form.dest_staging_path = '/share/DATI'
-  form.delete_on_dest = true
+  form.delete_on_dest = false
   form.exclude_presets = ['nas_snapshots', 'system_files']
   form.exclude_patterns = ''
   form.schedule = '0 2 * * *'
@@ -98,7 +103,7 @@ function loadFromJob(job: FileReplicationJob) {
   form.source_endpoint_id = job.source_endpoint_id
   form.dest_endpoint_id = job.dest_endpoint_id
   form.source_paths = compactSourcePaths([...(job.source_paths || [])])
-  form.dest_staging_path = normalizeQnapDestShare(job.dest_staging_path)
+  form.dest_staging_path = job.dest_staging_path
   form.delete_on_dest = job.delete_on_dest
   form.exclude_presets = [...(job.exclude_presets || ['nas_snapshots', 'system_files'])]
   form.exclude_patterns = (job.exclude_patterns || []).join('\n')
@@ -255,11 +260,11 @@ onMounted(loadEndpoints)
             :exclude-presets="form.exclude_presets"
             mode="single"
             normalize-qnap-paths
-            share-only
-            :hint="t('fileJob.shareAiuto')"
+            :share-only="!soloNome"
+            :hint="t(soloNome ? 'fileJob.cartellaAiuto' : 'fileJob.shareAiuto')"
           />
           <small class="wiz-hint">
-            {{ t('fileJob.shareNota') }}
+            {{ t(soloNome ? 'fileJob.cartellaAiuto' : 'fileJob.shareNota') }}
           </small>
         </div>
         <FileReplPathMapping
@@ -267,7 +272,8 @@ onMounted(loadEndpoints)
           class="mt-2"
           show-header
           :source-paths="form.source_paths"
-          :dest-share-path="destShare"
+          :dest-share-path="form.dest_staging_path"
+          :solo-nome="soloNome"
           :source-label="sourceEndpointName"
           :dest-label="destEndpointName"
         />
@@ -280,7 +286,8 @@ onMounted(loadEndpoints)
           compact
           show-header
           :source-paths="form.source_paths"
-          :dest-share-path="destShare"
+          :dest-share-path="form.dest_staging_path"
+          :solo-nome="soloNome"
           :source-label="sourceEndpointName"
           :dest-label="destEndpointName"
         />

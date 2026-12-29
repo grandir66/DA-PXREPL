@@ -91,3 +91,22 @@ def test_stats_summary(client):
     r = c.get("/api/nas-sync/stats/summary")
     assert r.status_code == 200
     assert r.json()["total"] == 0
+
+
+def test_due_job_non_scrivono_nella_stessa_cartella(client):
+    """Se uno è speculare toglie i file dell'altro (29/12/2026)."""
+    c, src_id, dst_id = client
+
+    def crea(nome, percorso, base):
+        return c.post("/api/nas-sync", json={"name": nome, "source_endpoint_id": src_id, "dest_endpoint_id": dst_id,
+                                             "source_paths": [percorso], "dest_base_path": base})
+    primo = crea("primo", "/Uffici/docs", "/share/DATI").json()
+    for percorso, base in (("/Uffici/docs", "/share/DATI"), ("/Uffici", "/share/DATI"), ("/Uffici/docs/2026", "/")):
+        r = crea("altro", percorso, base)
+        assert r.status_code == 400 and "«primo»" in r.json()["detail"], (percorso, base)
+    assert crea("vicino", "/Uffici/docs2", "/share/DATI").status_code == 200
+    altro = crea("altrove", "/Uffici/docs", "/share/DATI/altra").json()
+    r = c.put(f"/api/nas-sync/{altro['id']}", json={"dest_base_path": "/share/DATI"})
+    assert r.status_code == 400 and "«primo»" in r.json()["detail"]
+    # il job non è in conflitto con sé stesso, e il resto si modifica
+    assert c.put(f"/api/nas-sync/{primo['id']}", json={"delete_on_dest": True, "name": "p"}).status_code == 200

@@ -6,6 +6,7 @@ Struttura:
                           "total_bytes": int, "total_files": int|None,
                           "updated_at": iso}},
   "done": {"<root>": ["<folder_path>", ...]},
+  "done_at": {"<folder_path>": iso},   quando è stata finita: dopo ORE_RIPRESA si ricontrolla
   "pause": {"source_path", "folder_path", "last_file"} | assente
 }
 """
@@ -13,10 +14,16 @@ Struttura:
 from __future__ import annotations
 
 import copy
+from datetime import datetime, timedelta
 
 from sqlalchemy.orm.attributes import flag_modified
 
 from services.nas_sync.cartelle_sospette import descrivi
+
+
+# Una corsa interrotta riprende saltando le cartelle finite da poco; quelle finite prima possono
+# essere cambiate, e ricontrollarle costa solo il confronto.
+ORE_RIPRESA = 6
 
 
 def get_run_state(job) -> dict:
@@ -218,12 +225,31 @@ def mark_folder_done(state: dict, root: str, folder_path: str) -> dict:
     done = s.setdefault("done", {}).setdefault(root, [])
     if folder_path not in done:
         done.append(folder_path)
+    s.setdefault("done_at", {})[folder_path] = datetime.utcnow().isoformat()
+    return s
+
+
+def cartelle_gia_fatte(state: dict) -> int:
+    return sum(len(v or []) for v in (state.get("done") or {}).values())
+
+
+def scarta_vecchie(state: dict, adesso: datetime) -> dict:
+    """Tiene fra le «già fatte» solo le cartelle finite nelle ultime ORE_RIPRESA ore.
+    Senza data (stato scritto da una versione di prima) si ricontrollano."""
+    s = copy.deepcopy(state)
+    limite = (adesso - timedelta(hours=ORE_RIPRESA)).isoformat()
+    quando = {k: v for k, v in (s.pop("done_at", None) or {}).items() if v >= limite}
+    fatte = {r: [f for f in v or [] if f in quando] for r, v in (s.pop("done", None) or {}).items()}
+    fatte = {r: v for r, v in fatte.items() if v}
+    if fatte:
+        s["done"], s["done_at"] = fatte, quando
     return s
 
 
 def reset_run_progress(state: dict) -> dict:
     s = copy.deepcopy(state)
     s.pop("done", None)
+    s.pop("done_at", None)
     s.pop("pause", None)
     return s
 

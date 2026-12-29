@@ -17,10 +17,10 @@ from services.file_replication.file_replication_execution import (
     get_job_progress,
     is_job_running,
 )
+from services.file_replication.destinazione import base_destinazione, controlla_destinazioni
 from services.file_replication.exclude_presets import _merge_presets
 from services.file_replication.path_utils import (
     compact_source_paths,
-    normalize_qnap_dest_share,
     sanitize_path,
 )
 from services.file_replication_schemas import (
@@ -96,6 +96,7 @@ def _job_out(job: FileReplicationJob, last_run_error: Optional[str] = None) -> F
         notify_subject=job.notify_subject,
         source_endpoint_name=job.source_endpoint.name if job.source_endpoint else None,
         dest_endpoint_name=job.dest_endpoint.name if job.dest_endpoint else None,
+        source_endpoint_type=job.source_endpoint.endpoint_type.value if job.source_endpoint else None,
         last_run_error=last_run_error,
     )
 
@@ -148,9 +149,10 @@ def create_job(
     db: Session = Depends(get_db),
     _user: User = Depends(require_operator),
 ):
-    _validate_job_endpoints(db, body.source_endpoint_id, body.dest_endpoint_id)
+    source, dest = _validate_job_endpoints(db, body.source_endpoint_id, body.dest_endpoint_id)
     try:
-        dest_path = normalize_qnap_dest_share(body.dest_staging_path)
+        dest_path = base_destinazione(source, body.dest_staging_path)
+        controlla_destinazioni(db, source, dest, dest_path, compact_source_paths(body.source_paths))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -215,8 +217,20 @@ def update_job(
         data["exclude_presets"] = _merge_presets(data["exclude_presets"])
     if "source_paths" in data and data["source_paths"] is not None:
         data["source_paths"] = compact_source_paths(data["source_paths"])
-    if "dest_staging_path" in data and data["dest_staging_path"] is not None:
-        data["dest_staging_path"] = normalize_qnap_dest_share(data["dest_staging_path"])
+    source = db.query(FileEndpoint).filter(FileEndpoint.id == job.source_endpoint_id).first()
+    dest = db.query(FileEndpoint).filter(FileEndpoint.id == job.dest_endpoint_id).first()
+    try:
+        if data.get("dest_staging_path") is not None and source:
+            data["dest_staging_path"] = base_destinazione(source, data["dest_staging_path"])
+        # Solo se cambia dove scrive o diventa speculare: un job già sovrapposto resta modificabile nel resto.
+        cambia = any(data.get(k) is not None and data[k] != getattr(job, k) for k in ("source_paths", "dest_staging_path"))
+        if source and dest and (cambia or (data.get("delete_on_dest") and not job.delete_on_dest)):
+            controlla_destinazioni(
+                db, source, dest, data.get("dest_staging_path") or job.dest_staging_path,
+                data.get("source_paths") or job.source_paths or [], escluso=job.id,
+            )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     for key, value in data.items():
         setattr(job, key, value)

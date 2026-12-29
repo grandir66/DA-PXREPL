@@ -23,6 +23,7 @@ from services.nas_sync.engine_direct_rsync import (
     EngineCancelled,
     EngineError,
     StepResult,
+    build_source_fs_path,
     kill_remote_rsync,
     run_direct_rsync,
 )
@@ -35,11 +36,13 @@ from services.nas_sync.resoconto import (
     componi,
     frase_breve,
     leggi_statistiche,
+    manca_la_cartella,
     totali,
 )
 from services.nas_sync.state import (
     assign_run_state,
     cartelle_da_controllare,
+    cartelle_gia_fatte,
     catalog_summary,
     clear_pause,
     folder_progress_fields,
@@ -49,6 +52,7 @@ from services.nas_sync.state import (
     pending_folders,
     reset_run_progress,
     save_pause,
+    scarta_vecchie,
 )
 from services.scrittura_db import e_occupato, scrivi
 
@@ -300,6 +304,7 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         if not source or not dest:
             raise RuntimeError("Endpoint sorgente o destinazione mancante")
 
+        era_in_attesa = job.current_status == attesa_s3.STATO
         engine, reason = resolve_engine(job.sync_method or "auto", source, dest)
 
         def _scrivi_avvio() -> None:
@@ -338,8 +343,16 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
                 fh.write("\n".join(filter_lines) + "\n")
 
         run_state = get_run_state(job)
-        if fresh:
+        prima = run_state
+        # La corsa all'orario ricontrolla tutto: saltare le cartelle finite prima di un errore
+        # lasciava vecchie quelle cambiate dopo, con esito «riuscita» (29/12/2026). Riprende solo
+        # chi la lancia a mano, o l'attesa di S3 che è la stessa corsa che continua.
+        if fresh or (triggered_by == "scheduled" and not era_in_attesa):
             run_state = reset_run_progress(run_state)
+        else:
+            run_state = scarta_vecchie(run_state, started)
+        riprese = cartelle_gia_fatte(run_state)
+        if run_state != prima:
             await scrivi(db, lambda: assign_run_state(job, run_state), cosa=f"NasSyncJob {job_id}: ripartenza")
         run_state = clear_pause(run_state)
 
@@ -389,6 +402,9 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
 
         steps = _build_steps(job, run_state)
         passi_resoconto: list[dict] = []
+        radici_sparite: list[str] = []
+        radici_vuote: list[str] = []
+        cancellazioni_ferme = 0
         # Vista iniziale con catalogo (ETA/% più accurati dopo il du)
         _progress[job_id] = {
             **build_view({"status": "running", "phase": "starting"}),
@@ -398,6 +414,8 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             "folder_activity_label": "Avvio replica…",
         }
         for step in steps:
+            if step["root"] in radici_sparite:
+                continue
             current_step.clear()
             current_step.update(step)
             step_activity = (
@@ -434,6 +452,14 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
                 )
             warnings.extend(result.warnings)
             output_tail.extend(result.output_lines[-200:])
+            cancellazioni_ferme += int(getattr(result, "cancellazioni_ferme", 0) or 0)
+            if step["folder_path"] is None:
+                problemi = list(getattr(result, "problem_lines", None) or [])
+                if manca_la_cartella(problemi, {step["root"], build_source_fs_path(source, step["root"])}):
+                    radici_sparite.append(step["root"])
+                    continue
+                if getattr(result, "origine_vuota", False):
+                    radici_vuote.append(step["root"])
             if not step.get("ensure_dest_only"):
                 passi_resoconto.append({
                     "etichetta": (
@@ -465,7 +491,25 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
         # Così anche se il catalogo du le ha trovate illeggibili (28/12/2026).
         sospette = cartelle_da_controllare(run_state)
         illeggibili = [f for f in sospette if f.get("illeggibile")]
-        esito = "warning" if tot["non_lette"] or illeggibili else "success"
+        note: list[str] = []
+        if radici_sparite:
+            note.append(f"Cartelle scelte che non ci sono più sull'origine, NON copiate: {', '.join(radici_sparite)}")
+        if radici_vuote:
+            note.append(f"Cartelle scelte vuote sull'origine: {', '.join(radici_vuote)}. Volume non montato? "
+                        "Sulla copia non è stato cancellato niente")
+        if cancellazioni_ferme:
+            note.append(f"Copia speculare: {cancellazioni_ferme} voci in più sulla copia NON cancellate, "
+                        "perché l'origine è vuota o sono troppe in una volta")
+        if tot["in_errore"]:
+            note.append(f"{tot['in_errore']} file non copiati: l'elenco è nel registro della corsa")
+        avvisi_corsa = bool(note)
+        if riprese:
+            note.append(f"Ripresa: {riprese} cartelle finite poco prima, non ricontrollate")
+        if radici_sparite:
+            esito = "failed"
+        else:
+            esito = "warning" if tot["non_lette"] or illeggibili or avvisi_corsa else "success"
+        errore_corsa = note[0] if radici_sparite else None
         run_state = reset_run_progress(run_state)
         run_state, attesa_finita = attesa_s3.esci(run_state)
         summary = frase_breve(passi_resoconto, int(progress_state.get("files_copied") or 0))
@@ -473,6 +517,8 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             summary += " — con avvisi"
         if illeggibili and not tot["non_lette"]:
             summary = f"ATTENZIONE: {len(illeggibili)} cartelle illeggibili nel catalogo du — {summary}"
+        if note:
+            summary = "; ".join(note) + " — " + summary
         testo = componi(
             nome_job=job.name,
             origine=source.name or source.host,
@@ -484,6 +530,8 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             nuovi=int(progress_state.get("files_new") or 0),
             aggiornati=int(progress_state.get("files_replaced") or 0),
             cancellati=int(progress_state.get("files_deleted") or 0),
+            note=note,
+            fallita=bool(radici_sparite),
         )[:45000]
         fine = datetime.utcnow()
 
@@ -498,17 +546,21 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             job.last_files_transferred = (
                 tot["copiati"] if tot["con_numeri"] else int(progress_state.get("files_copied") or 0)
             )
-            job.current_status = "idle"
+            job.current_status = "failed" if errore_corsa else "idle"
             assign_run_state(job, run_state)
             log_row.status = esito
             log_row.message = summary
+            log_row.error = errore_corsa
             log_row.output = testo
             log_row.duration = duration
             log_row.completed_at = fine
 
         await scrivi(db, _scrivi_esito, cosa=f"NasSyncJob {job_id}: esito")
 
-        elenco_non_lette: list[str] = []
+        elenco_non_lette: list[str] = list(note)
+        if note:
+            warnings.extend(note)
+            final_view = {**final_view, "hint": note[0]}
         if tot["non_lette"]:
             avviso = (
                 f"ATTENZIONE: {tot['non_lette']} cartelle non lette sull'origine, non copiate. "
@@ -517,14 +569,16 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             warnings.append(avviso)
             final_view = {**final_view, "hint": avviso}
             chiuse = [c for c in cartelle_non_lette(passi_resoconto) if not c["assente"]]
-            elenco_non_lette = [f"NON LETTA: {c['percorso']} — {c['motivo']}" for c in chiuse[:30]]
+            elenco_non_lette += [f"NON LETTA: {c['percorso']} — {c['motivo']}" for c in chiuse[:30]]
             if len(chiuse) > 30:
                 elenco_non_lette.append(f"… e altre {len(chiuse) - 30}, nel registro della corsa")
         if sospette:
             avviso_cat = frase_sospette(sospette, source.username)
             warnings.append(avviso_cat)
             final_view = {**final_view, "hint": final_view.get("hint") or avviso_cat}
-        _progress[job_id] = {**final_view, "status": "success", "warnings": warnings}
+        _progress[job_id] = {**final_view, "status": "failed" if errore_corsa else "success", "warnings": warnings}
+        if errore_corsa:
+            _progress[job_id]["error"] = errore_corsa
         rientro = bool(attesa_finita and attesa_finita.get("avvisato"))
         if rientro:
             final_view = {
@@ -541,7 +595,7 @@ async def execute_nas_sync_job(job_id: int, *, fresh: bool = False, _engine_runn
             }
         await _avvisa(
             job, source, dest, status=esito, duration=duration,
-            progress=final_view, is_scheduled=bool(job.schedule), forza=rientro,
+            progress=final_view, error=errore_corsa, is_scheduled=bool(job.schedule), forza=rientro,
         )
 
     except EngineCancelled:
