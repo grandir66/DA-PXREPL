@@ -877,7 +877,7 @@
     "ritCompleta": "Complete failback",
     "drTitolo": "Activate DR on the replica",
     "drCosaFa": "What it does:",
-    "drCosaFaTesto": "writes the source VM’s SMBIOS UUID onto this replica, so systems that identify it by UUID (licences, Veeam, Windows) see it as the original.",
+    "drCosaFaTesto": "writes the source VM’s SMBIOS UUID onto this replica, so systems that identify it by UUID (licences, Veeam, Windows) see it as the original. It also turns off the replication jobs to this VM, which would otherwise roll its disk back.",
     "drCosaNonFa": "What it does not do:",
     "drCosaNonFaTesto": "it does not start it. Starting remains a separate action.",
     "drUuidNuovo": "UUID that will be written:",

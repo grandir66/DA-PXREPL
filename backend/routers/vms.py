@@ -780,11 +780,27 @@ async def activate_dr(
     if not esito.success:
         raise HTTPException(status_code=502, detail=f"qm set fallito: {(esito.stderr or esito.stdout or '').strip()[:300]}")
 
+    # La replica sta per lavorare al posto dell'originale: una corsa le
+    # riporterebbe il disco indietro. Si riaccendono col «Ritorno all'originale» o a mano.
+    from services.scheduler import scheduler_service
+    gruppo = []
+    if job:
+        gruppo = db.query(SyncJob).filter(SyncJob.vm_group_id == job.vm_group_id).all() if job.vm_group_id else [job]
+    spenti = [j.id for j in gruppo if j.is_active]
+    for j in gruppo:
+        j.is_active = False
+    db.commit()
+    for j in gruppo:
+        scheduler_service.remove_job(j.id, j.vm_group_id)
+    if job and job.vm_group_id:
+        scheduler_service.remove_vm_group_schedule(job.vm_group_id)
+
     messaggio = (
         f"Attiva DR su VM {vmid} ({node.name}): smbios1 {smbios_attuale!r} -> {smbios_nuovo!r}"
         + (f"; vmgenid -> {source_vmgenid}" if vmgenid_ripristinato else "")
         + f"; sorgente {stato_sorgente}" + ("; FORZATO" if body.force else "")
         + ". La VM NON e' stata avviata."
+        + (f" Job di replica spenti: {len(spenti)}." if spenti else "")
     )
     adesso = datetime.utcnow()
     db.add(JobLog(
@@ -803,8 +819,10 @@ async def activate_dr(
         "smbios1_dopo": smbios_nuovo,
         "vmgenid_ripristinato": vmgenid_ripristinato,
         "stato_sorgente": stato_sorgente,
+        "job_spenti": spenti,
         "forzato": body.force,
-        "avviso": "La VM non e' stata avviata: lo start e' un'azione separata.",
+        "avviso": "La VM non e' stata avviata: lo start e' un'azione separata."
+                  + (" I job di replica di questa VM sono stati spenti." if spenti else ""),
     }
 
 

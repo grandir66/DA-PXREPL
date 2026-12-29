@@ -4,10 +4,10 @@ Richiesta di Riccardo del 9 dicembre 2026: «mostrare sulla destinazione quante
 repliche vengono mantenute, perché dovrebbe essere possibile recuperare ad una
 replica specifica».
 
-Le copie sono gli snapshot `backup_<data>_<ora>` che il job crea sul dataset di
-destinazione dopo ogni corsa riuscita (`keep_snapshots`). Ogni disco di una VM
-è un job a sé e il nome porta i secondi: i dischi della stessa corsa hanno nomi
-diversi. Qui si raggruppano per corsa (vedi `raggruppa_copie`).
+Le copie sono gli snapshot `backup_<data>_<ora>_<segno del job>` che la corsa
+porta con sé dall'origine (`keep_snapshots`, vedi `conservazione_copie`); quelle
+fino alla 3.71.0 non hanno il segno. Ogni disco di una VM è un job a sé: nelle
+corse vecchie i nomi cambiano da un disco all'altro. Qui si raggruppano per corsa (vedi `raggruppa_copie`).
 
 La VM di prova si fa con `zfs clone`: non tocca la replica né l'incrementale.
 Finché la VM di prova esiste, la copia da cui nasce non si può cancellare (ZFS

@@ -22,6 +22,21 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
   riepilogo non si riesce a comporre, dopo l'ultimo tentativo arriva un avviso.
 - **Avvisi «solo errori»**: una corsa finita «con avvisi» (per esempio cartelle non lette) non mandava niente; ora
   avvisa come una fallita. Nel riepilogo l'oggetto dice quanti job hanno avvisi, invece di «tutto regolare».
+- **Repliche ZFS, copie tenute sulla destinazione**: qualunque numero si chiedesse, ne restava una sola. La copia si
+  creava sulla destinazione dopo la corsa, e la corsa seguente la distruggeva insieme a tutto ciò che è più recente
+  dell'ultimo snapshot in comune. Ora si crea sull'origine prima della corsa, arriva con la replica e sull'origine si
+  toglie a corsa finita. Il numero chiesto si raggiunge dopo altrettante corse; ogni copia in più occupa sulla
+  destinazione i blocchi cambiati. Si tolgono solo le copie di quel job (il nome porta il suo segno) e, sulla
+  destinazione, quelle col nome di prima; gli altri snapshot non si toccano. Una copia che manca dà una corsa riuscita
+  «con avvisi», non più una riga nel registro del servizio.
+- **Repliche ZFS, corse chiuse in sottofondo** (oltre l'ora, o collegamento perso): non lasciavano nessuna copia. Ora
+  la chiusura è la stessa delle altre.
+- **Replica accesa**: la corsa pianificata le riscriveva il disco. Ora, prima di scrivere, si legge quali VM usano il
+  disco di destinazione: se una è accesa, o lo stato non si legge, la corsa si ferma e avvisa. «Attiva DR» spegne i job
+  verso quella replica; tornano con «Ritorno all'originale» o a mano. **Da sapere**: chi teneva accesa una replica per
+  prova vedrà la corsa fallire finché non la spegne.
+- **Replica su un disco di un'altra VM**: la replica completa lo rinominava e poi lo distruggeva. Ora si rifiuta, sia
+  creando o modificando il job sia prima della replica completa.
 
 ## [3.71.0] - 2026-12-28
 
