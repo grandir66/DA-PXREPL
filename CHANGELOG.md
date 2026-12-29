@@ -14,6 +14,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
   questo è pubblico. Nessun effetto sulle installazioni: né il programma né `update.sh` li usano (`AGENTS.md`,
   `.gitignore`).
 
+### Corretto
+
+- **Recovery PBS, ripristino di un backup vecchio**: se `vzdump` usciva bene senza copiare niente (per esempio la VM
+  era passata a un altro nodo), il job ripristinava l'ultimo backup trovato e diceva «riuscito». Il backup appena
+  fatto non veniva mai riconosciuto. Ora si ripristina solo quello; se non c'è, il job fallisce prima del ripristino.
+
 ## [3.71.0] - 2026-12-28
 
 Copie dei NAS: la riga del job dice quali cartelle hanno un problema, che effetto ha e cosa fare. Per le copie

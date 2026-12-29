@@ -16,7 +16,7 @@ import aiohttp
 import ssl
 import urllib.parse
 
-from services import stato_ospite
+from services import posizione_backup, stato_ospite
 from services.ssh_service import ssh_service
 
 logger = logging.getLogger(__name__)
@@ -1257,7 +1257,7 @@ class PBSService:
         
         result = await ssh_service.execute(
             hostname=source_node_hostname,
-            command=vzdump_cmd,
+            command=f"{vzdump_cmd} 2>&1",  # vzdump scrive il suo registro su stderr
             port=source_node_port,
             username=source_node_user,
             key_path=source_node_key,
@@ -1266,34 +1266,36 @@ class PBSService:
         
         duration = (datetime.utcnow() - start_time).total_seconds()
         
-        if result.success or "Backup job finished successfully" in result.stdout:
-            # Cerca l'ID del backup dall'output
-            backup_id = None
-            # Pattern: backup started, backup finished, etc.
-            backup_match = re.search(r"backup '(.+?)' successful", result.stdout) or \
-                          re.search(r"creating vzdump archive '(.+?)'", result.stdout) or \
-                          re.search(r"backup-id: '?([^'\n]+)'?", result.stdout)
-            
-            if backup_match:
-                backup_id = backup_match.group(1)
-            
+        output = result.stdout or ""
+        # vzdump di una VM che non sta su quel nodo esce bene senza copiare niente: conta solo
+        # lo snapshot che dichiara, ed è quello che poi si ripristina (29/12/2026).
+        fatto, backup_id = posizione_backup.snapshot_fatto(output, vm_id_int)
+        riuscito = result.success or "Backup job finished successfully" in output
+        if riuscito and fatto and backup_id:
             return {
                 "success": True,
                 "backup_id": backup_id,
                 "message": f"Backup VM {vm_id} completato in {int(duration)}s",
-                "output": result.stdout,
+                "output": output,
                 "duration": int(duration)
             }
+        dettaglio = (result.stderr or "").strip() or " | ".join(output.strip().splitlines()[-4:]) or "nessun output"
+        if not riuscito:
+            errore = dettaglio
+        elif fatto:
+            errore = f"vzdump ha finito, ma non si legge quale backup ha fatto della VM {vm_id}: {dettaglio}"
         else:
-            return {
-                "success": False,
-                "backup_id": None,
-                "message": f"Backup fallito: {result.stderr}",
-                "output": result.stdout,
-                "error": result.stderr,
-                "duration": int(duration)
-            }
-    
+            errore = (f"vzdump è uscito senza errori ma non ha fatto il backup della VM {vm_id} "
+                      f"(forse è su un altro nodo): {dettaglio}")
+        return {
+            "success": False,
+            "backup_id": None,
+            "message": f"Backup fallito: {errore}",
+            "output": output,
+            "error": errore,
+            "duration": int(duration)
+        }
+
     async def run_restore(
         self,
         dest_node_hostname: str,
