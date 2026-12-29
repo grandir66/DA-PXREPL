@@ -42,6 +42,18 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
   riportata a uno snapshot, il giro si ferma senza scrivere e chiede «Rifai».
 - **Replica via PBS su ZFS, giro ucciso a metà**: il giro dopo buttava lo snapshot dell'ultimo stato buono e
   fotografava il disco a metà. Ora lo tiene finché un giro non riesce, e se fallisce ancora ci torna e sblocca la VM.
+- **Copie dei NAS, corsa dopo un errore**: saltava le cartelle finite prima dell'errore, anche se cambiate dopo, e
+  diceva «riuscita». Ora la corsa all'orario ricontrolla tutto; quella lanciata a mano salta solo le cartelle finite
+  nelle ultime 6 ore e lo scrive nel registro.
+- **Copie dei NAS, file non copiati**: la corsa è «con avvisi», non «riuscita». Non contano i file spariti durante la
+  copia.
+- **Copie dei NAS, cartella scelta che non c'è più**: la corsa è «fallita», non «riuscita» con zero file. Le altre
+  cartelle del job si copiano lo stesso.
+- **Copie dei NAS, copia speculare**: se l'origine è vuota (per esempio un volume non montato) sulla copia non si
+  cancella niente e la corsa è «con avvisi». Con rsync ogni passo cancella al massimo 1.000 voci
+  (`DAPX_NAS_MAX_CANCELLAZIONI`); le altre restano, con un avviso.
+- **Copie dei NAS, due job nella stessa cartella**: creando o spostando un job si rifiuta una destinazione uguale a
+  quella di un altro, o una dentro l'altra. I job già sovrapposti restano come sono.
 
 ## [3.71.0] - 2026-12-28
 
