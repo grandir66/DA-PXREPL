@@ -13,6 +13,7 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - **Note di lavoro fuori dal repository**: `CONTEXT.md` e `TASKS.md` passano in un repository privato, perché
   questo è pubblico. Nessun effetto sulle installazioni: né il programma né `update.sh` li usano (`AGENTS.md`,
   `.gitignore`).
+- **Copia file verso QNAP**: nei job nuovi la cancellazione sulla destinazione nasce spenta.
 
 ### Corretto
 
@@ -54,6 +55,14 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
   (`DAPX_NAS_MAX_CANCELLAZIONI`); le altre restano, con un avviso.
 - **Copie dei NAS, due job nella stessa cartella**: creando o spostando un job si rifiuta una destinazione uguale a
   quella di un altro, o una dentro l'altra. I job già sovrapposti restano come sono.
+- **Copia file verso QNAP, copia speculare con origine vuota** (per esempio un volume non montato): sulla copia non si
+  cancella niente e la corsa è «con avvisi». Con rsync ogni cartella ne cancella al massimo 1.000 voci per corsa
+  (`DAPX_NAS_MAX_CANCELLAZIONI`); le altre restano, con un avviso.
+- **Copia file verso QNAP, cartelle diverse nella stessa destinazione**: due cartelle con lo stesso ultimo nome
+  finivano insieme, e con la copia speculare si cancellavano a vicenda. Ora si rifiutano, anche fra job diversi. Un job
+  già fatto così fallisce e dice quali cartelle dividere.
+- **Copia file verso QNAP, sottocartella di destinazione**: veniva tolta senza dirlo. Ora si tiene, tranne per le
+  origini Synology, dove si ricrea la struttura sotto la condivisa. L'anteprima mostra il percorso vero.
 
 ## [3.71.0] - 2026-12-28
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import shutil
 import tempfile
 from collections import deque
@@ -25,6 +26,7 @@ from services.file_replication.file_replication_report import (
     report_transferred_human,
 )
 from services.file_replication.rclone_sync import (
+    AVVISO_VUOTA,
     format_rclone_progress_summary,
     merge_rclone_progress,
     parse_rclone_progress,
@@ -37,6 +39,9 @@ from services.scrittura_db import scrivi
 from services.size_utils import parse_transfer_size_to_bytes
 
 logger = logging.getLogger(__name__)
+
+_RE_FERMATE = re.compile(r"Deletions stopped due to --max-delete limit \((\d+) skipped\)")
+RSYNC_EXIT_FERMATE = 25
 
 _running: set[int] = set()
 _progress: dict[int, dict] = {}
@@ -229,8 +234,10 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
         combined_stdout: "deque[str]" = deque(maxlen=20000)
         combined_stderr: "deque[str]" = deque(maxlen=20000)
         total_bytes = 0
+        avvisi: list[str] = []
 
-        async def _run_rsync(cmd: list[str], env_extra: dict | None = None) -> None:
+        async def _run_rsync(cmd: list[str], env_extra: dict | None = None) -> int:
+            """Ritorna quante cancellazioni rsync ha lasciato indietro."""
             # Log solo argv senza password: SSHPASS resta in env, non in cmd.
             logger.info("FileReplicationJob %s rsync: %s", job_id, " ".join(cmd[:8]))
             run_env = None
@@ -257,8 +264,10 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
                     "Installare con: apt install rsync openssh-client sshpass cifs-utils"
                 ) from exc
             combined_stdout.extend(righe)
-            if codice != 0:
+            if codice not in (0, RSYNC_EXIT_FERMATE):
                 raise RuntimeError(f"rsync exit {codice}: " + "".join(righe)[-2000:])
+            ferme = sum(int(m.group(1)) for m in map(_RE_FERMATE.search, righe) if m)
+            return ferme or int(codice == RSYNC_EXIT_FERMATE)
 
         for step in sync_plan:
             if step["type"] == "rclone_sync":
@@ -286,6 +295,7 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
                     filter_file=step.get("filter_file"),
                     bandwidth_limit_kb=step.get("bandwidth_limit_kb"),
                     on_line=_on_rclone_line,
+                    avvisi=avvisi,
                 )
                 combined_stdout.extend(out)
                 combined_stderr.extend(err)
@@ -298,11 +308,27 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
                         "message": step_msg,
                     }
             elif step["type"] == "rsync":
-                await _run_rsync(step["cmd"], step.get("env") or None)
+                cmd = step["cmd"]
+                passaggio = step.get("controlla_vuota")
+                vuota = bool(passaggio) and not (os.path.isdir(passaggio) and os.listdir(passaggio))
+                if vuota:
+                    cmd = [*cmd[:-2], "--max-delete=0", *cmd[-2:]]
+                ferme = await _run_rsync(cmd, step.get("env") or None)
+                if vuota:
+                    avvisi.append(AVVISO_VUOTA.format(step["src_path"]))
+                elif ferme:
+                    avvisi.append(
+                        f"Copia speculare di «{step['src_path']}»: {ferme} voci in più sulla copia NON cancellate, "
+                        "perché sono troppe in una volta"
+                    )
 
         duration = int((datetime.utcnow() - started).total_seconds())
         final_progress = dict(_progress.get(job_id) or {})
         progress_summary = format_rclone_progress_summary(final_progress)
+        esito = "warning" if avvisi else "success"
+        if avvisi:
+            progress_summary = "; ".join(avvisi) + (f" — {progress_summary}" if progress_summary else "")
+            final_progress["summary"] = progress_summary
         if not total_bytes and final_progress.get("transferred_human"):
             total_bytes = parse_transfer_size_to_bytes(final_progress["transferred_human"])
         transferred_label = report_transferred_human(final_progress, total_bytes)
@@ -321,12 +347,12 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
         def _scrivi_esito() -> None:
             # Job e registro nello stesso commit: o tutti e due o nessuno.
             job.last_run_at = fine
-            job.last_run_status = "success"
+            job.last_run_status = esito
             job.last_run_duration_sec = duration
             job.last_bytes_transferred = total_bytes
             job.last_files_transferred = files_copied
             job.current_status = "idle"
-            log_row.status = "success"
+            log_row.status = esito
             log_row.message = report_text.split("\n")[0] if report_text else f"Replica completata in {duration}s"
             if progress_summary:
                 log_row.message = f"Replica completata in {duration}s — {progress_summary}"
@@ -342,13 +368,15 @@ async def execute_file_replication_job(job_id: int, *, triggered_by: str = "manu
             "status": "success",
             "summary": progress_summary,
             "report": report_text,
+            "warnings": avvisi,
         }
 
         await _avvisa(
             job=job,
             source=source,
             dest=dest,
-            status="success",
+            status=esito,
+            error="; ".join(avvisi) or None,
             duration=duration,
             progress=final_progress,
             total_bytes=total_bytes,

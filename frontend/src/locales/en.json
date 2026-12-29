@@ -1751,6 +1751,7 @@
     "epDestFisso": "The destination endpoint cannot be changed when editing a job.",
     "shareDest": "Destination QNAP share",
     "shareNota": "Choose only the destination QNAP share. Subfolders inherit the Synology path.",
+    "cartellaAiuto": "Choose the QNAP share or one of its subfolders: each source folder goes inside it, under its last name.",
     "shareAiuto": "Select only the QNAP share (e.g. DATI). Subfolders inherit the Synology path.",
     "mirror": "Delete from QNAP the files no longer on Synology (mirror; no source history)",
     "quando": "When to run the replication",
