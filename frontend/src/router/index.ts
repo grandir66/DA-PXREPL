@@ -32,6 +32,11 @@ const router = createRouter({
                     component: Nodes
                 },
                 {
+                    path: 'anomalie',
+                    name: 'anomalie',
+                    component: () => import('../views/Anomalie.vue')
+                },
+                {
                     path: 'vms',
                     name: 'vms',
                     component: VMs

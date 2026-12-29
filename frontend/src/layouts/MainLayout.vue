@@ -15,6 +15,10 @@
             <Icon name="home" :size="16" />
             <span>{{ t('menu.dashboard') }}</span>
           </router-link>
+          <router-link :to="{ name: 'anomalie' }" class="nav-item" active-class="active">
+            <Icon name="alert-triangle" :size="16" />
+            <span>{{ t('menu.anomalie') }}</span>
+          </router-link>
           <router-link :to="{ name: 'nodes' }" class="nav-item" active-class="active">
             <Icon name="server" :size="16" />
             <span>{{ t('menu.nodi') }}</span>

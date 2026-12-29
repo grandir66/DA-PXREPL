@@ -5,6 +5,20 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Aggiunto
+
+- **Avviso quando un PBS non è raggiungibile**: con la lettura dai PBS accesa, un PBS spento restava solo nei
+  registri. Ora parte un avviso sui canali di notifica, al massimo uno al giorno; alla prima lettura riuscita si
+  azzera, così un nuovo guasto avvisa subito (`backend/services/pbs_raccolta.py`).
+- **Pagina «Anomalie»**: un elenco solo di che cosa non va nelle destinazioni delle copie e negli host collegati,
+  con gravità, da quando (se si sa) e che cosa guardare. Prima bisognava aprire nodi, PBS e copie dei file uno
+  per uno. Controlla host che non rispondono, pool ZFS (stato, errori, spazio), servizi Proxmox, orologio,
+  storage fermi o quasi pieni, datastore PBS (spazio, riempimento previsto, garbage collection), ultimo esito di
+  verifiche, sincronizzazioni e pulizie del PBS, ultima copia verso NAS e bucket. Un dato mancante o vecchio
+  compare come «non letto», mai fra quelli a posto. Sola lettura; sull'host parte un solo comando, tenuto in
+  memoria cinque minuti. Provata con dati finti, non su host veri (`backend/services/anomalie.py`,
+  `backend/services/lettura_host.py`, `backend/routers/anomalie.py`, `frontend/src/views/Anomalie.vue`).
+
 ### Modificato
 
 - **Pagina di accesso con la grafica comune alle applicazioni Domarc**: logo su fondo scuro, nome del prodotto, campi e pulsante uguali

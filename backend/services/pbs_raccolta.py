@@ -325,7 +325,8 @@ def manda_esiti(node, finiti: List[Any], nomi: Optional[Dict[int, str]] = None) 
 SOGLIA_SPAZIO_PERC = 85      # datastore «quasi pieno»
 GIORNI_AL_PIENO = 60         # riempimento stimato entro questi giorni
 GC_FERMA_GIORNI = 3          # garbage collection non finita da più di questi giorni
-RIPETI_AVVISO_S = {"spazio": 7 * 86400, "pieno": 7 * 86400, "gc": 86400}
+MUTO_DOPO = timedelta(hours=1)  # una lettura saltata è un singhiozzo: si avvisa dopo un'ora senza dati
+RIPETI_AVVISO_S = {"spazio": 7 * 86400, "pieno": 7 * 86400, "gc": 86400, "muto": 86400}
 _CHIAVE_AVVISI = "pbs_avvisi_inviati"
 
 
@@ -431,6 +432,46 @@ async def manda_avvisi(db, node, finiti: List[Any], adesso: datetime,
     return partiti
 
 
+async def avvisa_muto(db, node, motivo: str, adesso: datetime) -> bool:
+    """Avviso per un PBS che non si riesce a leggere, al massimo uno al giorno. Torna se è partito.
+
+    Il segno sta con gli altri avvisi di stato (`_CHIAVE_AVVISI`): alla prima lettura riuscita lo
+    toglie `manda_avvisi`, così un nuovo guasto avvisa subito.
+    """
+    from database import PBSDatastoreStato, SystemConfig  # noqa: PLC0415
+    from services.notification_service import avviso_partito, notification_service  # noqa: PLC0415
+    from sqlalchemy import func  # noqa: PLC0415
+
+    ultima = db.query(func.max(PBSDatastoreStato.aggiornato)).filter(PBSDatastoreStato.node_id == node.id).scalar()
+    # «Non in linea» arriva già dopo più giri muti; per una lettura fallita si aspetta.
+    if node.is_online and ultima and adesso - ultima < MUTO_DOPO:
+        return False
+    chiave = f"muto:{node.id}"
+    riga = db.query(SystemConfig).filter(SystemConfig.key == _CHIAVE_AVVISI).first()
+    try:
+        inviati = json.loads(riga.value) if riga and riga.value else {}
+        prima = datetime.fromisoformat(inviati[chiave]) if chiave in inviati else None
+    except ValueError:
+        inviati, prima = {}, None
+    if prima and (adesso - prima).total_seconds() < RIPETI_AVVISO_S["muto"]:
+        return False
+    da = f"ultima lettura riuscita il {ultima:%d/%m/%Y alle %H:%M} UTC" if ultima else "non è mai stato letto"
+    r = await notification_service.send_job_notification(
+        job_name=f"PBS {node.name} non raggiungibile", status="failed", source=node.name, destination="—",
+        details=f"{motivo}; {da}. Spazi, verifiche e sincronizzazioni di questo PBS non si conoscono.",
+        is_scheduled=True, notify_mode="always", job_type="backup", esito_registrato=True)
+    if not avviso_partito(r, "PBS non raggiungibile"):
+        return False
+    inviati[chiave] = adesso.isoformat()
+    if riga is None:
+        riga = SystemConfig(key=_CHIAVE_AVVISI, category="pbs", value_type="json",
+                            description="Avvisi di stato dei PBS già mandati (chiave → quando)")
+        db.add(riga)
+    riga.value = json.dumps(inviati)
+    db.commit()
+    return True
+
+
 async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str, Any]:
     """Un giro su un nodo PBS. Solleva se il PBS non risponde o risponde male.
 
@@ -524,6 +565,15 @@ async def raccogli_nodo(db, node, adesso: Optional[datetime] = None) -> Dict[str
             "task_finiti": len(finiti), "esiti_mandati": mandati, "avvisi": avvisi, "primo_giro": primo_giro}
 
 
+async def _prova_avviso_muto(db, node, motivo: str) -> None:
+    """Un avviso non partito non ferma la raccolta dagli altri PBS."""
+    try:
+        await avvisa_muto(db, node, motivo, datetime.utcnow())
+    except Exception as e:  # noqa: BLE001
+        db.rollback()
+        logger.warning(f"PBS {node.name}: avviso di PBS non raggiungibile non mandato: {e}")
+
+
 _ultimo_giro: Dict[str, Any] = {"quando": None, "nodi": {}}
 
 
@@ -536,6 +586,7 @@ async def raccogli_tutti(db) -> Dict[str, Any]:
     for node in nodi:
         if not node.is_online and (node.hostname or "").strip().lower() not in LOCALI:
             esiti[node.name] = {"errore": "nodo non in linea"}
+            await _prova_avviso_muto(db, node, "il nodo non è in linea")
             continue
         try:
             esiti[node.name] = await raccogli_nodo(db, node)
@@ -543,6 +594,7 @@ async def raccogli_tutti(db) -> Dict[str, Any]:
             db.rollback()
             logger.warning(f"Raccolta dal PBS {node.name} non riuscita: {e}")
             esiti[node.name] = {"errore": str(e)[:300]}
+            await _prova_avviso_muto(db, node, str(e)[:300])
     _ultimo_giro["quando"] = datetime.utcnow().isoformat() + "Z"
     _ultimo_giro["nodi"] = esiti
     return esiti
