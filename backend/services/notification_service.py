@@ -208,7 +208,9 @@ class NotificationService:
             )
             return {"sent": False, "reason": f"notify_mode_{notify_mode}"}
 
-        if notify_mode == "failure" and status != "failed":
+        # «Con avvisi» conta come errore: è una corsa che ha lasciato fuori
+        # qualcosa, e chi ha scelto «solo errori» non lo sapeva (29/12/2026).
+        if notify_mode == "failure" and status not in ("failed", "warning"):
             logger.debug(f"Notifica solo per errori, job {job_name} ha status {status}")
             return {"sent": False, "reason": "notify_mode_failure_only"}
         
@@ -472,7 +474,7 @@ class NotificationService:
             file_repl_jobs = db.query(FileReplicationJob).filter(FileReplicationJob.is_active == True).all()
 
             # Moduli aggiuntivi (import lazy: evita dipendenze circolari all'avvio)
-            from database import BackupJob, HostBackupJob, MigrationJob, FileEndpoint
+            from database import BackupJob, HostBackupJob, MigrationJob, FileEndpoint, ReplicaPBSJob
             from services.nas_sync.models import NasSyncJob
             from services.vm_snapshot.models import VmSnapshotJob
             backup_pbs_jobs = db.query(BackupJob).filter(BackupJob.is_active == True).all()
@@ -481,8 +483,10 @@ class NotificationService:
             nas_sync_jobs_q = db.query(NasSyncJob).filter(NasSyncJob.is_active == True).all()
             vm_snapshot_jobs_q = db.query(VmSnapshotJob).filter(VmSnapshotJob.is_active == True).all()
 
+            replica_pbs_jobs = db.query(ReplicaPBSJob).filter(ReplicaPBSJob.is_active == True).all()
+
             all_job_lists = [
-                sync_jobs, recovery_jobs, file_repl_jobs,
+                sync_jobs, recovery_jobs, file_repl_jobs, replica_pbs_jobs,
                 backup_pbs_jobs, host_backup_jobs, migration_jobs_q,
                 nas_sync_jobs_q, vm_snapshot_jobs_q,
             ]
@@ -725,7 +729,7 @@ class NotificationService:
                 dur = sum(l.duration or 0 for l in logs)
                 l_err = l_err_t = None
                 for l in logs:
-                    if l.status == "failed" and l.error:
+                    if l.status in ("failed", "warning") and l.error:
                         l_err = l.error[:200]
                         l_err_t = l.started_at.strftime("%H:%M") if l.started_at else None
                         break
@@ -755,11 +759,6 @@ class NotificationService:
                     "type": jtype,
                     "notifica": getattr(job, "notify_mode", None) or "daily",
                     "in_ritardo": _in_ritardo(job),
-                    "esito_finale": (job_logs[0].status if job_logs else None),
-                    "tentativi_max": (
-                        max((getattr(l, "attempt_number", 1) or 1) for l in job_logs)
-                        if job_logs else 1
-                    ),
                     "schedule": getattr(job, "schedule", None) or "Manuale",
                     "runs_24h": runs,
                     "success_24h": ok,
@@ -780,6 +779,20 @@ class NotificationService:
 
             node_by_id = {n.id: n for n in db.query(Node).all()}
             ep_by_id = {e.id: e for e in db.query(FileEndpoint).all()}
+
+            for job in replica_pbs_jobs:
+                src = node_by_id.get(job.source_node_id)
+                dst = node_by_id.get(job.dest_node_id)
+                _append(
+                    job, "replica_pbs", ["replica_pbs"],
+                    vm_name=job.vm_name, vm_id=job.vm_id,
+                    source_node=src.name if src else "N/A",
+                    dest_node=dst.name if dst else "N/A",
+                    source_dataset=f"vm/{job.vm_id}",
+                    dest_dataset=f"{job.dest_storage}, vm/{job.dest_vm_id}",
+                    last_status=job.last_status or "never_run",
+                    last_run=_fmt_last_run(job.last_run),
+                )
 
             for job in backup_pbs_jobs:
                 src = node_by_id.get(job.source_node_id)

@@ -253,3 +253,19 @@ def test_attiva_dr_non_ricodifica_la_descrizione(client, operator_token, nodi, j
     assert r.status_code == 200, r.text
     qm_set = [c for _, c in comandi if c.startswith("qm set")][0]
     assert "%" not in qm_set and f"smbios1 originale: uuid={UUID_ORIG}" in qm_set
+
+
+def test_attiva_dr_spegne_i_job_della_replica(client, operator_token, db, nodi, job):
+    """Accesi, la corsa dopo riporterebbe indietro il disco della replica in produzione (29/12/2026)."""
+    src, dst = nodi
+    altro = SyncJob(name="VM 101 altrove", source_node_id=src.id, dest_node_id=src.id, vm_id=101, dest_vm_id=8101,
+                    source_dataset="rpool/data/vm-101-disk-0", dest_dataset="x/vm-101-disk-0", is_active=True)
+    db.add(altro)
+    db.commit()
+    finto, _ = _ssh(CONFIG_REPLICA)
+    with patch("routers.vms.ssh_service.execute", finto), patch("services.proxmox_service.ssh_service.execute", finto):
+        r = _post(client, operator_token, dst.id, {"confirm": "ATTIVA"})
+    assert r.status_code == 200, r.text
+    db.refresh(job); db.refresh(altro)
+    assert job.is_active is False and altro.is_active is True
+    assert r.json()["job_spenti"] == [job.id]

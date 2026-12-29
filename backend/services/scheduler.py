@@ -483,11 +483,13 @@ class SchedulerService:
             # posta per conto loro — quindi perderlo vuol dire non sapere
             # niente per 24 ore.
             logger.info("Invio riepilogo giornaliero...")
+            errore = None
             try:
                 result = await notification_service.send_daily_summary()
                 consegnato = _riepilogo_consegnato(result)
             except Exception as e:
                 logger.error(f"Errore invio riepilogo giornaliero: {e}")
+                errore = f"{type(e).__name__}: {e}"
                 consegnato = False
 
             if consegnato is False:
@@ -504,6 +506,17 @@ class SchedulerService:
                     "oggi nessuno saprà com'è andata. Controllare SMTP/webhook/Telegram.",
                     _MAX_TENTATIVI_RIEPILOGO,
                 )
+                if errore:
+                    # Non è la posta: è il riepilogo che non si compone. Chi lo
+                    # aspetta deve saperlo, i canali di solito funzionano.
+                    try:
+                        await notification_service.send_job_notification(
+                            job_name="Riepilogo giornaliero", status="failed", source="Scheduler DAPX",
+                            destination="—", job_type="scheduler", notify_mode="always",
+                            error=f"Il riepilogo di oggi non si è potuto comporre: {errore}",
+                        )
+                    except Exception as e:
+                        logger.error(f"Avviso di riepilogo mancato non inviato: {e}")
             elif consegnato:
                 logger.info(f"Riepilogo giornaliero inviato: {result.get('channels', {})}")
             else:
