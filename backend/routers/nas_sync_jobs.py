@@ -14,6 +14,7 @@ from database import FileEndpoint, FileEndpointType, JobLog, get_db
 from routers.auth import User, get_current_user, require_operator
 from services.file_replication.path_utils import compact_source_paths
 from services.nas_sync.capabilities import ENGINE_RCLONE, ENGINE_RCLONE_S3, resolve_capabilities, resolve_engine
+from services.nas_sync.destinazione import controlla_sovrapposte
 from services.nas_sync.destinazione_s3 import cartella_dal_nome, controlla_destinazione
 from services.nas_sync.diritti import controlla_diritti, mappa_origine
 from services.nas_sync.du_catalog import (
@@ -272,6 +273,10 @@ async def create_job(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         dest_base_path = "/" + cartella
+    try:
+        controlla_sovrapposte(db, dest, engine, dest_base_path, compact_source_paths(body.source_paths))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     job = NasSyncJob(
         name=body.name,
         description=body.description,
@@ -361,6 +366,18 @@ async def update_job(
     if job.resolved_engine == ENGINE_RCLONE_S3:
         # La cartella nel bucket non si sposta: le copie già fatte resterebbero sotto il nome di prima.
         data.pop("dest_base_path", None)
+    # Solo se cambia dove scrive o diventa speculare: un job già sovrapposto deve restare modificabile.
+    if any(data.get(k) is not None and data[k] != getattr(job, k) for k in ("source_paths", "dest_base_path")) or (
+        data.get("delete_on_dest") and not job.delete_on_dest
+    ):
+        dest = db.query(FileEndpoint).filter(FileEndpoint.id == job.dest_endpoint_id).first()
+        try:
+            if dest:
+                controlla_sovrapposte(db, dest, job.resolved_engine, data.get("dest_base_path") or job.dest_base_path,
+                                      data.get("source_paths") or job.source_paths or [], escluso=job.id)
+        except ValueError as exc:
+            db.rollback()
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     for key, value in data.items():
         setattr(job, key, value)
     job.updated_at = datetime.utcnow()

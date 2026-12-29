@@ -17,6 +17,44 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ### Corretto
 
+- **Riepilogo giornaliero, repliche via PBS**: mancavano. Con gli avvisi su «solo nel riepilogo», che è la scelta di
+  partenza, una replica via PBS fallita non si vedeva in nessuna mail. Ora hanno la loro sezione.
+- **Riepilogo giornaliero senza repliche ZFS**: su un impianto di soli backup o sole copie di NAS non partiva. Se il
+  riepilogo non si riesce a comporre, dopo l'ultimo tentativo arriva un avviso.
+- **Avvisi «solo errori»**: una corsa finita «con avvisi» (per esempio cartelle non lette) non mandava niente; ora
+  avvisa come una fallita. Nel riepilogo l'oggetto dice quanti job hanno avvisi, invece di «tutto regolare».
+- **Repliche ZFS, copie tenute sulla destinazione**: qualunque numero si chiedesse, ne restava una sola. La copia si
+  creava sulla destinazione dopo la corsa, e la corsa seguente la distruggeva insieme a tutto ciò che è più recente
+  dell'ultimo snapshot in comune. Ora si crea sull'origine prima della corsa, arriva con la replica e sull'origine si
+  toglie a corsa finita. Il numero chiesto si raggiunge dopo altrettante corse; ogni copia in più occupa sulla
+  destinazione i blocchi cambiati. Si tolgono solo le copie di quel job (il nome porta il suo segno) e, sulla
+  destinazione, quelle col nome di prima; gli altri snapshot non si toccano. Una copia che manca dà una corsa riuscita
+  «con avvisi», non più una riga nel registro del servizio.
+- **Repliche ZFS, corse chiuse in sottofondo** (oltre l'ora, o collegamento perso): non lasciavano nessuna copia. Ora
+  la chiusura è la stessa delle altre.
+- **Replica accesa**: la corsa pianificata le riscriveva il disco. Ora, prima di scrivere, si legge quali VM usano il
+  disco di destinazione: se una è accesa, o lo stato non si legge, la corsa si ferma e avvisa. «Attiva DR» spegne i job
+  verso quella replica; tornano con «Ritorno all'originale» o a mano. **Da sapere**: chi teneva accesa una replica per
+  prova vedrà la corsa fallire finché non la spegne.
+- **Replica su un disco di un'altra VM**: la replica completa lo rinominava e poi lo distruggeva. Ora si rifiuta, sia
+  creando o modificando il job sia prima della replica completa.
+- **Replica via PBS accesa e poi spenta**: il giro dopo scriveva i soli blocchi cambiati all'origine e lasciava quelli
+  cambiati dalla replica, un disco misto dato per riuscito. Ora, se dopo l'ultimo giro la replica è stata accesa o
+  riportata a uno snapshot, il giro si ferma senza scrivere e chiede «Rifai».
+- **Replica via PBS su ZFS, giro ucciso a metà**: il giro dopo buttava lo snapshot dell'ultimo stato buono e
+  fotografava il disco a metà. Ora lo tiene finché un giro non riesce, e se fallisce ancora ci torna e sblocca la VM.
+- **Copie dei NAS, corsa dopo un errore**: saltava le cartelle finite prima dell'errore, anche se cambiate dopo, e
+  diceva «riuscita». Ora la corsa all'orario ricontrolla tutto; quella lanciata a mano salta solo le cartelle finite
+  nelle ultime 6 ore e lo scrive nel registro.
+- **Copie dei NAS, file non copiati**: la corsa è «con avvisi», non «riuscita». Non contano i file spariti durante la
+  copia.
+- **Copie dei NAS, cartella scelta che non c'è più**: la corsa è «fallita», non «riuscita» con zero file. Le altre
+  cartelle del job si copiano lo stesso.
+- **Copie dei NAS, copia speculare**: se l'origine è vuota (per esempio un volume non montato) sulla copia non si
+  cancella niente e la corsa è «con avvisi». Con rsync ogni passo cancella al massimo 1.000 voci
+  (`DAPX_NAS_MAX_CANCELLAZIONI`); le altre restano, con un avviso.
+- **Copie dei NAS, due job nella stessa cartella**: creando o spostando un job si rifiuta una destinazione uguale a
+  quella di un altro, o una dentro l'altra. I job già sovrapposti restano come sono.
 - **Copia file verso QNAP, copia speculare con origine vuota** (per esempio un volume non montato): sulla copia non si
   cancella niente e la corsa è «con avvisi». Con rsync ogni cartella ne cancella al massimo 1.000 voci per corsa
   (`DAPX_NAS_MAX_CANCELLAZIONI`); le altre restano, con un avviso.

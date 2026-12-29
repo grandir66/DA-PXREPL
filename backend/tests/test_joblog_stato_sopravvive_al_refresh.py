@@ -15,8 +15,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from database import JobLog, Node, SyncJob
-from services.ssh_service import SSHResult
 from tests.conftest import TestingSessionLocal
+from tests.test_job_segue_la_vm import ssh_finto
 
 
 @pytest.fixture
@@ -43,7 +43,7 @@ async def _corsa(db, jid, n1_id, esito_syncoid):
     with patch("database.SessionLocal", side_effect=lambda: TestingSessionLocal(autoflush=False)), \
          patch("services.syncoid_service.syncoid_service.run_sync", AsyncMock(return_value=esito_syncoid)), \
          patch("services.ssh_service.ssh_service.execute",
-               AsyncMock(return_value=SSHResult(success=True, stdout="ZFS/replica\n", stderr="", exit_code=0))), \
+               AsyncMock(side_effect=ssh_finto)), \
          patch("services.sync_job_execution._poll_sync_progress", AsyncMock()), \
          patch("services.sync_job_execution.send_job_notification_helper", AsyncMock()), \
          patch("services.sync_job_execution._try_register_vm_after_sync", AsyncMock()):

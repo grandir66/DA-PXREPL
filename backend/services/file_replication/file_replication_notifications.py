@@ -35,7 +35,7 @@ async def notify_file_replication_result(
     )
     if job.notify_mode == "never":
         return
-    if job.notify_mode == "failure" and status != "failed":
+    if job.notify_mode == "failure" and status not in ("failed", "warning"):
         return
     if status == "success" and job.notify_mode not in ("always", "daily"):
         return
