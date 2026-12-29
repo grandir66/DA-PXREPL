@@ -14,6 +14,15 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
   questo è pubblico. Nessun effetto sulle installazioni: né il programma né `update.sh` li usano (`AGENTS.md`,
   `.gitignore`).
 
+### Corretto
+
+- **Riepilogo giornaliero, repliche via PBS**: mancavano. Con gli avvisi su «solo nel riepilogo», che è la scelta di
+  partenza, una replica via PBS fallita non si vedeva in nessuna mail. Ora hanno la loro sezione.
+- **Riepilogo giornaliero senza repliche ZFS**: su un impianto di soli backup o sole copie di NAS non partiva. Se il
+  riepilogo non si riesce a comporre, dopo l'ultimo tentativo arriva un avviso.
+- **Avvisi «solo errori»**: una corsa finita «con avvisi» (per esempio cartelle non lette) non mandava niente; ora
+  avvisa come una fallita. Nel riepilogo l'oggetto dice quanti job hanno avvisi, invece di «tutto regolare».
+
 ## [3.71.0] - 2026-12-28
 
 Copie dei NAS: la riga del job dice quali cartelle hanno un problema, che effetto ha e cosa fare. Per le copie

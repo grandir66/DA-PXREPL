@@ -50,6 +50,7 @@ class Tipologia:
 # notte e che deve essere andato bene, poi le operazioni occasionali.
 TIPOLOGIE: tuple[Tipologia, ...] = (
     Tipologia("sync", "REPL-VM", "Replica VM (ZFS/BTRFS)"),
+    Tipologia("replica_pbs", "REPL-PBS", "Replica VM via PBS"),
     Tipologia("vm_snapshot", "SNAPSHOT", "Snapshot VM pianificati"),
     Tipologia("file_replication", "DATI", "Replica file e cartelle"),
     Tipologia("nas_sync", "NAS", "Sincronizzazione verso NAS"),
@@ -260,6 +261,12 @@ def conta_fermi(sezioni: list[dict[str, Any]]) -> int:
     return sum(1 for s in sezioni for j in s["jobs"] if _stato(j) in ("fermo", "saltato"))
 
 
+def conta_avvisi(sezioni: list[dict[str, Any]]) -> int:
+    """Quanti job hanno finito «con avvisi»: non sono falliti, ma qualcosa è
+    rimasto fuori, e «tutto regolare» nell'oggetto non è vero (29/12/2026)."""
+    return sum(1 for s in sezioni for j in s["jobs"] if _stato(j) == "warning")
+
+
 def _riga_esclusi(esclusi: list[str]) -> str:
     """Il conto dei silenziati, con il singolare che non stona."""
     if len(esclusi) == 1:
@@ -275,7 +282,7 @@ def _colore_sezione(sezione: dict[str, Any]) -> str:
     """Il colore della barra dice, scorrendo il margine, dove guardare."""
     if sezione["falliti"]:
         return ml.ROSSO
-    if any(_stato(j) in ("fermo", "saltato") for j in sezione["jobs"]):
+    if any(_stato(j) in ("fermo", "saltato", "warning") for j in sezione["jobs"]):
         return ml.AMBRA
     if sezione["esecuzioni"] == 0:
         return ml.MUTED
@@ -299,12 +306,15 @@ def oggetto_mail(summary: dict[str, Any], *, impianto: str) -> str:
     if fermi:
         quali = "job pianificato non è partito" if fermi == 1 else "job pianificati non sono partiti"
         return f"⚠️ {impianto} — {fermi} {quali}"
+    avvisi = conta_avvisi(sezioni)
+    if avvisi:
+        return f"⚠️ {impianto} — {avvisi} job con avvisi"
     if corse == 0:
         return f"⏸️ {impianto} — nessuna esecuzione nelle ultime 24 ore"
     return f"✅ {impianto} — {corse} esecuzioni, tutto regolare"
 
 
-def _occhiello(falliti: int, fermi: int) -> str:
+def _occhiello(falliti: int, fermi: int, avvisi: int = 0) -> str:
     """La riga sotto il titolo: dice per cosa vale la pena leggere oltre."""
     pezzi = []
     if falliti:
@@ -314,6 +324,8 @@ def _occhiello(falliti: int, fermi: int) -> str:
             "1 job pianificato non è partito" if fermi == 1
             else f"{fermi} job pianificati non sono partiti"
         )
+    if avvisi:
+        pezzi.append(f"{avvisi} job con avvisi")
     if not pezzi:
         return "Ultime 24 ore, nessun guasto"
     return " · ".join(pezzi) + " nelle ultime 24 ore"
@@ -375,7 +387,7 @@ def render_html(summary: dict[str, Any], *, impianto: str, adesso: datetime | No
 
     return ml.documento(
         titolo=f"Riepilogo {impianto}",
-        occhiello=_occhiello(falliti, fermi),
+        occhiello=_occhiello(falliti, fermi, conta_avvisi(sezioni)),
         corpo=corpo,
         piede=piede,
     )
