@@ -596,6 +596,7 @@ const vClickOutside = {
                     compact :max-rows="2"
                     :source-paths="job.source_paths || []"
                     :dest-share-path="job.dest_staging_path"
+                    :solo-nome="job.source_endpoint_type !== 'synology'"
                     :source-label="job.source_endpoint_name"
                     :dest-label="job.dest_endpoint_name"
                   />

@@ -90,7 +90,7 @@ class FileReplicationJobCreate(BaseModel):
     source_paths: list[str] = Field(min_length=1)
     dest_staging_path: str
     sync_method: str = "rsync_ssh"
-    delete_on_dest: bool = True
+    delete_on_dest: bool = False
     on_source_delete: str = "keep"
     exclude_presets: list[str] = Field(default_factory=lambda: ["nas_snapshots", "system_files"])
     exclude_patterns: list[str] = Field(default_factory=list)
@@ -154,6 +154,7 @@ class FileReplicationJobOut(BaseModel):
     notify_subject: Optional[str] = None
     source_endpoint_name: Optional[str] = None
     dest_endpoint_name: Optional[str] = None
+    source_endpoint_type: Optional[str] = None
     last_run_error: Optional[str] = None
 
     class Config:

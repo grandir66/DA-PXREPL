@@ -17,18 +17,21 @@ const props = withDefaults(
     /** Una riga di contesto endpoint/share */
     showHeader?: boolean
     maxRows?: number
+    /** Copia verso QNAP da un'origine non Synology */
+    soloNome?: boolean
   }>(),
   {
     compact: false,
     showHeader: false,
     maxRows: 0,
+    soloNome: false,
   },
 )
 
 const destShare = computed(() => normalizeQnapDestShare(props.destSharePath))
 const shareLabel = computed(() => formatDestShareLabel(destShare.value))
 
-const rows = computed(() => buildFileReplMappings(props.sourcePaths, destShare.value))
+const rows = computed(() => buildFileReplMappings(props.sourcePaths, props.destSharePath, props.soloNome))
 
 const visibleRows = computed(() => {
   if (!props.maxRows || props.maxRows <= 0) return rows.value
