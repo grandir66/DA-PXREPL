@@ -43,6 +43,8 @@ from services.sync_job_execution import (
     _run_sync_job_background,
 )
 from services.sync_job_reconciliation import (
+    TIPI_REGISTRO_PAGINA,
+    TIPI_REGISTRO_SYNC,
     reconcile_pending_vm_registrations,
     reconcile_sync_jobs_after_restart,
     _reconcile_running_sync_jobs_once,
@@ -993,7 +995,7 @@ async def get_job_logs(
         raise HTTPException(status_code=403, detail="Accesso negato")
 
     logs = db.query(JobLog).filter(
-        JobLog.job_id == job_id
+        JobLog.job_id == job_id, JobLog.job_type.in_(TIPI_REGISTRO_PAGINA)
     ).order_by(JobLog.started_at.desc()).limit(limit).all()
 
     return logs
@@ -1037,7 +1039,7 @@ async def get_job_progress(
 
     last_log = (
         db.query(JobLog)
-        .filter(JobLog.job_id == job_id)
+        .filter(JobLog.job_id == job_id, JobLog.job_type.in_(TIPI_REGISTRO_SYNC))
         .order_by(JobLog.started_at.desc())
         .first()
     )

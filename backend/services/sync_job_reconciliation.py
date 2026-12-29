@@ -19,6 +19,13 @@ from services.vm_group_sync_service import vm_group_sync_complete as _vm_group_s
 
 logger = logging.getLogger(__name__)
 
+# Ogni tipo di job ha la sua numerazione: senza il tipo si legge il registro di un altro job.
+TIPI_REGISTRO_SYNC = ("sync", "sync_btrfs", "sync_pve_native")
+# Nella pagina del job anche le operazioni a mano sulla sua VM, registrate col suo numero.
+TIPI_REGISTRO_PAGINA = TIPI_REGISTRO_SYNC + (
+    "activate_dr", "riallinea_identita", "ritorno_prepara", "ritorno_completa", "ritorno_annulla",
+)
+
 _DIRECT_SYNC_MAX_AGE = {
     "pve_native": timedelta(hours=8),
     "btrfs_send": timedelta(hours=3),
@@ -32,10 +39,11 @@ async def _is_direct_sync_process_active(job, source, dest) -> bool:
 
     sync_method = job.sync_method or SyncMethod.SYNCOID.value
     if sync_method == SyncMethod.PVE_NATIVE.value:
-        pattern = r"vzdump|qmrestore|pct restore|scp.*\.(vma|tar)"
+        # Le parentesi quadre: così il comando che cerca non trova sé stesso.
+        pattern = r"[v]zdump|[q]mrestore|[p]ct restore|[s]cp .*\.(vma|tar)"
         hosts = [source, dest]
     elif sync_method == SyncMethod.BTRFS_SEND.value:
-        pattern = r"btrfs send|btrfs receive"
+        pattern = r"[b]trfs send|[b]trfs receive"
         hosts = [source, dest]
     else:
         return False
@@ -52,8 +60,7 @@ async def _is_direct_sync_process_active(job, source, dest) -> bool:
                 key_path=node.ssh_key_path,
                 timeout=15,
             )
-            out = (result.stdout or "").strip()
-            if out and "pgrep" not in out.lower():
+            if any(r.strip() and "pgrep" not in r for r in (result.stdout or "").splitlines()):
                 return True
         except Exception:
             continue
@@ -139,7 +146,7 @@ def reconcile_stale_job_logs(db) -> int:
     )
     for log in logs:
         job = None
-        if log.job_id is not None:
+        if log.job_id is not None and log.job_type in TIPI_REGISTRO_SYNC:
             job = db.query(SyncJob).filter(SyncJob.id == log.job_id).first()
         if repair_terminal_job_log(log, job):
             fixed += 1
@@ -162,7 +169,7 @@ async def _reconcile_running_sync_jobs_once() -> None:
             sync_method = job.sync_method or SyncMethod.SYNCOID.value
             log = (
                 db.query(JobLog)
-                .filter(JobLog.job_id == job.id)
+                .filter(JobLog.job_id == job.id, JobLog.job_type.in_(TIPI_REGISTRO_SYNC))
                 .order_by(JobLog.started_at.desc())
                 .first()
             )
@@ -284,7 +291,7 @@ async def reconcile_pending_vm_registrations() -> None:
                 continue
             log = (
                 db.query(JobLog)
-                .filter(JobLog.job_id == job.id)
+                .filter(JobLog.job_id == job.id, JobLog.job_type.in_(TIPI_REGISTRO_SYNC))
                 .order_by(JobLog.started_at.desc())
                 .first()
             )

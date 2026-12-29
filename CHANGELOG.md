@@ -66,6 +66,14 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 - **Recovery PBS, ripristino di un backup vecchio**: se `vzdump` usciva bene senza copiare niente (per esempio la VM
   era passata a un altro nodo), il job ripristinava l'ultimo backup trovato e diceva «riuscito». Il backup appena
   fatto non veniva mai riconosciuto. Ora si ripristina solo quello; se non c'è, il job fallisce prima del ripristino.
+- **Replica nativa (vzdump), archivio sbagliato**: con gzip, lzo o senza compressione prendeva un archivio `.zst`
+  vecchio, lo ripristinava come nuovo e poi lo cancellava dall'origine. Ora usa solo l'archivio che `vzdump` dice di
+  aver creato. Senza compressione `vzdump` rifiutava il comando: ora parte.
+- **Repliche dopo un riavvio**: l'esito si leggeva anche dal registro di job di altro tipo con lo stesso numero. Una
+  replica poteva restare «in corso» per sempre, o risultare riuscita mentre lavorava ancora. Lo stesso per il registro
+  e l'avanzamento mostrati nella pagina.
+- **Repliche native e BTRFS lunghe**: dopo 8 ore (3 per BTRFS) erano date per fallite anche se ancora al lavoro,
+  perché il controllo dei processi scartava la propria risposta.
 
 ## [3.71.0] - 2026-12-28
 
