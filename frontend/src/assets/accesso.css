@@ -187,7 +187,7 @@
 }
 .accesso .riserva summary::-webkit-details-marker { display: none;
 }
-.accesso .riserva summary::before { content: "› "; color: var(--cian); font-weight: 700;
+.accesso .riserva summary::before { content: "› "; color: var(--cian-cupo); font-weight: 700;
 }
 .accesso .riserva[open] summary::before { content: "⌄ ";
 }
@@ -243,7 +243,7 @@
   position: relative;
   z-index: 1;
   margin: 1.4rem 0 0;
-  font-size: .8rem;
+  font-size: .82rem;
   color: rgba(215, 230, 239, .55);
   letter-spacing: .04em;
 }
