@@ -35,6 +35,9 @@ mostrato; una lettura del PBS senza i task non passa più per riuscita.
 **3.71.0**: copie dei NAS, ogni cartella segnalata dice il suo caso e cosa
 fare; per S3 e SMB si prova dalla condivisa, non da SSH.
 
+**3.72.0**: le copie delle repliche ZFS restano davvero; una replica accesa
+non viene più riscritta; file non copiati = corsa «con avvisi».
+
 **Trappola corrente**: il rilascio si fa solo da `main` e finisce alla
 release di GitHub (`.claude/rules/rilascio.md`): l'8 settembre una versione
 nata su un ramo 35 commit indietro non arrivò mai su `main`.

@@ -5,6 +5,20 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+## [3.72.0] - 2026-12-29
+
+Correzioni a repliche, copie dei NAS, recovery e avvisi: esiti che dicevano «riuscita» quando non lo era, copie che
+non restavano, repliche accese riscritte. **Conviene aggiornare**, a corse ferme. Le repliche ZFS e via PBS sono state
+provate su una VM di prova; le copie dei NAS, la copia verso QNAP e il recovery PBS no.
+
+### Da sapere prima di aggiornare
+
+- **Le copie delle repliche ZFS restano davvero**: se un job ne chiede più di una, sulla destinazione se ne accumulano
+  fino a quel numero, una per corsa, e occupano i blocchi cambiati. Prima di aggiornare conviene guardare lo spazio.
+- **Una replica accesa ferma la corsa**: il job risulta fallito e avvisa finché la replica non si spegne.
+- **Una replica via PBS che è stata accesa** va rifatta con «Rifai»: il giro dopo si ferma senza scrivere.
+- **File non copiati**: la corsa è «con avvisi», non più «riuscita», e manda un avviso anche con «solo errori».
+
 ### Modificato
 
 - **Documenti, commenti e prove**: tolti o resi generici nomi di clienti e di macchine e indirizzi interni; alcune
