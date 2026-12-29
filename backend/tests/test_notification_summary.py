@@ -98,7 +98,7 @@ def test_tutte_le_tipologie_del_prodotto_hanno_una_sigla():
     """Se qualcuno aggiunge un modulo e scorda la sigla, il riepilogo lo dice."""
     tipi_noti = {t.chiave for t in r.TIPOLOGIE}
     assert tipi_noti == {
-        "sync", "vm_snapshot", "file_replication", "nas_sync",
+        "sync", "replica_pbs", "vm_snapshot", "file_replication", "nas_sync",
         "backup", "recovery", "host_backup", "migration",
     }
 

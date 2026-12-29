@@ -16,6 +16,12 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ### Corretto
 
+- **Riepilogo giornaliero, repliche via PBS**: mancavano. Con gli avvisi su «solo nel riepilogo», che è la scelta di
+  partenza, una replica via PBS fallita non si vedeva in nessuna mail. Ora hanno la loro sezione.
+- **Riepilogo giornaliero senza repliche ZFS**: su un impianto di soli backup o sole copie di NAS non partiva. Se il
+  riepilogo non si riesce a comporre, dopo l'ultimo tentativo arriva un avviso.
+- **Avvisi «solo errori»**: una corsa finita «con avvisi» (per esempio cartelle non lette) non mandava niente; ora
+  avvisa come una fallita. Nel riepilogo l'oggetto dice quanti job hanno avvisi, invece di «tutto regolare».
 - **Repliche ZFS, copie tenute sulla destinazione**: qualunque numero si chiedesse, ne restava una sola. La copia si
   creava sulla destinazione dopo la corsa, e la corsa seguente la distruggeva insieme a tutto ciò che è più recente
   dell'ultimo snapshot in comune. Ora si crea sull'origine prima della corsa, arriva con la replica e sull'origine si
