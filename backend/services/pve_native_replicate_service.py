@@ -57,6 +57,7 @@ _HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-]*$")
 _STORAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-.]*$")
 _DUMP_DIR_RE = re.compile(r"^/[A-Za-z0-9_./\-]+$")
 _COMPRESS_ALLOWED = {"none", "lzo", "gzip", "zstd"}
+_RE_ARCHIVIO = r"creating vzdump archive '({cartella}/vzdump-{tipo}-{vmid}-[0-9_\-]+\.(?:vma|tar)(?:\.\w+)?)'"
 
 
 class PveNativeReplicateService:
@@ -141,7 +142,7 @@ class PveNativeReplicateService:
         vzdump_cmd_parts = [
             "vzdump", str(int(vm_id)),
             "--mode", "snapshot",
-            "--compress", compress,
+            "--compress", "0" if compress == "none" else compress,  # vzdump non conosce «none»
             "--dumpdir", dump_dir,
             "--remove", "0",
         ]
@@ -151,7 +152,7 @@ class PveNativeReplicateService:
 
         r = await ssh_service.execute(
             hostname=source_host,
-            command=vzdump_cmd,
+            command=f"{vzdump_cmd} 2>&1",  # vzdump scrive il suo registro su stderr
             port=source_port,
             username=source_user,
             key_path=source_key,
@@ -163,21 +164,19 @@ class PveNativeReplicateService:
                 "vzdump", started, vzdump_cmd,
             )
 
-        # --- 4) trova archivio creato ---
-        find_cmd = (
-            f"ls -t {shlex.quote(dump_dir)}/vzdump-{vm_type}-{int(vm_id)}-*.vma.zst "
-            f"{shlex.quote(dump_dir)}/vzdump-{vm_type}-{int(vm_id)}-*.tar.zst 2>/dev/null | head -1"
+        # --- 4) archivio creato: il nome lo dice vzdump ---
+        # Cercare «il più recente» nella cartella prendeva quello di un'altra corsa, lo
+        # ripristinava come nuovo e poi lo cancellava dall'origine (29/12/2026).
+        archivio = re.search(
+            _RE_ARCHIVIO.format(cartella=re.escape(dump_dir.rstrip("/")), tipo=vm_type, vmid=int(vm_id)), r.stdout or "",
         )
-        r2 = await ssh_service.execute(
-            hostname=source_host, command=find_cmd, port=source_port,
-            username=source_user, key_path=source_key, timeout=15,
-        )
-        archive_source = (r2.stdout or "").strip()
-        if not r2.success or not archive_source:
+        if not archivio or not re.search(rf"Finished Backup of VM {int(vm_id)}\b", r.stdout or ""):
+            coda = " | ".join((r.stdout or "").strip().splitlines()[-4:]) or "nessun output"
             return self._fail(
-                f"Archivio non trovato in {dump_dir} dopo vzdump",
-                "find_archive", started, find_cmd,
+                f"vzdump non dice di aver creato l'archivio della VM {vm_id}: {coda[:400]}",
+                "find_archive", started, vzdump_cmd,
             )
+        archive_source = archivio.group(1)
         await _log(f"Archivio creato: {archive_source}")
 
         # dimensione archivio
