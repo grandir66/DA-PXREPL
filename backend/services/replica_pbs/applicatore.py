@@ -15,8 +15,11 @@ Le credenziali del PBS NON passano dal comando: si leggono dallo storage PBS che
 registrato sul cluster (`/etc/pve/storage.cfg` e `/etc/pve/priv/storage/<id>.pw`).
 
 Freni: scrive solo su una VM ferma, col tag `dapx-replica-pbs` e `job=<id>` nella description;
+non scrive se dopo l'ultimo giro la replica è stata accesa o riportata a uno snapshot: il disco non è
+più quello degli indici, e i soli blocchi cambiati lo renderebbero un misto di due macchine;
 durante la scrittura la VM è bloccata (`lock: backup`), così non si avvia a metà; su ZFS prende uno
-snapshot del volume prima di scrivere e, se il giro fallisce, ci torna. Su storage non ZFS un giro
+snapshot del volume prima di scrivere e, se il giro fallisce, ci torna. Lo snapshot di un giro morto
+resta finché un giro non riesce: è l'ultimo stato buono. Su storage non ZFS un giro
 fallito lascia la VM bloccata: si sblocca da sola al primo giro riuscito.
 Prima di scrivere l'elenco dei blocchi va in `<indice>.pendenti`: se il giro muore a metà, quello
 dopo li riscrive tutti, anche quelli che nel frattempo sono tornati uguali alla base. Un solo giro
@@ -229,6 +232,27 @@ def controlla_replica(vmid: int, job_id: int) -> dict:
     return cfg
 
 
+def controlla_mai_accesa(vmid: int, nome: str, sd: str) -> None:
+    """Il segno è l'ora del file `snapshot`, scritto alla fine di ogni giro con la VM ancora bloccata;
+    gli avvii li racconta il registro dei task di Proxmox. Registro non letto: non si scrive.
+
+    29/12/2026: una replica accesa per una prova e poi spenta riceveva i soli blocchi cambiati
+    all'origine, teneva i suoi, e il giro risultava riuscito."""
+    try:
+        segno = int(os.path.getmtime(os.path.join(sd, "snapshot")))
+    except FileNotFoundError:
+        raise Errore("non si sa a quando risale il disco della replica: serve rifare il primo giro") from None
+    task = json.loads(esegui(["pvesh", "get", "/nodes/localhost/tasks", "--vmid", str(vmid), "--since", str(segno),
+                              "--source", "all", "--limit", "1000", "--output-format", "json"]))
+    toccata = [t for t in task if t["type"] in ("qmstart", "qmrollback") and int(t["starttime"]) >= segno]
+    if toccata:
+        t = max(toccata, key=lambda x: int(x["starttime"]))
+        cosa = "accesa" if t["type"] == "qmstart" else "riportata a uno snapshot"
+        quando = time.strftime("%d/%m/%Y %H:%M", time.localtime(int(t["starttime"])))
+        raise Errore(f"la replica {vmid} {nome} è stata {cosa} il {quando}, dopo l'ultimo giro: il suo disco non è "
+                     f"più uguale all'originale e non ci scrivo. Se quello che contiene non serve, usare «Rifai»")
+
+
 def volume_del_disco(cfg: dict, chiave: str) -> str:
     v = cfg.get(chiave)
     if not v:
@@ -258,6 +282,15 @@ def dataset_zfs(percorso: str) -> str | None:
     if percorso.startswith("/dev/zvol/"):
         return percorso[len("/dev/zvol/"):]
     return None
+
+
+def snapshot_buono(ds: str, base: str) -> bool:
+    """Lo snapshot lasciato da un giro morto è lo stato della base, se è nato dopo di lei. Uno più
+    vecchio è l'avanzo di un giro concluso."""
+    r = subprocess.run(["zfs", "get", "-Hp", "-o", "value", "creation", f"{ds}@{SNAP_ZFS}"],
+                       capture_output=True, text=True, timeout=120)
+    nato = (r.stdout or "").strip()
+    return r.returncode == 0 and nato.isdigit() and int(nato) > int(os.path.getmtime(base))
 
 
 def dimensione(percorso: str) -> int:
@@ -350,6 +383,7 @@ def _giro(spec: dict) -> dict:
     tipo, vid, iso = dividi_snapshot(spec["snapshot"])
     t = epoch(iso)
     cfg = controlla_replica(vmid, job_id)
+    controlla_mai_accesa(vmid, cfg.get("name", ""), sd)
 
     # 1. indici nuovi e piano di scrittura, senza toccare niente
     piano, ereditati = [], False
@@ -366,7 +400,7 @@ def _giro(spec: dict) -> dict:
         ereditati = ereditati or sospesi is not None
         blocchi = sorted(set(blocchi_cambiati(vecchio, nuovo)) | {i for i in sospesi or [] if i < nuovo.n})
         piano.append({"nome": nome, "chiave": chiave, "volid": volid, "percorso": percorso,
-                      "nuovo": nuovo, "dati": dati, "blocchi": blocchi})
+                      "nuovo": nuovo, "dati": dati, "blocchi": blocchi, "a_meta": bool(sospesi)})
 
     riepilogo = [{"disco": p["chiave"], "blocchi": len(p["blocchi"]), "totale": p["nuovo"].n,
                   "byte": sum(min(p["nuovo"].chunk, p["nuovo"].size - i * p["nuovo"].chunk) for i in p["blocchi"]),
@@ -391,11 +425,21 @@ def _giro(spec: dict) -> dict:
             if not ereditati:
                 togli_pendenti(sd, nomi)
             raise
-    zfs_presi, scritto_non_zfs, inizio = [], False, time.monotonic()
+    # `senza_ritorno`: un disco già scritto a metà di cui non c'è lo stato buono. Fotografarlo ora
+    # farebbe passare per buona la metà.
+    zfs_presi, ereditati_zfs, senza_ritorno, inizio = [], set(), False, time.monotonic()
     try:
         for p in piano:
             ds = dataset_zfs(p["percorso"])
-            if ds and p["blocchi"]:
+            if not ds:
+                senza_ritorno = senza_ritorno or p["a_meta"]
+            elif p["a_meta"]:
+                if snapshot_buono(ds, os.path.join(sd, p["nome"])):
+                    zfs_presi.append(ds)
+                    ereditati_zfs.add(ds)
+                else:
+                    senza_ritorno = True
+            elif p["blocchi"]:
                 subprocess.run(["zfs", "destroy", f"{ds}@{SNAP_ZFS}"], capture_output=True, timeout=120)
                 esegui(["zfs", "snapshot", f"{ds}@{SNAP_ZFS}"])
                 zfs_presi.append(ds)
@@ -408,17 +452,19 @@ def _giro(spec: dict) -> dict:
                 if dimensione(p["percorso"]) < nuovo.size:
                     raise Errore(f"{p['chiave']}: il disco della replica resta più piccolo della sorgente")
             if not dataset_zfs(p["percorso"]):
-                scritto_non_zfs = True
+                senza_ritorno = True
             scrivi_blocchi(pbs, spec["snapshot"], p, sd)
     except Exception:
         tornati = []
         for ds in zfs_presi:
-            r = subprocess.run(["zfs", "rollback", "-r", f"{ds}@{SNAP_ZFS}"], capture_output=True, timeout=300)
+            # -r toglie gli snapshot più nuovi: solo se il nostro è di adesso, mai su uno di giorni fa
+            r = subprocess.run(["zfs", "rollback", *([] if ds in ereditati_zfs else ["-r"]), f"{ds}@{SNAP_ZFS}"],
+                               capture_output=True, timeout=300)
             if r.returncode == 0:
                 tornati.append(ds)
+        if not senza_ritorno and len(tornati) == len(zfs_presi):
+            for ds in tornati:
                 subprocess.run(["zfs", "destroy", f"{ds}@{SNAP_ZFS}"], capture_output=True, timeout=120)
-        # con blocchi ereditati da un giro morto lo snapshot è già a metà: tornarci non basta
-        if not scritto_non_zfs and not ereditati and len(tornati) == len(zfs_presi):
             togli_pendenti(sd, nomi)
             subprocess.run(["qm", "unlock", str(vmid)], capture_output=True, timeout=60)
             raise
@@ -431,7 +477,7 @@ def _giro(spec: dict) -> dict:
         os.replace(os.path.join(sd, p["nome"] + ".tmp"), os.path.join(sd, p["nome"]))
     with open(os.path.join(sd, "snapshot"), "w") as f:
         f.write(spec["snapshot"])
-    for ds in zfs_presi:
+    for ds in {dataset_zfs(p["percorso"]) for p in piano if p["blocchi"]} - {None}:
         subprocess.run(["zfs", "destroy", f"{ds}@{SNAP_ZFS}"], capture_output=True, timeout=120)
     esegui(["qm", "unlock", str(vmid)])
     togli_pendenti(sd, nomi)

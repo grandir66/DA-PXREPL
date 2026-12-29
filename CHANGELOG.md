@@ -14,6 +14,14 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
   questo è pubblico. Nessun effetto sulle installazioni: né il programma né `update.sh` li usano (`AGENTS.md`,
   `.gitignore`).
 
+### Corretto
+
+- **Replica via PBS accesa e poi spenta**: il giro dopo scriveva i soli blocchi cambiati all'origine e lasciava quelli
+  cambiati dalla replica, un disco misto dato per riuscito. Ora, se dopo l'ultimo giro la replica è stata accesa o
+  riportata a uno snapshot, il giro si ferma senza scrivere e chiede «Rifai».
+- **Replica via PBS su ZFS, giro ucciso a metà**: il giro dopo buttava lo snapshot dell'ultimo stato buono e
+  fotografava il disco a metà. Ora lo tiene finché un giro non riesce, e se fallisce ancora ci torna e sblocca la VM.
+
 ## [3.71.0] - 2026-12-28
 
 Copie dei NAS: la riga del job dice quali cartelle hanno un problema, che effetto ha e cosa fare. Per le copie
