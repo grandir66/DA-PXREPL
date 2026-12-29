@@ -1,63 +1,64 @@
 <template>
-  <div class="login-wrapper">
-    <div class="login-box card">
-      <div class="brand-header">
-        <img src="/images/domarc-logo.png" alt="Domarc" class="logo-img">
-        <h1>DA-PXREPL</h1>
-      </div>
-      
-      <p class="subtitle" v-if="setupRequired">{{ t('login.setupIniziale') }}</p>
-      <p class="subtitle" v-else-if="passo === 'credenziali'">{{ t('login.sottotitolo') }}</p>
-      <p class="subtitle" v-else>{{ t('dueFattori.titolo') }}</p>
+  <!-- La pagina di accesso unica delle applicazioni Domarc (29/12/2026): stile in assets/accesso.css. -->
+  <div class="accesso">
+   <div class="guscio">
+    <div class="atmosfera" aria-hidden="true"></div>
+    <main class="pannello">
+     <div class="testata"><img class="logo" src="/images/domarc-logo-bianco.png" alt="Domarc" width="240" height="90"></div>
+     <div class="corpo">
+      <p class="richiedente">
+        <span class="richiedente-nome">DA-PXREPL</span>
+        <span class="richiedente-nota" v-if="setupRequired">{{ t('login.setupIniziale') }}</span>
+        <span class="richiedente-nota" v-else-if="passo === 'credenziali'">{{ t('login.sottotitolo') }}</span>
+        <span class="richiedente-nota" v-else>{{ t('dueFattori.titolo') }}</span>
+      </p>
 
-      <div v-if="loginError" class="alert alert-danger">
-        {{ loginError }}
-      </div>
+      <div v-if="loginError" class="errore" role="alert">{{ loginError }}</div>
       
       <!-- SETUP FORM -->
       <form v-if="setupRequired" @submit.prevent="doSetup">
-        <div class="form-group">
-            <label>{{ t('login.utenteAdmin') }}</label>
-            <input type="text" class="form-input" v-model="setupForm.username" placeholder="admin" required>
-        </div>
-        <div class="form-group">
-            <label>{{ t('login.email') }}</label>
-            <input type="email" class="form-input" v-model="setupForm.email" placeholder="admin@example.com" required>
-        </div>
-        <div class="form-group">
-            <label>{{ t('login.password') }}</label>
-            <input type="password" class="form-input" v-model="setupForm.password" placeholder="••••••••" required>
-        </div>
-        <div class="form-group">
-            <label>{{ t('login.nomeCompleto') }}</label>
-            <input type="text" class="form-input" v-model="setupForm.full_name" placeholder="Administrator">
-        </div>
-        <button type="submit" class="btn btn-primary w-full" :disabled="loading">
+        <label class="campo">
+            <span>{{ t('login.utenteAdmin') }}</span>
+            <input type="text" v-model="setupForm.username" placeholder="admin" required>
+        </label>
+        <label class="campo">
+            <span>{{ t('login.email') }}</span>
+            <input type="email" v-model="setupForm.email" placeholder="admin@example.com" required>
+        </label>
+        <label class="campo">
+            <span>{{ t('login.password') }}</span>
+            <input type="password" v-model="setupForm.password" placeholder="••••••••" required>
+        </label>
+        <label class="campo">
+            <span>{{ t('login.nomeCompleto') }}</span>
+            <input type="text" v-model="setupForm.full_name" placeholder="Administrator">
+        </label>
+        <button type="submit" class="bottone-primario" :disabled="loading">
           {{ loading ? t('login.configurazioneInCorso') : t('login.creaAccount') }}
         </button>
       </form>
 
       <!-- LOGIN FORM -->
       <form v-else-if="passo === 'credenziali'" @submit.prevent="doLogin">
-        <div class="form-group">
-            <label>{{ t('login.utente') }}</label>
-            <input type="text" class="form-input" v-model="loginForm.username" placeholder="admin" required>
-        </div>
-        <div class="form-group">
-            <label>{{ t('login.password') }}</label>
-            <input type="password" class="form-input" v-model="loginForm.password" placeholder="••••••••" required>
-        </div>
+        <label class="campo">
+            <span>{{ t('login.utente') }}</span>
+            <input type="text" v-model="loginForm.username" placeholder="admin" required>
+        </label>
+        <label class="campo">
+            <span>{{ t('login.password') }}</span>
+            <input type="password" v-model="loginForm.password" placeholder="••••••••" required>
+        </label>
         
-        <div class="form-group" v-if="realms.length > 1">
-            <label>{{ t('login.autenticazione') }}</label>
-            <select class="form-input" v-model="loginForm.realm">
+        <label class="campo" v-if="realms.length > 1">
+            <span>{{ t('login.autenticazione') }}</span>
+            <select v-model="loginForm.realm">
                 <option v-for="r in realms" :key="r.realm" :value="r.realm">
                     {{ r.comment || r.realm }}
                 </option>
             </select>
-        </div>
+        </label>
 
-        <button type="submit" class="btn btn-primary w-full" :disabled="loading">
+        <button type="submit" class="bottone-primario" :disabled="loading">
             {{ loading ? t('login.accessoInCorso') : t('login.accedi') }}
         </button>
       </form>
@@ -65,22 +66,22 @@
       <!-- VERIFICA IN DUE PASSAGGI: codice dell'app o di recupero -->
       <form v-else-if="passo === 'codice'" @submit.prevent="inviaCodice">
         <p class="istruzione">{{ usaRecupero ? t('dueFattori.istruzioneRecupero') : t('dueFattori.istruzioneCodice') }}</p>
-        <div class="form-group">
-            <label for="campo-codice">{{ usaRecupero ? t('dueFattori.codiceRecupero') : t('dueFattori.codice') }}</label>
+        <label class="campo">
+            <span>{{ usaRecupero ? t('dueFattori.codiceRecupero') : t('dueFattori.codice') }}</span>
             <input
                 id="campo-codice"
                 ref="campoCodice"
                 v-model="codice"
                 type="text"
-                class="form-input campo-codice"
+                class="campo-codice"
                 :inputmode="usaRecupero ? 'text' : 'numeric'"
                 :autocomplete="usaRecupero ? 'off' : 'one-time-code'"
                 :maxlength="usaRecupero ? 9 : 7"
                 :placeholder="usaRecupero ? 'XXXX-XXXX' : '000000'"
                 required
             >
-        </div>
-        <button type="submit" class="btn btn-primary w-full" :disabled="loading">
+        </label>
+        <button type="submit" class="bottone-primario" :disabled="loading">
             {{ loading ? t('dueFattori.verificaInCorso') : t('dueFattori.verifica') }}
         </button>
         <div class="collegamenti">
@@ -114,10 +115,10 @@
         @continua="entraDopoConfigurazione"
       />
 
-      <div class="footer-info">
-        v{{ appVersion }}
-      </div>
-    </div>
+      <p class="versione">v{{ appVersion }}</p>
+     </div>
+    </main>
+   </div>
   </div>
 </template>
 
@@ -131,6 +132,7 @@ import authService, {
 import ConfiguraDueFattori from '../components/auth/ConfiguraDueFattori.vue';
 import CodiciRecupero from '../components/auth/CodiciRecupero.vue';
 import { useI18n } from 'vue-i18n';
+import '../assets/accesso.css';
 
 const { t } = useI18n();
 
@@ -233,11 +235,11 @@ const erroreSecondoPasso = (e: any) => {
     const dettaglio = e.response?.data?.detail || t('login.credenzialiNonValide');
     const rimasti = e.response?.headers?.['x-tentativi-rimasti'];
     if (rimasti) {
-        loginError.value = `✕ ${dettaglio} · ${t('dueFattori.tentativiRimasti', { n: rimasti })}`;
+        loginError.value = `${dettaglio} · ${t('dueFattori.tentativiRimasti', { n: rimasti })}`;
         return;
     }
     if (e.response?.status === 401) tornaAlLogin();
-    loginError.value = `✕ ${dettaglio}`;
+    loginError.value = `${dettaglio}`;
 };
 
 const inviaCodice = async () => {
@@ -316,82 +318,26 @@ const doSetup = async () => {
 </script>
 
 <style scoped>
-.login-wrapper {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    background-color: var(--color-bg-body);
-    background-image: 
-        radial-gradient(at 0% 0%, var(--color-info-dim) 0px, transparent 50%), 
-        radial-gradient(at 100% 100%, var(--color-success-dim) 0px, transparent 50%);
-}
-
-.login-box {
+.campo select {
     width: 100%;
-    max-width: 400px;
-    padding: 3rem 2.5rem;
-    border-color: var(--color-border);
-    background: var(--color-bg-element); /* surface color with opacity */
-    backdrop-filter: blur(10px);
+    padding: 0.6rem 0.7rem;
+    font: inherit;
+    color: var(--testo);
+    background: rgb(255, 255, 255);
+    border: 1px solid var(--bordo);
+    border-radius: 8px;
 }
-
-.brand-header {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin-bottom: 0.5rem;
-}
-
-.logo-img {
-    height: 48px;
-    width: auto;
-    border-radius: 4px;
-}
-
-.brand-header h1 {
-    font-size: 1.5rem;
-    margin: 0;
-    color: var(--color-text-primary);
-}
-
-.subtitle {
+.versione {
+    margin: 1.4rem 0 0;
     text-align: center;
-    color: var(--color-text-secondary);
-    margin-bottom: 2rem;
-    font-size: 0.875rem;
-}
-
-.form-group {
-    margin-bottom: 1.25rem;
-}
-
-.form-group label {
-    display: block;
-    margin-bottom: 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--color-text-secondary);
-}
-
-.footer-info {
-    margin-top: 2rem;
-    text-align: center;
-    font-size: 0.75rem;
-    color: var(--color-text-tertiary);
-}
-
-.alert {
-    padding: 12px;
-    border-radius: var(--radius-md);
-    margin-bottom: 1.5rem;
-    font-size: 0.875rem;
+    font-size: 0.85rem;
+    color: var(--muto);
 }
 .istruzione {
     margin: 0 0 1rem;
-    font-size: 0.875rem;
-    color: var(--color-text-secondary);
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: var(--muto);
 }
 .campo-codice {
     font-family: var(--font-mono);
@@ -410,13 +356,9 @@ const doSetup = async () => {
     border: none;
     padding: 0;
     cursor: pointer;
-    font-size: 0.875rem;
-    color: var(--color-info-fg);
+    font: inherit;
+    font-size: 0.92rem;
+    color: var(--cian-cupo);
     text-decoration: underline;
-}
-.alert-danger {
-    background: var(--color-danger-dim);
-    color: var(--color-danger-fg);
-    border: 1px solid var(--color-border);
 }
 </style>

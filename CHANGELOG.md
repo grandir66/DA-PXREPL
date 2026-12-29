@@ -5,6 +5,11 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
 
 ## [Unreleased]
 
+### Modificato
+
+- **Pagina di accesso con la grafica comune alle applicazioni Domarc**: logo su fondo scuro, nome del prodotto, campi e pulsante uguali
+  alle altre. Cambia solo l'aspetto: verifica in due passaggi, codici di recupero e primo impianto funzionano come prima.
+
 ## [3.72.0] - 2026-12-29
 
 Correzioni a repliche, copie dei NAS, recovery e avvisi: esiti che dicevano «riuscita» quando non lo era, copie che
