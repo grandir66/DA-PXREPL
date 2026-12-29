@@ -25,6 +25,7 @@ from services.nas_sync.engine_direct_rsync import (
 from services.nas_sync.smb_origine import (
     ErroreSmb,
     cartelle_sparite,
+    elenca,
     glob_letterale,
     remoto_destinazione,
     remoto_origine,
@@ -325,6 +326,7 @@ async def run_rclone_step(
     src_remote = f"{src_name}:{da}"
     rel = src_path.strip("/")
     sparite: list[str] = []
+    vuota = False
     verso_s3 = dest.endpoint_type == FileEndpointType.S3
     if verso_s3:
         bucket = (dest.base_path or "").strip().strip("/")
@@ -353,8 +355,14 @@ async def run_rclone_step(
                 sparite, vuota = await cartelle_sparite(source, dest, da, a, escludi)
             except ErroreSmb as exc:
                 raise EngineError(f"Confronto fra origine e destinazione non riuscito, niente copiato: {exc}") from exc
-            if vuota:
-                delete_on_dest = False
+        elif delete_on_dest:
+            try:
+                voci, chiuse = await elenca(source, da, solo_cartelle=False)
+            except ErroreSmb as exc:
+                raise EngineError(f"Origine non leggibile, niente copiato: {exc}") from exc
+            vuota = not voci and not chiuse
+        if vuota:
+            delete_on_dest = False
     cmd = build_rclone_cmd(
         src_remote,
         dest_remote,
@@ -374,6 +382,7 @@ async def run_rclone_step(
         cmd, cfg_path, on_event=on_event, cancel_check=cancel_check, process_registry=process_registry,
         radice=src_path,
     )
+    result.origine_vuota = vuota and not result.problem_lines
     if sparite:
         result.warnings.append(
             f"{len(sparite)} cartelle sono nella copia ma l'origine non le mostra: tolte, o nascoste a «{source.username}». "

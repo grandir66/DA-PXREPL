@@ -66,6 +66,22 @@ def file_non_copiati(passo: dict) -> list[str]:
     return righe
 
 
+# File spariti fra l'elenco e la copia, e cose che non sono file (socket): non sono un difetto della copia.
+_RE_INNOCUO = re.compile(r"^(file has vanished|skipping non-regular file)", re.IGNORECASE)
+
+
+def file_in_errore(passo: dict) -> list[str]:
+    """I file non copiati che contano: per questi la corsa è «con avvisi»."""
+    return [r for r in file_non_copiati(passo) if not _RE_INNOCUO.match(r)]
+
+
+def manca_la_cartella(problemi: list[str], percorsi: set[str]) -> bool:
+    """Vero se una di `percorsi` (la cartella scelta nel job) non esiste sull'origine."""
+    cercati = {p.rstrip("/") for p in percorsi}
+    return any(c["assente"] and c["percorso"].rstrip("/") in cercati
+               for c in cartelle_non_lette([{"problemi": problemi}]))
+
+
 def _n(testo: str) -> int:
     return int(re.sub(r"[.,]", "", testo) or 0)
 
@@ -115,7 +131,7 @@ def _durata(sec: int) -> str:
 
 def totali(passi: list[dict]) -> dict:
     t = {"controllati": 0, "cartelle": 0, "copiati": 0, "byte_totali": 0, "byte_copiati": 0,
-         "saltati": 0, "non_lette": 0, "assenti": 0, "con_numeri": False}
+         "saltati": 0, "in_errore": 0, "non_lette": 0, "assenti": 0, "con_numeri": False}
     for p in passi:
         s = p.get("statistiche") or {}
         if s:
@@ -123,6 +139,7 @@ def totali(passi: list[dict]) -> dict:
         for k in ("controllati", "cartelle", "copiati", "byte_totali", "byte_copiati"):
             t[k] += int(s.get(k) or 0)
         t["saltati"] += len(file_non_copiati(p))
+        t["in_errore"] += len(file_in_errore(p))
     for c in cartelle_non_lette(passi):
         t["assenti" if c["assente"] else "non_lette"] += 1
     return t
@@ -155,6 +172,8 @@ def componi(
     nuovi: int = 0,
     aggiornati: int = 0,
     cancellati: int = 0,
+    note: list[str] | None = None,
+    fallita: bool = False,
 ) -> str:
     """Il testo del resoconto. `passi`: [{etichetta, statistiche, problemi}]."""
     t = totali(passi)
@@ -163,15 +182,20 @@ def componi(
     non_lette = [c for c in chiuse if not c["assente"]]
     assenti = [c for c in chiuse if c["assente"]]
     righe = [f"RESOCONTO — {nome_job}"]
-    if non_lette:
+    if fallita:
+        esito = "FALLITA"
+    elif non_lette:
         esito = f"ATTENZIONE: {_conta(len(non_lette))} cartelle non lette sull'origine, NON copiate"
         if t["saltati"]:
             esito += f"; {_conta(t['saltati'])} file non copiati"
+    elif t["in_errore"]:
+        esito = f"con avvisi, {_conta(t['saltati'])} file non copiati"
     elif t["saltati"]:
         esito = f"riuscita, con {_conta(t['saltati'])} file non copiati"
     else:
         esito = "riuscita"
     righe.append(f"Esito: {esito} · durata {_durata(durata_sec)}")
+    righe.extend(f"  {n}" for n in note or [])
     if non_lette:
         righe.append("")
         righe.append("Cartelle non lette (quello che contengono NON è nella copia):")
