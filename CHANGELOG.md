@@ -63,6 +63,9 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/)
   già fatto così fallisce e dice quali cartelle dividere.
 - **Copia file verso QNAP, sottocartella di destinazione**: veniva tolta senza dirlo. Ora si tiene, tranne per le
   origini Synology, dove si ricrea la struttura sotto la condivisa. L'anteprima mostra il percorso vero.
+- **Recovery PBS, ripristino di un backup vecchio**: se `vzdump` usciva bene senza copiare niente (per esempio la VM
+  era passata a un altro nodo), il job ripristinava l'ultimo backup trovato e diceva «riuscito». Il backup appena
+  fatto non veniva mai riconosciuto. Ora si ripristina solo quello; se non c'è, il job fallisce prima del ripristino.
 
 ## [3.71.0] - 2026-12-28
 
